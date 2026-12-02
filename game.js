@@ -1,0 +1,2156 @@
+'use strict';
+/* =============================================================================
+   THE THREE LITTLE PIGS — Demo jogável
+   Gerenciamento de trabalhadores + construção + Tower Defense com sobrevivência.
+   HTML5 + Canvas 2D + JavaScript puro, sem bibliotecas.
+
+   Módulos (em ordem):
+     1. CONFIG / DADOS        — números de balanceamento, tarefas, construções, inimigos, ondas
+     2. UTIL                  — matemática, aleatório, ruído
+     3. ARTE                  — pixel art procedural (PixelArt) e cache de sprites
+     4. ÁUDIO                 — efeitos sonoros sintetizados (Web Audio)
+     5. MUNDO + PATHFINDING   — mapa em grid, ocupação, custos e A*
+     6. ENTIDADES             — Building, ResNode, Pig, Wolf, Bolt
+     7. TAREFAS               — fila/busca de trabalho com prioridades e reservas
+     8. RELÓGIO + ONDAS       — ciclo dia/noite e ondas de lobos
+     9. JOGO                  — estado, regras, vitória/derrota
+    10. CONSTRUÇÃO + AÇÕES    — modo de construção (fantasma) e ações do jogador
+    11. CÂMERA + ENTRADA      — WASD, zoom, cliques
+    12. RENDERIZAÇÃO          — mundo, iluminação noturna, overlays
+    13. INTERFACE             — HUD e painéis em DOM
+    14. BOOT                  — laço principal e teste automático (?autotest=1)
+   ============================================================================= */
+
+/* =============================== 1. CONFIG / DADOS ============================ */
+const TILE = 32, ART = 2;                       // 1 pixel de arte = 2 px de mundo
+const MAP_W = 64, MAP_H = 44;
+const WORLD_W = MAP_W * TILE, WORLD_H = MAP_H * TILE;
+const T_GRASS = 0, T_PATH = 1, T_PLAZA = 2, T_WATER = 3;
+
+const DAY_START = 6 * 60, NOON = 12 * 60, PREP_START = 18 * 60, ATTACK_START = 20 * 60, NIGHT_HOLD = 5 * 60 + 30;
+const MIN_PER_SEC = 4.8;          // minutos de jogo por segundo real (velocidade 1x) → dia ≈ 150 s
+const FF_MIN_PER_SEC = 90;        // avanço rápido até o amanhecer depois de vencer a onda
+const CARRY_CAP = 5, FOOD_HARVEST = 8, FOOD_PER_PIG = 2, FARM_GROW_SECS = 40;
+const REPAIR_RATE = 14, HP_PER_WOOD = 15;
+const TOWER = { range: 260, rate: 1.0, dmg: 15, platform: 94 };
+const HOLD_LIMIT = 45;            // segundos presos às 05:30 antes dos lobos restantes fugirem
+const CROSSBOW_COST = { wood: 15, stone: 10 };
+const START_RES = { wood: 70, stone: 25, food: 20 };
+const TOTAL_WAVES = 5;
+const GUARD = { dmg: 9, rate: 0.9, reach: 26, sight: 330, leash: 420 };
+
+const RES_NAMES = { wood: 'madeira', stone: 'pedra', food: 'comida' };
+
+const TASKS = {
+  build:  { label: 'Construção',        icon: 'hammer', night: false },
+  repair: { label: 'Reparação',         icon: 'repair', night: true },
+  defend: { label: 'Defesa',            icon: 'shield', night: true },
+  wood:   { label: 'Coleta de madeira', icon: 'axe',    night: false },
+  stone:  { label: 'Coleta de pedra',   icon: 'pick',   night: false },
+  farm:   { label: 'Agricultura',       icon: 'farm',   night: false },
+};
+const TASK_ORDER = ['build', 'repair', 'defend', 'wood', 'stone', 'farm'];
+const PRIO = [
+  { label: 'Desligada', short: '—' },
+  { label: 'Baixa',     short: 'Baixa' },
+  { label: 'Normal',    short: 'Normal' },
+  { label: 'Alta',      short: 'Alta' },
+];
+const STATE_LABEL = {
+  IDLE: 'Ocioso', WALKING: 'Andando', GATHERING: 'Trabalhando', BUILDING: 'Construindo', REPAIRING: 'Reparando',
+  DEFENDING: 'Defendendo', RETURNING_HOME: 'Voltando p/ casa', SLEEPING: 'Dormindo', ATTACKING: 'Atacando',
+  INJURED: 'Ferido', DEAD: 'Eliminado',
+};
+
+const BTYPES = {
+  tower:   { name: 'Torre básica', w: 2, h: 2, cost: { wood: 40, stone: 10 }, hp: 240, work: 14, blocks: true, attackable: true, buildable: true, icon: 'tower',
+             desc: 'Plataforma de madeira para 1 defensor. Equipe uma besta para atacar os lobos.' },
+  fence:   { name: 'Cerca básica', w: 1, h: 1, cost: { wood: 5 }, hp: 100, work: 2.5, blocks: true, attackable: true, buildable: true, icon: 'fence',
+             desc: 'Bloqueia a passagem dos lobos. Arraste para desenhar uma linha.' },
+  farm:    { name: 'Horta', w: 2, h: 2, cost: { wood: 15 }, hp: 80, work: 6, blocks: false, attackable: false, buildable: true, icon: 'farm',
+             desc: 'Plantar, regar e colher gera comida para os porquinhos.' },
+  house:   { name: 'Casa', w: 3, h: 2, cost: {}, hp: 300, work: 0, blocks: true, attackable: true, buildable: false, icon: 'house' },
+  storage: { name: 'Armazém da vila', w: 2, h: 2, cost: {}, hp: 999, work: 0, blocks: true, attackable: false, buildable: false, icon: 'storage' },
+};
+const HOUSE_STYLES = {
+  straw: { name: 'Casa de palha', hp: 240 },
+  wood:  { name: 'Casa de madeira', hp: 360 },
+  brick: { name: 'Casa de tijolos', hp: 520 },
+};
+
+const PIG_DEFS = [
+  { id: 'pratico', name: 'Prático', house: 'brick', speed: 68, hp: 100,
+    desc: 'Construtor caprichoso: constrói e repara 35% mais rápido.',
+    trait: { build: 1.35, repair: 1.35 }, prio: { build: 3, repair: 2, defend: 0, wood: 2, stone: 2, farm: 1 } },
+  { id: 'valente', name: 'Valente', house: 'wood', speed: 80, hp: 120,
+    desc: 'Corajoso e veloz: +30% de dano com a besta e no corpo a corpo.',
+    trait: { combat: 1.3 }, prio: { build: 1, repair: 2, defend: 3, wood: 2, stone: 1, farm: 0 } },
+  { id: 'esperto', name: 'Esperto', house: 'straw', speed: 74, hp: 100,
+    desc: 'Agricultor inventivo: planta, rega, colhe e coleta 30% mais rápido.',
+    trait: { farm: 1.3, gather: 1.3 }, prio: { build: 1, repair: 1, defend: 0, wood: 2, stone: 2, farm: 3 } },
+];
+
+// Inimigos: a demo usa só o lobo comum; os outros já estão prontos para expansão.
+const ENEMY_TYPES = {
+  wolf:   { name: 'Lobo comum', hp: 45, dmg: 5, speed: 50, range: 24, atkInterval: 1.3, detect: 140, look: 'grey' },
+  fast:   { name: 'Lobo veloz', hp: 30, dmg: 4, speed: 80, range: 24, atkInterval: 1.0, detect: 160, look: 'brown', future: true },
+  strong: { name: 'Lobo forte', hp: 110, dmg: 10, speed: 40, range: 26, atkInterval: 1.6, detect: 130, look: 'black', future: true },
+  alpha:  { name: 'Lobo Alfa',  hp: 400, dmg: 18, speed: 46, range: 30, atkInterval: 1.4, detect: 170, look: 'white', boss: true, future: true },
+};
+const WAVES = [
+  { hp: 1.00, dmg: 1.0, groups: [{ t: 0, from: 'W', type: 'wolf', n: 2 }, { t: 8, from: 'N', type: 'wolf', n: 1 }] },
+  { hp: 1.10, dmg: 1.0, groups: [{ t: 0, from: 'W', type: 'wolf', n: 2 }, { t: 6, from: 'E', type: 'wolf', n: 2 }, { t: 14, from: 'N', type: 'wolf', n: 1 }] },
+  { hp: 1.25, dmg: 1.1, groups: [{ t: 0, from: 'E', type: 'wolf', n: 3 }, { t: 7, from: 'W', type: 'wolf', n: 2 }, { t: 14, from: 'N', type: 'wolf', n: 2 }] },
+  { hp: 1.40, dmg: 1.2, groups: [{ t: 0, from: 'N', type: 'wolf', n: 3 }, { t: 6, from: 'W', type: 'wolf', n: 3 }, { t: 12, from: 'E', type: 'wolf', n: 3 }] },
+  { hp: 1.60, dmg: 1.3, groups: [{ t: 0, from: 'W', type: 'wolf', n: 4 }, { t: 5, from: 'E', type: 'wolf', n: 4 }, { t: 10, from: 'N', type: 'wolf', n: 2 }, { t: 16, from: 'N', type: 'wolf', n: 2 }] },
+];
+
+/* =================================== 2. UTIL =================================== */
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+const tc = t => t * TILE + TILE / 2;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const chance = p => Math.random() < p;
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hash2(x, y, s) { let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 982451653)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function vnoise(x, y, s) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi, s), b = hash2(xi + 1, yi, s), c = hash2(xi, yi + 1, s), d = hash2(xi + 1, yi + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fmtClock(min) { min = ((Math.floor(min) % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); }
+function fmtSecs(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function rectDist(px, py, rx, ry, rw, rh) { const dx = Math.max(rx - px, 0, px - (rx + rw)); const dy = Math.max(ry - py, 0, py - (ry + rh)); return Math.hypot(dx, dy); }
+function chebRect(x, y, r) { const dx = Math.max(r.x - x, 0, x - (r.x + r.w - 1)); const dy = Math.max(r.y - y, 0, y - (r.y + r.h - 1)); return Math.max(dx, dy); }
+function octRect(x, y, r) { const dx = Math.max(r.x - x, 0, x - (r.x + r.w - 1)); const dy = Math.max(r.y - y, 0, y - (r.y + r.h - 1)); return Math.max(dx, dy) + 0.414 * Math.min(dx, dy); }
+function oct(x, y, a, b) { const dx = Math.abs(x - a), dy = Math.abs(y - b); return Math.max(dx, dy) + 0.414 * Math.min(dx, dy); }
+function costText(c) { return Object.entries(c).map(([k, v]) => `${v} ${RES_NAMES[k]}`).join(' + '); }
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+/* =================================== 3. ARTE =================================== */
+const ERASE = '__erase';
+const HEX = {};
+function hexRGB(h) {
+  let c = HEX[h]; if (c) return c;
+  let s = h.slice(1); if (s.length === 3) s = s.split('').map(ch => ch + ch).join('');
+  c = [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)]; HEX[h] = c; return c;
+}
+// Tela de pixels de baixa resolução: formas sem antisserrilhado + contorno escuro automático.
+class PixelArt {
+  constructor(w, h) { this.w = w; this.h = h; this.d = new Array(w * h).fill(null); }
+  p(x, y, c) {
+    x = Math.floor(x); y = Math.floor(y);
+    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
+    const v = typeof c === 'function' ? c(x, y) : c; if (!v) return;
+    this.d[y * this.w + x] = v === ERASE ? null : v;
+  }
+  rect(x, y, w, h, c) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.p(x + i, y + j, c); }
+  erase(x, y, w, h) { this.rect(x, y, w, h, ERASE); }
+  ell(cx, cy, rx, ry, c) {
+    for (let y = Math.floor(cy - ry - 1); y <= Math.ceil(cy + ry + 1); y++)
+      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x++) {
+        const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry; if (dx * dx + dy * dy <= 1) this.p(x, y, c);
+      }
+  }
+  line(x0, y0, x1, y1, c, t = 1) {
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2));
+    for (let i = 0; i <= n; i++) {
+      const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n;
+      if (t === 1) this.p(x, y, c); else this.rect(Math.floor(x - (t - 1) / 2), Math.floor(y - (t - 1) / 2), t, t, c);
+    }
+  }
+  tri(ax, ay, bx, by, cx, cy, c) {
+    const x0 = Math.floor(Math.min(ax, bx, cx)), x1 = Math.ceil(Math.max(ax, bx, cx)), y0 = Math.floor(Math.min(ay, by, cy)), y1 = Math.ceil(Math.max(ay, by, cy));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const px = x + 0.5, py = y + 0.5;
+      const w0 = (bx - px) * (cy - py) - (by - py) * (cx - px), w1 = (cx - px) * (ay - py) - (cy - py) * (ax - px), w2 = (ax - px) * (by - py) - (ay - py) * (bx - px);
+      if ((w0 >= 0 && w1 >= 0 && w2 >= 0) || (w0 <= 0 && w1 <= 0 && w2 <= 0)) this.p(x, y, c);
+    }
+  }
+  render(outline = '#24151c', flash = false) {
+    const W = this.w + 2, H = this.h + 2, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'), img = g.createImageData(W, H), D = img.data;
+    const filled = (x, y) => x >= 0 && y >= 0 && x < this.w && y < this.h && this.d[y * this.w + x] !== null;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const sx = x - 1, sy = y - 1; let col = null;
+      if (filled(sx, sy)) col = flash ? '#ffffff' : this.d[sy * this.w + sx];
+      else if (outline && (filled(sx - 1, sy) || filled(sx + 1, sy) || filled(sx, sy - 1) || filled(sx, sy + 1))) col = outline;
+      if (col) { const [r, gg, b] = hexRGB(col), i = (y * W + x) * 4; D[i] = r; D[i + 1] = gg; D[i + 2] = b; D[i + 3] = 255; }
+    }
+    g.putImageData(img, 0, 0); return cv;
+  }
+}
+const SPR = new Map();
+function sprite(key, make) { let s = SPR.get(key); if (!s) { s = make(); SPR.set(key, s); } return s; }
+function mk(A, ax, ay, outline, flash) { return { cv: A.render(outline === undefined ? '#24151c' : outline, flash), ax: ax + 1, ay: ay + 1 }; }
+function drawSpr(g, s, x, y, flip = false, scale = ART) {
+  const w = s.cv.width * scale, h = s.cv.height * scale;
+  if (flip) { g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(-1, 1); g.drawImage(s.cv, -s.ax * scale, -s.ay * scale, w, h); g.restore(); }
+  else g.drawImage(s.cv, Math.round(x - s.ax * scale), Math.round(y - s.ay * scale), w, h);
+}
+
+// ---------- Porquinhos (cabeça enorme, corpo compacto) ----------
+const SKIN = { base: '#f6a7b9', light: '#ffd0dc', shade: '#e0869e', dark: '#a94f6b', snout: '#ef8ea7', nostril: '#6e2238', blush: '#ff6f8e', hoof: '#7a3b4d', ear: '#e3758f' };
+const EYE = '#1d1020';
+const PIG_LOOKS = {
+  pratico: { kind: 'overalls', out: '#3f6fd6', outS: '#2b4fa3', shirt: '#f4f1ea', hat: 'hardhat', hatC: '#f7c53b', hatS: '#c98f12', hatL: '#fff0a6' },
+  valente: { kind: 'tunic', out: '#d8443a', outS: '#a22f29', shirt: '#f1d79a', hat: 'helmet', hatC: '#c4ccd8', hatS: '#7d8899', plume: '#e23b3b' },
+  esperto: { kind: 'vest', out: '#46a84b', outS: '#2f7a33', shirt: '#fff1c9', hat: 'straw', hatC: '#ecc96a', hatS: '#c49a3c', band: '#3f6fd6', glasses: true },
+};
+function artPig(L, f) {
+  const A = new PixelArt(36, 30), S = SKIN, cx = 15, by = f.bob || 0;
+  const l1 = f.leg === 1 ? 1 : 0, l2 = f.leg === 3 ? 1 : 0;
+  // pernas curtinhas
+  A.rect(cx - 4, 24 - l1, 3, 3, S.shade); A.rect(cx - 4, 27 - l1, 3, 1, S.hoof);
+  A.rect(cx + 1, 24 - l2, 3, 3, S.shade); A.rect(cx + 1, 27 - l2, 3, 1, S.hoof);
+  // corpo / roupa
+  const cy = 21 + by;
+  if (L.kind === 'overalls') {
+    A.ell(cx, cy, 5.5, 4.5, (x, y) => {
+      if (y >= cy - 1) return y >= cy + 3 ? L.outS : L.out;
+      if (x >= cx - 3 && x <= cx + 2 && y >= cy - 3) return L.out;
+      if ((x === cx - 3 || x === cx + 2)) return L.out;
+      return L.shirt;
+    });
+    A.p(cx - 3, cy - 3, '#f7d046'); A.p(cx + 2, cy - 3, '#f7d046'); A.rect(cx - 1, cy, 2, 1, L.outS);
+  } else if (L.kind === 'tunic') {
+    A.ell(cx, cy, 5.5, 4.5, (x, y) => y >= cy + 3 ? L.outS : L.out);
+    A.rect(cx - 2, cy - 4, 4, 1, L.shirt);
+    A.rect(cx - 5, cy + 1, 11, 1, '#5b3a1e'); A.p(cx - 1, cy + 1, '#f2c14e'); A.p(cx, cy + 1, '#f2c14e');
+  } else {
+    A.ell(cx, cy, 5.5, 4.5, (x, y) => (x < cx - 1 || x >= cx + 1) ? (y >= cy + 3 ? L.outS : L.out) : L.shirt);
+    A.rect(cx - 2, cy - 4, 1, 2, '#d33c3c'); A.rect(cx + 1, cy - 4, 1, 2, '#d33c3c'); A.p(cx - 1, cy - 3, '#a82a2a'); A.p(cx, cy - 3, '#a82a2a');
+  }
+  // braço de trás
+  if (f.pose === 'carry') { A.rect(cx - 8, 14 + by, 2, 6, S.base); A.rect(cx - 8, 13 + by, 2, 1, S.hoof); }
+  else { A.rect(cx - 8, 19 + by, 2, 4, S.base); A.rect(cx - 8, 22 + by, 2, 1, S.hoof); }
+  // orelhas
+  A.tri(cx - 9, 2 + by, cx - 3, 6 + by, cx - 9, 9 + by, S.base); A.tri(cx - 8, 4 + by, cx - 5, 6 + by, cx - 8, 7 + by, S.ear);
+  A.tri(cx + 9, 2 + by, cx + 3, 6 + by, cx + 9, 9 + by, S.base); A.tri(cx + 8, 4 + by, cx + 5, 6 + by, cx + 8, 7 + by, S.ear);
+  // cabeça (≈ altura do corpo inteiro)
+  const hcy = 11 + by;
+  A.ell(cx, hcy, 8.5, 7, (x, y) => y >= hcy + 4 ? S.shade : S.base);
+  A.rect(cx - 5, 5 + by, 3, 1, S.light);
+  // olhos
+  if (f.blink) { A.rect(cx - 5, 11 + by, 2, 1, EYE); A.rect(cx + 3, 11 + by, 2, 1, EYE); }
+  else {
+    A.rect(cx - 5, 9 + by, 2, 3, EYE); A.p(cx - 5, 9 + by, '#ffffff');
+    A.rect(cx + 3, 9 + by, 2, 3, EYE); A.p(cx + 3, 9 + by, '#ffffff');
+  }
+  A.rect(cx - 7, 13 + by, 2, 1, S.blush); A.rect(cx + 5, 13 + by, 2, 1, S.blush);
+  // focinho
+  A.ell(cx, 14 + by, 3.5, 2.3, S.snout); A.rect(cx - 2, 14 + by, 1, 2, S.nostril); A.rect(cx + 1, 14 + by, 1, 2, S.nostril);
+  if (f.hurt) A.rect(cx - 1, 16 + by, 2, 2, '#5a1626'); else { A.p(cx - 1, 17 + by, S.dark); A.p(cx, 17 + by, S.dark); }
+  // óculos
+  if (L.glasses) {
+    const F = '#2b2b3a';
+    for (const ex of [cx - 5, cx + 3]) { A.rect(ex - 1, 8 + by, 4, 1, F); A.rect(ex - 1, 12 + by, 4, 1, F); A.rect(ex - 1, 9 + by, 1, 3, F); A.rect(ex + 2, 9 + by, 1, 3, F); }
+    A.rect(cx - 2, 9 + by, 4, 1, F);
+  }
+  // chapéus
+  if (L.hat === 'hardhat') {
+    A.ell(cx, 6 + by, 7, 4.5, (x, y) => y <= 7 + by ? ((y <= 3 + by && x < cx - 1) ? L.hatL : L.hatC) : null);
+    A.rect(cx - 8, 7 + by, 16, 2, L.hatS); A.rect(cx - 1, 2 + by, 2, 5, L.hatS);
+  } else if (L.hat === 'helmet') {
+    A.ell(cx, 7 + by, 8, 5, (x, y) => y <= 8 + by ? L.hatC : null);
+    A.rect(cx - 8, 8 + by, 16, 1, L.hatS); A.rect(cx - 4, 4 + by, 2, 2, '#eef3f8');
+    A.ell(cx, 2 + by, 2.5, 2.2, L.plume); A.ell(cx + 2, 0.8 + by, 2.2, 1.4, L.plume); A.p(cx + 1, 1 + by, '#ff8a80');
+  } else if (L.hat === 'straw') {
+    A.rect(cx - 5, 2 + by, 10, 4, (x, y) => (x + y) % 3 === 0 ? L.hatS : L.hatC);
+    A.rect(cx - 5, 5 + by, 10, 1, L.band);
+    A.ell(cx, 6.5 + by, 11, 1.8, (x, y) => (x * 7 + y) % 5 === 0 ? L.hatS : L.hatC);
+  }
+  if (f.inj) { A.rect(cx + 2, 5 + by, 6, 2, '#f4efe2'); A.rect(cx + 4, 4 + by, 2, 4, '#f4efe2'); A.p(cx + 4, 5 + by, '#d33333'); }
+  // braço da frente + ferramenta
+  if (f.pose === 'carry') { A.rect(cx + 6, 14 + by, 2, 6, S.base); A.rect(cx + 6, 13 + by, 2, 1, S.hoof); }
+  else if (!f.tool) { A.rect(cx + 6, 19 + by, 2, 4, S.base); A.rect(cx + 6, 22 + by, 2, 1, S.hoof); }
+  else {
+    const poses = [{ hx: cx + 9, hy: 13, a: -1.9 }, { hx: cx + 10, hy: 17, a: -0.8 }, { hx: cx + 9, hy: 21, a: 0.5 }];
+    const P = poses[f.tp || 0], hx = P.hx, hy = P.hy + by;
+    drawTool(A, f.tool, hx, hy, P.a);
+    A.line(cx + 6, 19 + by, hx, hy, S.base, 2); A.rect(hx - 1, hy - 1, 2, 2, S.hoof);
+  }
+  return A;
+}
+function drawTool(A, tool, hx, hy, a) {
+  const dx = Math.cos(a), dy = Math.sin(a), px = -dy, py = dx, W = '#8a5a2b';
+  if (tool === 'can') { A.rect(hx - 1, hy - 1, 5, 4, '#4f8fd6'); A.rect(hx, hy - 2, 3, 1, '#2f6bb0'); A.line(hx + 4, hy, hx + 6, hy - 2, '#4f8fd6'); return; }
+  const L = { axe: 8, pick: 8, hammer: 7, hoe: 9, club: 8 }[tool] || 7;
+  const ex = hx + dx * L, ey = hy + dy * L;
+  if (tool === 'club') { A.line(hx, hy, ex, ey, '#7a4a22', 2); A.ell(ex, ey, 2.2, 2.2, '#9a6232'); return; }
+  A.line(hx, hy, ex, ey, W);
+  if (tool === 'axe') { for (let i = 0; i < 4; i++) for (let j = -1; j <= 1; j++) A.p(ex - dx * j + px * i, ey - dy * j + py * i, i === 3 ? '#eef2f6' : '#aab3bd'); }
+  else if (tool === 'pick') { for (let i = -3; i <= 3; i++) A.p(ex + px * i - dx * Math.abs(i) * 0.4, ey + py * i - dy * Math.abs(i) * 0.4, Math.abs(i) === 3 ? '#d7dde3' : '#9aa3ad'); }
+  else if (tool === 'hammer') { for (let i = -2; i <= 2; i++) for (let j = 0; j <= 1; j++) A.p(ex + px * i + dx * j, ey + py * i + dy * j, '#5f6670'); }
+  else if (tool === 'hoe') { for (let i = 0; i <= 2; i++) { A.p(ex + px * i, ey + py * i, '#9aa3ad'); A.p(ex + px * i + dx, ey + py * i + dy, '#9aa3ad'); } }
+}
+function pigSprite(id, f) {
+  return sprite(`pig|${id}|${f.leg}|${f.bob}|${f.pose}|${f.tool}|${f.tp}|${f.blink}|${f.inj}|${f.flash}|${f.hurt}`,
+    () => mk(artPig(PIG_LOOKS[id], f), 15, 28, '#2a1520', !!f.flash));
+}
+
+// ---------- Lobos ----------
+const WOLF_LOOKS = {
+  grey:  { body: '#8e93a6', dark: '#5d6276', light: '#cdd0da', inner: '#e7a0a8', paw: '#3d3f4c' },
+  brown: { body: '#9a6a44', dark: '#6b4428', light: '#d8b48a', inner: '#e7a0a8', paw: '#3d2a1c' },
+  black: { body: '#4a4d5c', dark: '#2c2e38', light: '#8a8ea0', inner: '#c07080', paw: '#15161c' },
+  white: { body: '#dfe3ea', dark: '#a6adbb', light: '#ffffff', inner: '#f0a8b0', paw: '#6b7080' },
+};
+function artWolf(P, f) {
+  const A = new PixelArt(40, 26), hx = f.atk ? 2 : 0, ph = f.leg;
+  const o = [0, 1, 0, -1][ph], o2 = [0, -1, 0, 1][ph], l1 = ph === 1 ? 1 : 0, l2 = ph === 3 ? 1 : 0;
+  A.ell(5, 11, 3, 4.5, P.body); A.ell(4, 7.5, 2.2, 2.5, P.light);                       // rabo
+  A.rect(10 + o, 17, 2, 6, P.dark); A.rect(23 + o2, 17, 2, 6, P.dark);                  // patas de trás
+  A.ell(16, 14, 9, 5, (x, y) => y >= 16 ? P.light : (y <= 10 ? P.dark : P.body));       // corpo
+  A.rect(13 - o, 18 - l1, 3, 5, P.body); A.rect(13 - o, 23 - l1, 3, 1, P.paw);           // patas da frente
+  A.rect(25 - o2, 18 - l2, 3, 5, P.body); A.rect(25 - o2, 23 - l2, 3, 1, P.paw);
+  A.ell(24 + hx, 14, 4, 3.5, P.light);                                                  // peito peludo
+  const H = 26 + hx;
+  A.tri(H - 4, 7, H - 2, 0, H, 6, P.body); A.tri(H - 3, 6, H - 2, 2, H - 1, 6, P.inner);
+  A.ell(H, 9, 6, 5, (x, y) => y >= 11 ? P.light : P.body);
+  A.tri(H, 6, H + 3, 0, H + 4, 7, P.body); A.tri(H + 1, 6, H + 3, 2, H + 3, 6, P.inner);
+  A.ell(H + 6, 11, 4, 2.4, P.light); A.rect(H + 9, 9, 2, 2, '#1a1418');                  // focinho
+  A.rect(H + 1, 7, 2, 2, '#ffd23f'); A.p(H + 2, 8, '#b3122a'); A.line(H, 5, H + 3, 6, P.dark); // olho bravo
+  if (f.atk) { A.rect(H + 4, 12, 6, 3, '#7a1020'); A.p(H + 5, 12, '#ffffff'); A.p(H + 8, 12, '#ffffff'); A.p(H + 6, 14, '#ffffff'); }
+  else { A.line(H + 3, 13, H + 8, 13, P.dark); A.p(H + 6, 14, '#ffffff'); }
+  return A;
+}
+function wolfSprite(look, f) { return sprite(`wolf|${look}|${f.leg}|${f.atk}|${f.flash}`, () => mk(artWolf(WOLF_LOOKS[look], f), 18, 24, '#1d1a24', !!f.flash)); }
+
+// ---------- Casas ----------
+const HOUSE_PAL = {
+  straw: { wall: '#d9b86a', wallD: '#b8923f', wallL: '#ecd08a', roof: '#e8c55a', roofD: '#b8902f', roofL: '#f6dc84', door: '#8a5a2b', doorD: '#6b4220', frame: '#6b4220', crack: '#5e3d18' },
+  wood:  { wall: '#a8683a', wallD: '#7d4a26', wallL: '#c08250', roof: '#7a4a2a', roofD: '#5b331b', roofL: '#93603a', door: '#5b331b', doorD: '#3e2210', frame: '#4a2a14', crack: '#2e1a0c' },
+  brick: { wall: '#b8503b', wallD: '#943c2b', wallL: '#cf6a52', mortar: '#e3c7a6', roof: '#5a6275', roofD: '#444b5c', roofL: '#6f788c', door: '#6b4220', doorD: '#4a2c14', frame: '#e3c7a6', crack: '#3a1a12' },
+};
+function artHouse(style, dmg) {
+  const A = new PixelArt(48, 60), P = HOUSE_PAL[style], r = mulberry32(style.length * 31 + dmg * 7 + 3);
+  if (style === 'brick') { A.rect(33, 4, 6, 14, (x, y) => (y % 3 === 0 || (x + (Math.floor(y / 3) % 2) * 2) % 4 === 0) ? P.mortar : P.wall); A.rect(32, 3, 8, 2, '#6b6f7a'); }
+  for (let y = 28; y < 60; y++) for (let x = 3; x < 45; x++) {
+    let c;
+    if (style === 'straw') c = x % 3 === 0 ? P.wallD : ((y * 7 + x * 13) % 11 === 0 ? P.wallL : P.wall);
+    else if (style === 'wood') c = (y - 28) % 5 === 4 ? P.wallD : ((x + Math.floor((y - 28) / 5) * 7) % 14 === 0 ? P.wallD : P.wall);
+    else { const row = Math.floor((y - 28) / 4); if ((y - 28) % 4 === 3) c = P.mortar; else if ((x + (row % 2) * 4) % 8 === 7) c = P.mortar; else c = ((Math.floor((x + (row % 2) * 4) / 8) + row) % 3 === 0) ? P.wallD : P.wall; }
+    A.p(x, y, c);
+  }
+  A.rect(2, 57, 44, 3, (x, y) => (x + y) % 5 === 0 ? '#6f7380' : '#8d919c');
+  for (let y = 2; y <= 31; y++) {
+    const half = (y - 2) * 0.86 + 1;
+    for (let x = 0; x < 48; x++) {
+      const d = Math.abs(x + 0.5 - 24); if (d > half) continue;
+      let c;
+      if (d > half - 1.2) c = P.roofD;
+      else if (style === 'straw') c = y >= 30 ? (x % 2 ? P.roofD : P.roof) : (y < 6 ? P.roofL : ((x * 3 + y * 2) % 7 === 0 ? P.roofD : P.roof));
+      else if (style === 'wood') { const row = Math.floor(y / 4); c = y % 4 === 3 ? P.roofD : ((x + row * 3) % 6 === 0 ? P.roofD : (y < 6 ? P.roofL : P.roof)); }
+      else { const row = Math.floor(y / 3); c = y % 3 === 2 ? P.roofD : ((x + row * 2) % 5 === 0 ? P.roofD : P.roof); }
+      A.p(x, y, c);
+    }
+  }
+  // porta
+  A.rect(19, 42, 10, 15, P.door); A.rect(20, 41, 8, 1, P.door); A.rect(21, 40, 6, 1, P.door);
+  for (const x of [21, 24, 27]) A.rect(x, 42, 1, 15, P.doorD);
+  A.p(26, 50, '#f2c14e'); A.rect(18, 57, 12, 2, '#9a9aa5');
+  // janelas com floreira
+  for (const wx of [7, 32]) {
+    A.rect(wx, 35, 9, 8, P.frame); A.rect(wx + 1, 36, 7, 6, '#9fd8ff'); A.rect(wx + 4, 36, 1, 6, P.frame); A.rect(wx + 1, 38, 7, 1, P.frame); A.p(wx + 2, 37, '#e8f7ff');
+    A.rect(wx, 43, 9, 2, '#8a5a2b'); A.p(wx + 1, 42, '#ff6b8b'); A.p(wx + 4, 42, '#ffd84a'); A.p(wx + 7, 42, '#ff6b8b');
+  }
+  if (dmg >= 1) for (let i = 0; i < 6; i++) { let x = 4 + Math.floor(r() * 40), y = 29 + Math.floor(r() * 24); for (let k = 0; k < 6; k++) { A.p(x, y, P.crack); x += r() < 0.5 ? 1 : -1; y += 1; } }
+  if (dmg >= 2) {
+    for (let i = 0; i < 5; i++) A.ell(6 + r() * 36, 10 + r() * 44, 2 + r() * 2, 1.5 + r() * 1.5, '#2a1a14');
+    for (let i = 0; i < 3; i++) A.ell(10 + r() * 28, 8 + r() * 16, 2.5, 2, ERASE);
+  }
+  return A;
+}
+function artRuins(style) {
+  const A = new PixelArt(48, 30), P = HOUSE_PAL[style], r = mulberry32(99 + style.length);
+  for (let i = 0; i < 28; i++) A.ell(4 + r() * 40, 15 + r() * 12, 2 + r() * 4, 1.5 + r() * 2.5, r() < 0.45 ? P.wall : (r() < 0.5 ? P.roof : P.wallD));
+  A.line(6, 24, 20, 11, '#6b4220', 2); A.line(30, 9, 42, 25, '#5a3418', 2); A.rect(2, 27, 44, 3, '#8d919c');
+  return A;
+}
+
+// ---------- Torre ----------
+function artTower(dmg) {
+  const A = new PixelArt(34, 64), r = mulberry32(55 + dmg * 13), W = '#9a6232', WD = '#6b4220', WL = '#c08a50', PL = '#b07a43';
+  A.rect(7, 20, 2, 38, WD); A.rect(25, 20, 2, 38, WD);
+  A.line(6, 26, 27, 58, WD, 2); A.line(27, 26, 6, 58, WD, 2);
+  A.rect(2, 20, 4, 44, (x) => x === 2 ? WL : W); A.rect(28, 20, 4, 44, (x) => x === 28 ? WL : W);
+  A.rect(13, 22, 1, 42, WD); A.rect(20, 22, 1, 42, WD); for (let y = 25; y < 64; y += 4) A.rect(13, y, 8, 1, WL);
+  A.rect(0, 15, 34, 6, (x, y) => y === 20 ? WD : (x % 5 === 0 ? WD : PL));
+  for (const px of [0, 8, 16, 24, 32]) A.rect(px, 5, 2, 10, W);
+  A.rect(0, 5, 34, 2, WL); A.rect(0, 10, 34, 1, W);
+  A.rect(32, 0, 1, 6, '#4a3020'); A.tri(26, 0, 32, 0, 32, 4, '#d8443a');
+  if (dmg >= 1) for (let i = 0; i < 5; i++) { let x = 2 + Math.floor(r() * 30), y = 16 + Math.floor(r() * 44); for (let k = 0; k < 5; k++) { A.p(x, y, '#3a2010'); x += r() < 0.5 ? 1 : -1; y++; } }
+  if (dmg >= 2) { A.erase(10, 5, 5, 2); A.erase(22, 10, 6, 1); A.erase(17, 5, 2, 6); A.erase(4, 30, 2, 4); }
+  return A;
+}
+// ---------- Cerca (com conexões N=1, E=2, S=4, W=8) ----------
+function artFence(mask, dmg) {
+  const A = new PixelArt(16, 22), W = '#a06a35', WL = '#c8904f', WD = '#6b4220';
+  // conexões verticais: tábuas laterais formando uma paliçada contínua
+  if (mask & 1) { A.rect(4, 0, 2, 12, (x, y) => y % 4 === 0 ? WD : W); A.rect(10, 0, 2, 12, (x, y) => y % 4 === 0 ? WD : W); }
+  if (mask & 4) { A.rect(4, 10, 2, 12, (x, y) => y % 4 === 0 ? WD : W); A.rect(10, 10, 2, 12, (x, y) => y % 4 === 0 ? WD : W); }
+  if (mask & 8) { A.rect(0, 8, 6, 2, (x, y) => y === 8 ? WL : W); A.rect(0, 13, 6, 2, (x, y) => y === 13 ? WL : W); }
+  if (mask & 2) { A.rect(10, 8, 6, 2, (x, y) => y === 8 ? WL : W); A.rect(10, 13, 6, 2, (x, y) => y === 13 ? WL : W); }
+  A.rect(6, 5, 4, 14, (x) => x === 6 ? WL : (x === 9 ? WD : W)); A.rect(7, 4, 2, 1, W);
+  if (dmg >= 1) { A.p(7, 9, '#3a2010'); A.p(8, 10, '#3a2010'); A.p(7, 11, '#3a2010'); }
+  if (dmg >= 2) { A.erase(1, 8, 3, 2); A.erase(12, 13, 3, 2); A.erase(6, 5, 2, 2); }
+  return A;
+}
+// ---------- Horta ----------
+function artFarm(stage, dry) {
+  const A = new PixelArt(32, 32);
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+    const ridge = (y % 4) < 2; let c = dry ? (ridge ? '#a7825a' : '#8e6b47') : (ridge ? '#8a5a34' : '#6a4226');
+    if (dry && hash2(x, y, 5) < 0.06) c = '#6e5236';
+    if (x === 0 || y === 0 || x === 31 || y === 31) c = '#9a6a3a';
+    A.p(x, y, c);
+  }
+  for (const [x, y] of [[0, 0], [30, 0], [0, 30], [30, 30]]) A.rect(x, y, 2, 2, '#6b4220');
+  for (let gy = 0; gy < 4; gy++) for (let gx = 0; gx < 4; gx++) {
+    const x = 4 + gx * 8, y = 4 + gy * 8;
+    if (stage === 'sprout') { A.p(x, y, '#7ccf52'); A.p(x + 1, y - 1, '#7ccf52'); A.p(x - 1, y - 1, '#5aa83a'); }
+    else if (stage === 'mid') { A.ell(x + 0.5, y, 2.4, 1.8, '#5aa83a'); A.p(x, y - 1, '#8fdc63'); }
+    else if (stage === 'ripe') { A.ell(x + 0.5, y, 3, 2.5, '#6cc04a'); A.ell(x + 0.5, y - 0.5, 1.8, 1.4, '#a8e07a'); A.p(x + 2, y + 2, '#f08a24'); A.p(x - 1, y + 2, '#f08a24'); }
+  }
+  return A;
+}
+// ---------- Armazém ----------
+function artStorage() {
+  const A = new PixelArt(36, 46);
+  A.rect(3, 14, 30, 28, (x, y) => y % 5 === 4 ? '#6b4220' : '#8a5a2b');
+  for (let y = 4; y < 16; y++) A.rect(1, y, 34, 1, (x) => ((x + y) % 6 === 0) ? '#7a2f22' : (y < 6 ? '#c85a42' : '#a8432f'));
+  A.rect(0, 15, 36, 2, '#6e2a1e');
+  A.rect(2, 15, 3, 30, '#9a6232'); A.rect(31, 15, 3, 30, '#9a6232');
+  for (let row = 0; row < 3; row++) for (let i = 0; i < 3 - row; i++) { const x = 8 + i * 4 + row * 2, y = 39 - row * 4; A.ell(x, y, 2.2, 2.2, '#c79a5f'); A.p(x - 0.5, y - 0.5, '#8a5a2b'); }
+  A.ell(25, 40, 5, 3, '#9aa0aa'); A.ell(27, 36.5, 3, 2.5, '#b6bbc4'); A.ell(22, 36, 2.5, 2, '#858b96');
+  A.rect(15, 34, 7, 7, '#b07a43'); A.line(15, 34, 21, 40, '#7a4a22'); A.line(21, 34, 15, 40, '#7a4a22');
+  A.ell(18, 43, 3, 2.3, '#d8c08a');
+  A.rect(1, 44, 34, 2, '#8d919c');
+  A.rect(12, 7, 12, 6, '#e3c48a'); A.rect(14, 9, 8, 1, '#6b4220'); A.rect(14, 11, 6, 1, '#6b4220'); A.rect(17, 13, 2, 2, '#6b4220');
+  return A;
+}
+// ---------- Natureza ----------
+function artTree(v) {
+  const A = new PixelArt(30, 40);
+  if (v === 1) {
+    A.rect(13, 30, 4, 9, '#6b3f1f'); A.rect(13, 30, 1, 9, '#8a5a2b');
+    for (const [cx, top, hw, bot] of [[15, 2, 8, 14], [15, 9, 11, 22], [15, 16, 14, 31]])
+      for (let y = top; y <= bot; y++) { const w = (y - top) / (bot - top) * hw; for (let x = Math.floor(cx - w); x <= Math.ceil(cx + w - 1); x++) A.p(x, y, x < cx - w * 0.35 ? '#3f8a4a' : (x > cx + w * 0.4 ? '#1f5a2e' : '#2e7038')); }
+  } else {
+    A.rect(13, 27, 4, 12, '#7a4a24'); A.rect(13, 27, 1, 12, '#9a6232'); A.p(12, 38, '#7a4a24'); A.p(17, 38, '#7a4a24');
+    const dark = v === 2 ? '#2a6b30' : '#2f7d32', mid = v === 2 ? '#3b8a3c' : '#43a047', lt = v === 2 ? '#5aa84c' : '#66bb6a';
+    A.ell(15, 17, 13, 11, dark); A.ell(10, 14, 7, 6, mid); A.ell(19, 12, 7, 6, mid); A.ell(15, 19, 9, 6, mid);
+    A.ell(10, 11, 3.5, 2.5, lt); A.ell(18, 9, 3, 2, lt);
+    if (v === 2) { A.p(8, 18, '#e53935'); A.p(20, 16, '#e53935'); A.p(14, 22, '#e53935'); A.p(23, 20, '#e53935'); }
+  }
+  return A;
+}
+function artStump() { const A = new PixelArt(14, 10); A.ell(7, 6, 5, 3, '#7a4a24'); A.ell(7, 4, 5, 2.2, '#d8b07a'); A.ell(7, 4, 2.5, 1.2, '#b88a55'); return A; }
+function artRock(big) {
+  const A = new PixelArt(22, 16), s = big ? 1 : 0.62;
+  A.ell(11, 10, 9 * s + 1, 6 * s, (x, y) => y < 10 - 3 * s ? '#b9bdc6' : (y > 10 + 3 * s - 1 ? '#6e727d' : '#8f949f'));
+  A.p(8, 10 - 4 * s, '#e3e6ea'); A.p(9, 10 - 4 * s, '#e3e6ea'); A.line(12, 9, 14, 12, '#6e727d'); A.p(15, 12, '#5f9c4a'); A.p(6, 12, '#5f9c4a');
+  return A;
+}
+function artGrave() { const A = new PixelArt(12, 14); A.ell(6, 5, 4, 3.5, '#9aa0aa'); A.rect(2, 5, 8, 7, '#9aa0aa'); A.rect(5, 3, 2, 6, '#6b6f7a'); A.rect(4, 5, 4, 1, '#6b6f7a'); A.rect(0, 12, 12, 2, '#4f8f2f'); A.p(2, 11, '#ff6b8b'); A.p(9, 11, '#ffd84a'); return A; }
+function artCrossbow() {
+  const A = new PixelArt(16, 10);
+  A.rect(1, 4, 11, 2, '#8a5a2b'); A.rect(3, 6, 2, 2, '#6b4220');
+  A.line(11, 0, 13, 4, '#5f6670'); A.line(13, 5, 11, 9, '#5f6670');
+  A.line(11, 0, 7, 4, '#efe6cc'); A.line(7, 5, 11, 9, '#efe6cc'); A.rect(7, 4, 8, 1, '#d0d4da');
+  return A;
+}
+// ---------- Ícones (HUD e carga) ----------
+function artIcon(name) {
+  const A = new PixelArt(14, 14);
+  switch (name) {
+    case 'wood': A.rect(1, 3, 10, 4, '#a0642f'); A.rect(2, 8, 10, 4, '#8a5426'); A.ell(11.5, 5, 2, 2, '#e0b77a'); A.ell(12.5, 10, 2, 2, '#e0b77a'); A.p(11, 4, '#a0642f'); A.p(12, 9, '#8a5426'); break;
+    case 'stone': A.ell(6, 9, 5.5, 3.8, '#8f949f'); A.ell(9, 5.5, 3.8, 3.2, '#b3b8c2'); A.p(8, 4, '#e0e3e8'); A.p(4, 8, '#b3b8c2'); break;
+    case 'food': A.tri(3, 4, 9.5, 4, 6, 13.5, '#f08a24'); A.rect(5, 6, 3, 1, '#c96a12'); A.rect(5, 9, 2, 1, '#c96a12'); A.line(6, 4, 3, 0, '#4caf50'); A.line(7, 4, 7, 0, '#5cc05f'); A.line(8, 4, 11, 1, '#4caf50'); break;
+    case 'pig': A.tri(1, 1, 5, 3, 2, 6, '#f6a7b9'); A.tri(13, 1, 9, 3, 12, 6, '#f6a7b9'); A.ell(7, 8, 6, 5, '#f6a7b9'); A.rect(4, 6, 1, 2, EYE); A.rect(9, 6, 1, 2, EYE); A.ell(7, 10, 2.5, 1.8, '#ef8ea7'); A.p(6, 10, '#6e2238'); A.p(8, 10, '#6e2238'); break;
+    case 'xbow': A.rect(1, 6, 10, 2, '#8a5a2b'); A.line(9, 1, 12, 6, '#7d8794'); A.line(12, 8, 9, 13, '#7d8794'); A.line(9, 1, 6, 6, '#efe6cc'); A.line(6, 8, 9, 13, '#efe6cc'); A.rect(6, 7, 8, 1, '#d0d4da'); A.rect(3, 8, 2, 2, '#6b4220'); break;
+    case 'hammer': A.line(2, 12, 8, 6, '#8a5a2b', 2); A.rect(6, 1, 4, 8, '#6f7680'); A.rect(6, 1, 4, 2, '#9aa3ad'); break;
+    case 'repair': A.line(2, 12, 8, 6, '#9aa3ad', 2); A.ell(10, 4, 3, 3, '#9aa3ad'); A.erase(10, 1, 2, 3); A.rect(1, 1, 4, 1, '#5aa0e6'); A.rect(2, 0, 2, 3, '#5aa0e6'); break;
+    case 'shield': A.ell(7, 6, 5.5, 4.5, '#d8443a'); A.tri(1.5, 6, 12.5, 6, 7, 13.5, '#d8443a'); A.rect(6, 2, 2, 10, '#f2c14e'); A.rect(3, 5, 8, 2, '#f2c14e'); break;
+    case 'axe': A.line(3, 13, 9, 2, '#8a5a2b'); A.line(4, 13, 10, 2, '#8a5a2b'); A.ell(10, 4, 3.5, 2.8, '#c9ced6'); A.p(12, 3, '#ffffff'); break;
+    case 'pick': A.line(3, 13, 8, 3, '#8a5a2b'); A.line(4, 13, 9, 3, '#8a5a2b'); A.line(2, 4, 7, 2, '#9aa3ad', 2); A.line(7, 2, 12, 5, '#9aa3ad', 2); break;
+    case 'farm': for (const x of [3, 7, 11]) { A.line(x, 13, x, 5, '#c9a23a'); A.ell(x, 4, 1.5, 2.5, '#f2cc4a'); } A.rect(1, 12, 12, 2, '#8a5a34'); break;
+    case 'sun': A.ell(7, 7, 4, 4, '#ffd23f'); for (const [x, y] of [[7, 0], [7, 13], [0, 7], [13, 7], [2, 2], [12, 2], [2, 12], [12, 12]]) A.p(x, y, '#ffb43f'); break;
+    case 'moon': A.ell(7, 7, 5.5, 5.5, '#f3efc8'); A.ell(10, 5, 4.5, 4.5, ERASE); A.p(4, 8, '#d8d2a0'); break;
+    case 'wolf': A.tri(2, 6, 4, 0, 6, 5, '#8e93a6'); A.tri(8, 5, 10, 0, 12, 6, '#8e93a6'); A.ell(7, 8, 5.5, 4.5, '#8e93a6'); A.ell(7, 10.5, 3, 2, '#cdd0da'); A.p(4, 7, '#ffd23f'); A.p(9, 7, '#ffd23f'); A.rect(6, 9, 2, 1, '#1a1418'); break;
+    case 'tower': A.rect(2, 4, 10, 3, '#b07a43'); for (const x of [2, 6, 10]) A.rect(x, 1, 2, 3, '#9a6232'); A.rect(3, 7, 2, 7, '#9a6232'); A.rect(9, 7, 2, 7, '#9a6232'); A.line(4, 8, 10, 13, '#6b4220'); A.line(10, 8, 4, 13, '#6b4220'); break;
+    case 'fence': for (const x of [1, 6, 11]) { A.rect(x, 3, 2, 10, '#a06a35'); A.p(x, 2, '#a06a35'); } A.rect(0, 5, 14, 2, '#c8904f'); A.rect(0, 9, 14, 2, '#c8904f'); break;
+    case 'house': A.tri(0.5, 7, 7, 0.5, 13.5, 7, '#b8503b'); A.rect(2, 7, 10, 6, '#e3c48a'); A.rect(6, 9, 2, 4, '#6b4220'); A.rect(3, 8, 2, 2, '#9fd8ff'); A.rect(9, 8, 2, 2, '#9fd8ff'); break;
+    case 'storage': A.rect(1, 4, 12, 2, '#a8432f'); A.rect(2, 6, 10, 7, '#8a5a2b'); A.ell(5, 11, 1.5, 1.5, '#c79a5f'); A.ell(9, 11, 2, 1.5, '#9aa0aa'); break;
+    case 'list': for (let i = 0; i < 4; i++) { A.rect(1, 1 + i * 3, 2, 2, '#ffd23f'); A.rect(4, 1 + i * 3, 9, 2, '#f4f1ea'); } break;
+    case 'heart': A.ell(4.5, 5, 3.5, 3.5, '#e0473a'); A.ell(9.5, 5, 3.5, 3.5, '#e0473a'); A.tri(1, 6, 13, 6, 7, 13, '#e0473a'); break;
+    default: A.rect(2, 2, 10, 10, '#ff00ff');
+  }
+  return A;
+}
+const ICON = {};
+function iconSpr(name) { return sprite('icon|' + name, () => mk(artIcon(name), 7, 7)); }
+function buildIcons() {
+  for (const n of ['wood', 'stone', 'food', 'pig', 'xbow', 'hammer', 'repair', 'shield', 'axe', 'pick', 'farm', 'sun', 'moon', 'wolf', 'tower', 'fence', 'house', 'storage', 'list', 'heart'])
+    ICON[n] = iconSpr(n).cv.toDataURL();
+}
+const PORTRAIT = {};
+function portraitOf(id) {
+  if (PORTRAIT[id]) return PORTRAIT[id];
+  const s = pigSprite(id, { leg: 0, bob: 0, pose: 'stand', tool: null, tp: 0, blink: 0, inj: 0, flash: 0, hurt: 0 });
+  const c = document.createElement('canvas'); c.width = 32; c.height = 32; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.drawImage(s.cv, 0, 0, s.cv.width, s.cv.height, -1, 1, s.cv.width, s.cv.height);
+  return (PORTRAIT[id] = c.toDataURL());
+}
+
+/* =================================== 4. ÁUDIO ================================== */
+const SFX = {
+  ctx: null, out: null, on: true, last: {}, nb: null,
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    try {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      this.out = this.ctx.createGain(); this.out.gain.value = 0.32; this.out.connect(this.ctx.destination);
+      const len = this.ctx.sampleRate; this.nb = this.ctx.createBuffer(1, len, len); const d = this.nb.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    } catch (e) { this.ctx = null; }
+  },
+  tone(f, dur, type = 'square', vol = 0.2, f2 = null, delay = 0) {
+    const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(this.out); o.start(t); o.stop(t + dur + 0.02);
+  },
+  noise(dur, vol, freq, type = 'bandpass', delay = 0) {
+    const c = this.ctx, t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.nb; f.type = type; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.connect(f); f.connect(g); g.connect(this.out); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+  },
+  play(name, wx, wy) {
+    if (!this.on || !this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime; if (this.last[name] && now - this.last[name] < 0.06) return; this.last[name] = now;
+    let v = 1;
+    if (wx !== undefined) { const d = dist(wx, wy, Cam.x, Cam.y) * Cam.z; v = clamp(1.15 - d / 900, 0, 1); if (v <= 0.02) return; }
+    switch (name) {
+      case 'chop': this.noise(0.07, 0.35 * v, 1800); this.tone(210, 0.06, 'triangle', 0.15 * v, 160); break;
+      case 'pick': this.tone(1250, 0.05, 'triangle', 0.12 * v, 900); this.noise(0.04, 0.2 * v, 3500, 'highpass'); break;
+      case 'hammer': this.tone(170, 0.06, 'square', 0.1 * v, 120); this.noise(0.05, 0.25 * v, 700, 'lowpass'); break;
+      case 'farm': this.noise(0.12, 0.18 * v, 900, 'lowpass'); break;
+      case 'shoot': this.tone(820, 0.13, 'sawtooth', 0.08 * v, 180); this.noise(0.05, 0.15 * v, 2500); break;
+      case 'hit': this.noise(0.08, 0.3 * v, 500, 'lowpass'); this.tone(140, 0.07, 'square', 0.08 * v, 90); break;
+      case 'bite': this.tone(320, 0.09, 'square', 0.09 * v, 140); this.noise(0.06, 0.2 * v, 1200); break;
+      case 'oink': this.tone(520, 0.08, 'square', 0.1 * v, 340); this.tone(480, 0.1, 'square', 0.08 * v, 300, 0.09); break;
+      case 'yelp': this.tone(900, 0.22, 'triangle', 0.12 * v, 260); break;
+      case 'crumble': this.noise(0.5, 0.4 * v, 400, 'lowpass'); this.tone(90, 0.4, 'sawtooth', 0.08 * v, 40); break;
+      case 'build': [523, 659, 784].forEach((f, i) => this.tone(f, 0.14, 'square', 0.07, null, i * 0.07)); break;
+      case 'coin': this.tone(660, 0.06, 'square', 0.06 * v, 990); break;
+      case 'click': this.tone(880, 0.03, 'square', 0.04); break;
+      case 'bad': this.tone(220, 0.15, 'square', 0.07, 160); break;
+      case 'bell': [880, 1320, 1760].forEach((f, i) => this.tone(f, 1.1 - i * 0.25, 'sine', 0.12 / (i + 1))); break;
+      case 'howl': {
+        const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(300, t); o.frequency.linearRampToValueAtTime(560, t + 0.5); o.frequency.linearRampToValueAtTime(430, t + 1.6);
+        lfo.frequency.value = 6; lg.gain.value = 12; lfo.connect(lg); lg.connect(o.frequency);
+        g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.16, t + 0.3); g.gain.exponentialRampToValueAtTime(0.001, t + 1.8);
+        o.connect(g); g.connect(this.out); o.start(t); lfo.start(t); o.stop(t + 1.9); lfo.stop(t + 1.9); break;
+      }
+      case 'win': [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.3, 'square', 0.07, null, i * 0.15)); break;
+      case 'lose': [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.35, 'square', 0.07, null, i * 0.2)); break;
+    }
+  },
+};
+
+/* ============================ 5. MUNDO + PATHFINDING =========================== */
+const World = {
+  tiles: null, bgrid: null, ngrid: null, noBuild: null, ground: null, entrances: null,
+  idx: (x, y) => y * MAP_W + x,
+  inb: (x, y) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H,
+  gen(seed) {
+    const N = MAP_W * MAP_H, R = mulberry32(seed);
+    this.tiles = new Uint8Array(N); this.bgrid = new Int32Array(N); this.ngrid = new Int32Array(N); this.noBuild = new Uint8Array(N);
+    const T = this.tiles;
+    const pond = (cx, cy, rx, ry) => { for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) { if (!this.inb(x, y)) continue; const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry; if (dx * dx + dy * dy <= 1) T[this.idx(x, y)] = T_WATER; } };
+    pond(9, 34, 3.6, 2.4); pond(55, 9, 3, 2.2);
+    for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) { const dx = (x + 0.5 - 32) / 6.5, dy = (y + 0.5 - 22) / 5.8; if (dx * dx + dy * dy <= 1) T[this.idx(x, y)] = T_PLAZA; }
+    const brush = (x, y) => { for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const xx = x + i, yy = y + j; if (this.inb(xx, yy) && T[this.idx(xx, yy)] === T_GRASS) T[this.idx(xx, yy)] = T_PATH; } };
+    const road = pts => { for (let k = 0; k < pts.length - 1; k++) { const [x0, y0] = pts[k], [x1, y1] = pts[k + 1], n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let s = 0; s <= n; s++) brush(Math.round(x0 + (x1 - x0) * s / n), Math.round(y0 + (y1 - y0) * s / n)); } };
+    const W = [], E = [], Nn = [];
+    for (let x = 0; x <= 27; x++) W.push([x, 21 + Math.round(Math.sin(x * 0.22) * 1.8 * Math.min(1, (27 - x) / 8))]);
+    for (let x = 37; x < MAP_W; x++) E.push([x, 21 + Math.round(Math.sin(x * 0.19 + 1.3) * 1.8 * Math.min(1, (x - 37) / 8))]);
+    for (let y = 0; y <= 17; y++) Nn.push([31 + Math.round(Math.sin(y * 0.26) * 1.6 * Math.min(1, (17 - y) / 7)), y]);
+    road(W); road(E); road(Nn);
+    this.entrances = { W: { x: 0, y: W[0][1] }, E: { x: MAP_W - 1, y: E[E.length - 1][1] }, N: { x: Nn[0][0], y: 0 } };
+    for (const e of Object.values(this.entrances)) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) if (this.inb(e.x + i, e.y + j)) this.noBuild[this.idx(e.x + i, e.y + j)] = 1;
+    this.rng = R;
+  },
+  nearType(x, y, r, type) { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const xx = x + i, yy = y + j; if (this.inb(xx, yy) && this.tiles[this.idx(xx, yy)] === type) return true; } return false; },
+  // Coloca árvores e pedras (depois das construções iniciais)
+  populate() {
+    const R = this.rng;
+    const ok = (x, y) => this.inb(x, y) && x > 0 && y > 0 && x < MAP_W - 1 && y < MAP_H - 1 && this.tiles[this.idx(x, y)] === T_GRASS && !this.bgrid[this.idx(x, y)] && !this.ngrid[this.idx(x, y)]
+      && !this.nearType(x, y, 1, T_PATH) && !this.nearType(x, y, 1, T_WATER) && !this.noBuild[this.idx(x, y)];
+    const clearZone = (x, y) => ((x + 0.5 - 32) / 1.2) ** 2 + (y + 0.5 - 22) ** 2 < 9.5 * 9.5;
+    for (const [cx, cy] of [[46, 12], [18, 30], [46, 31], [19, 12], [38, 36], [26, 6]]) {
+      for (let k = 0; k < 5; k++) { const x = cx + Math.round(R() * 4 - 2), y = cy + Math.round(R() * 4 - 2); if (ok(x, y) && !clearZone(x, y)) addNode('rock', x, y); }
+    }
+    for (const [cx, cy] of [[21, 15], [43, 27], [22, 29], [43, 14], [36, 33], [28, 34], [37, 9]]) {
+      for (let k = 0; k < 9; k++) { const x = cx + Math.round(R() * 4 - 2), y = cy + Math.round(R() * 4 - 2); if (ok(x, y) && !clearZone(x, y)) addNode('tree', x, y); }
+    }
+    for (let y = 1; y < MAP_H - 1; y++) for (let x = 1; x < MAP_W - 1; x++) {
+      if (!ok(x, y) || clearZone(x, y)) continue;
+      const edge = Math.min(x, y, MAP_W - 1 - x, MAP_H - 1 - y), f = vnoise(x * 0.17, y * 0.17, 7) + (edge < 4 ? 0.35 : 0);
+      if (R() < (f > 0.6 ? 0.68 : 0.045)) addNode('tree', x, y);
+    }
+  },
+  renderGround() {
+    const AW = MAP_W * 16, AH = MAP_H * 16, cv = document.createElement('canvas'); cv.width = AW; cv.height = AH;
+    const g = cv.getContext('2d'), img = g.createImageData(AW, AH), D = img.data;
+    const GR = ['#4f9a3f', '#58a544', '#61af4b', '#6ab952'].map(hexRGB), PA = ['#b0844f', '#b98d58', '#c29661'].map(hexRGB), PL = ['#bd9965', '#c7a36d', '#cfac76'].map(hexRGB);
+    const WA = hexRGB('#3f8fd0'), WL = hexRGB('#8cc8f0'), SAND = hexRGB('#d8c68f');
+    const tileAt = (x, y) => (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) ? T_GRASS : this.tiles[y * MAP_W + x];
+    for (let py = 0; py < AH; py++) for (let px = 0; px < AW; px++) {
+      const tx = px >> 4, ty = py >> 4, t = this.tiles[ty * MAP_W + tx], h = hash2(px, py, 1);
+      let c;
+      const edgeNb = () => { const lx = px & 15, ly = py & 15; let near = null; if (lx < 2) near = tileAt(tx - 1, ty); else if (lx > 13) near = tileAt(tx + 1, ty); if (near === null || near === t) { if (ly < 2) near = tileAt(tx, ty - 1); else if (ly > 13) near = tileAt(tx, ty + 1); } return near; };
+      if (t === T_WATER) { const nb = edgeNb(); c = (nb !== null && nb !== T_WATER) ? SAND : (h < 0.012 ? WL : WA); }
+      else if (t === T_PATH || t === T_PLAZA) {
+        const pal = t === T_PATH ? PA : PL, n = vnoise(px / 6, py / 6, 3); c = pal[Math.min(2, Math.floor(n * 3))];
+        const nb = edgeNb(); if (nb === T_GRASS && h < 0.45) c = GR[1];
+        if (h > 0.985) c = hexRGB('#8d8478');
+      } else {
+        const edge = Math.min(tx, ty, MAP_W - 1 - tx, MAP_H - 1 - ty);
+        let n = vnoise(px / 26, py / 26, 1) * 0.65 + vnoise(px / 7, py / 7, 2) * 0.35 - (edge < 5 ? (5 - edge) * 0.05 : 0);
+        c = GR[clamp(Math.floor(n * 4), 0, 3)]; if (h < 0.03) c = GR[0];
+      }
+      const i = (py * AW + px) * 4; D[i] = c[0]; D[i + 1] = c[1]; D[i + 2] = c[2]; D[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    const R = mulberry32(77);
+    for (let k = 0; k < 1400; k++) {
+      const px = Math.floor(R() * AW), py = Math.floor(R() * AH); if (this.tiles[(py >> 4) * MAP_W + (px >> 4)] !== T_GRASS) continue;
+      if (R() < 0.55) { g.fillStyle = '#3f7f33'; g.fillRect(px, py, 1, 2); g.fillRect(px + 2, py, 1, 2); g.fillRect(px + 1, py + 1, 1, 2); }
+      else { g.fillStyle = ['#ffffff', '#ffe066', '#ff8fb1', '#9fc8ff'][Math.floor(R() * 4)]; g.fillRect(px, py, 1, 1); g.fillRect(px + 1, py + 1, 1, 1); g.fillRect(px - 1, py + 1, 1, 1); g.fillRect(px, py + 2, 1, 1); g.fillStyle = '#f7c948'; g.fillRect(px, py + 1, 1, 1); }
+    }
+    this.ground = cv;
+  },
+};
+function buildingAt(x, y) { if (!World.inb(x, y)) return null; const id = World.bgrid[y * MAP_W + x]; return id ? G.bmap.get(id) || null : null; }
+function nodeAt(x, y) { if (!World.inb(x, y)) return null; const n = World.ngrid[y * MAP_W + x]; return n ? G.nodes[n - 1] : null; }
+function pigCost(x, y) {
+  const i = y * MAP_W + x; if (World.tiles[i] === T_WATER) return Infinity;
+  const n = World.ngrid[i]; if (n && G.nodes[n - 1].amount > 0) return Infinity;
+  const id = World.bgrid[i]; if (id) { const b = G.bmap.get(id); if (b && b.blocksNow()) return Infinity; }
+  return 1;
+}
+function wolfCost(x, y) {
+  const i = y * MAP_W + x; if (World.tiles[i] === T_WATER) return Infinity;
+  const n = World.ngrid[i]; if (n && G.nodes[n - 1].amount > 0) return Infinity;
+  const id = World.bgrid[i];
+  if (id) { const b = G.bmap.get(id); if (b && b.blocksNow()) { if (!b.bt.attackable) return Infinity; return b.type === 'fence' ? 7 : (b.type === 'tower' ? 12 : 20); } }
+  return 1;
+}
+// A* em grid com 8 direções (sem cortar cantos), arrays reaproveitados.
+const PF = (() => {
+  const N = MAP_W * MAP_H, g = new Float32Array(N), f = new Float32Array(N), came = new Int32Array(N), seen = new Uint32Array(N), closed = new Uint32Array(N);
+  const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+  let stamp = 0; const heap = [];
+  function push(i) { heap.push(i); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (f[heap[p]] <= f[i]) break; heap[k] = heap[p]; k = p; } heap[k] = i; }
+  function pop() { const top = heap[0], last = heap.pop(), n = heap.length; if (n > 0) { let k = 0; for (;;) { const l = 2 * k + 1; if (l >= n) break; let c = l; if (l + 1 < n && f[heap[l + 1]] < f[heap[l]]) c = l + 1; if (f[heap[c]] >= f[last]) break; heap[k] = heap[c]; k = c; } heap[k] = last; } return top; }
+  function find(sx, sy, isGoal, heur, cost, maxExpand = 5000) {
+    sx = clamp(sx, 0, MAP_W - 1); sy = clamp(sy, 0, MAP_H - 1);
+    if (isGoal(sx, sy)) return [];
+    stamp++; heap.length = 0;
+    const s = sy * MAP_W + sx; seen[s] = stamp; g[s] = 0; f[s] = heur(sx, sy); came[s] = -1; push(s);
+    let exp = 0;
+    while (heap.length) {
+      const i = pop(); if (closed[i] === stamp) continue; closed[i] = stamp;
+      const x = i % MAP_W, y = (i / MAP_W) | 0;
+      if (isGoal(x, y)) { const out = []; let k = i; while (k !== s) { out.push([k % MAP_W, (k / MAP_W) | 0]); k = came[k]; } return out.reverse(); }
+      if (++exp > maxExpand) break;
+      for (const [dx, dy, dc] of DIRS) {
+        const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= MAP_W || ny >= MAP_H) continue;
+        const c = cost(nx, ny); if (c === Infinity) continue;
+        if (dx && dy && (cost(x + dx, y) !== 1 || cost(x, y + dy) !== 1)) continue;
+        const ni = ny * MAP_W + nx; if (closed[ni] === stamp) continue;
+        const ng = g[i] + dc * c;
+        if (seen[ni] !== stamp || ng < g[ni]) { seen[ni] = stamp; g[ni] = ng; came[ni] = i; f[ni] = ng + heur(nx, ny); push(ni); }
+      }
+    }
+    return null;
+  }
+  return { find };
+})();
+function makeGoal(goal, cost) {
+  if (goal.rect) {
+    const r = goal.rect;
+    if (goal.inside) return { isGoal: (x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h && cost(x, y) !== Infinity, heur: (x, y) => octRect(x, y, r) };
+    return { isGoal: (x, y) => chebRect(x, y, r) === 1 && cost(x, y) !== Infinity, heur: (x, y) => Math.max(0, octRect(x, y, r) - 1) };
+  }
+  return { isGoal: (x, y) => x === goal.tx && y === goal.ty, heur: (x, y) => oct(x, y, goal.tx, goal.ty) };
+}
+function nearestFree(tx, ty, cost = pigCost) {
+  for (let r = 0; r < 8; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+    if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
+    const x = tx + i, y = ty + j; if (World.inb(x, y) && cost(x, y) === 1) return { x, y };
+  }
+  return { x: tx, y: ty };
+}
+
+/* ================================== 6. ENTIDADES =============================== */
+let NEXT_ID = 1;
+class Building {
+  constructor(type, tx, ty, o = {}) {
+    this.id = NEXT_ID++; this.kind = 'building'; this.type = type; this.bt = BTYPES[type]; this.tx = tx; this.ty = ty; this.w = this.bt.w; this.h = this.bt.h;
+    this.style = o.style || null;
+    this.name = type === 'house' ? HOUSE_STYLES[this.style].name : this.bt.name;
+    this.maxHp = type === 'house' ? HOUSE_STYLES[this.style].hp : this.bt.hp;
+    this.complete = !!o.complete; this.hp = this.complete ? this.maxHp : 1; this.progress = 0; this.work = this.bt.work;
+    this.removed = false; this.ruined = false; this.reservedBy = null; this.urgent = false; this.shake = 0;
+    this.crossbow = false; this.operator = null; this.cool = 0; this.target = null; this.aim = 0; this.firing = 0;
+    this.occupants = []; this.owner = null;
+    this.stage = 'empty'; this.growth = 0; this.dry = false; this.dryT = 0;   // horta
+    this.smokeT = Math.random();
+  }
+  get rect() { return { x: this.tx, y: this.ty, w: this.w, h: this.h }; }
+  get cx() { return (this.tx + this.w / 2) * TILE; }
+  get cy() { return (this.ty + this.h / 2) * TILE; }
+  get bottom() { return (this.ty + this.h) * TILE; }
+  get door() { return { x: this.tx + 1, y: this.ty + this.h }; }
+  get dmgLvl() { const f = this.hp / this.maxHp; return f > 0.66 ? 0 : f > 0.33 ? 1 : 2; }
+  blocksNow() { return this.bt.blocks && this.complete && !this.ruined && !this.removed; }
+  distFrom(x, y) { return rectDist(x, y, this.tx * TILE, this.ty * TILE, this.w * TILE, this.h * TILE); }
+  damage(a) {
+    if (!this.complete || this.ruined || this.removed || !this.bt.attackable) return;
+    this.hp -= a; this.shake = 0.18; floatText(this.cx + rnd(-10, 10), this.ty * TILE - 6, '-' + Math.round(a), '#ffb0a0', 10);
+    for (let i = 0; i < 3; i++) spark(this.cx + rnd(-this.w * 12, this.w * 12), this.bottom - rnd(4, 30), '#a06a35');
+    if (this.hp <= 0) destroyBuilding(this);
+  }
+  update(dt) {
+    this.shake = Math.max(0, this.shake - dt);
+    if (this.type === 'tower') this.updateTower(dt);
+    else if (this.type === 'farm' && this.complete) {
+      if (this.stage === 'growing') {
+        if (!this.dry) { this.growth += dt / FARM_GROW_SECS; this.dryT -= dt; if (this.dryT <= 0) this.dry = true; }
+        if (this.growth >= 1) { this.stage = 'ripe'; this.dry = false; }
+      }
+    } else if (this.type === 'house' && !this.ruined && this.style === 'brick') {
+      this.smokeT -= dt; if (this.smokeT <= 0) { this.smokeT = 0.5; const p = houseArtXY(this, 35, 2); G.particles.push({ x: p.x + rnd(-2, 2), y: p.y, vx: rnd(-4, 6), vy: -18, life: 2.2, max: 2.2, c: '#d9d9e0', s: 4, g: -2, smoke: true }); }
+    }
+  }
+  updateTower(dt) {
+    this.cool -= dt; this.firing = Math.max(0, this.firing - dt);
+    const op = this.operator;
+    if (!this.complete || !this.crossbow || !op || op.onTower !== this) { this.target = null; return; }
+    if (this.target && (this.target.dead || dist(this.cx, this.cy, this.target.x, this.target.y) > TOWER.range)) this.target = null;
+    if (!this.target) { let bd = TOWER.range; for (const w of G.wolves) { if (w.dead || w.flee) continue; const d = dist(this.cx, this.cy, w.x, w.y); if (d <= bd) { bd = d; this.target = w; } } }
+    if (!this.target) return;
+    const ox = this.cx + op.dir * 12, oy = this.bottom - TOWER.platform - 18;
+    this.aim = Math.atan2(this.target.y - 12 - oy, this.target.x - ox); op.dir = this.target.x < this.cx ? -1 : 1;
+    if (this.cool <= 0) {
+      this.cool = TOWER.rate; this.firing = 0.3;
+      G.projectiles.push(new Bolt(ox + Math.cos(this.aim) * 12, oy + Math.sin(this.aim) * 12, this.target, TOWER.dmg * op.tr('combat'), op));
+      SFX.play('shoot', ox, oy);
+    }
+  }
+}
+function houseArtXY(b, px, py) { const x0 = b.cx - 25 * ART, y0 = b.bottom - 61 * ART; return { x: x0 + (px + 1) * ART, y: y0 + (py + 1) * ART }; }
+
+class ResNode {
+  constructor(kind, tx, ty) {
+    this.id = NEXT_ID++; this.kind = kind; this.tx = tx; this.ty = ty; this.w = 1; this.h = 1;
+    this.max = kind === 'tree' ? 25 : 30; this.amount = this.max; this.variant = Math.floor(hash2(tx, ty, 9) * 3);
+    this.reservedBy = null; this.shake = 0; this.depletedDay = 0;
+  }
+  get rect() { return { x: this.tx, y: this.ty, w: 1, h: 1 }; }
+  get cx() { return tc(this.tx); }
+  get cy() { return tc(this.ty); }
+  get name() { return this.kind === 'tree' ? (this.amount > 0 ? 'Árvore' : 'Toco de árvore') : 'Rocha'; }
+}
+function addNode(kind, x, y) { const n = new ResNode(kind, x, y); G.nodes.push(n); World.ngrid[World.idx(x, y)] = G.nodes.length; return n; }
+
+class Pig {
+  constructor(def, home) {
+    this.id = NEXT_ID++; this.kind = 'pig'; this.def = def; this.name = def.name; this.home = home; home.owner = this;
+    const d = home.door; this.x = tc(d.x); this.y = tc(d.y);
+    this.maxHp = def.hp; this.hp = def.hp; this.speed = def.speed; this.prio = { ...def.prio };
+    this.state = 'IDLE'; this.job = null; this.path = []; this.goal = null; this.carry = { type: null, amount: 0 };
+    this.inHouse = null; this.onTower = null; this.dir = 1; this.walkT = 0; this.animT = 0; this.movingT = 0; this.fxT = 0;
+    this.thinkT = 0.3 + Math.random() * 0.6; this.hurtT = 0; this.blinkT = 2 + Math.random() * 3; this.dead = false;
+    this.unreach = new Map(); this.atkCool = 0; this.attackFx = 0; this.repairDebt = 0; this.exitT = 1;
+    this.stats = { gathered: 0, built: 0, repaired: 0, kills: 0 };
+  }
+  tr(k) { return this.def.trait[k] || 1; }
+  tile() { return { x: Math.floor(this.x / TILE), y: Math.floor(this.y / TILE) }; }
+  face(x) { if (Math.abs(x - this.x) > 2) this.dir = x < this.x ? -1 : 1; }
+  pathTo(goal) {
+    const s = this.tile(), m = makeGoal(goal, pigCost), p = PF.find(s.x, s.y, m.isGoal, m.heur, pigCost);
+    if (!p) return false; this.path = p; this.goal = goal; return true;
+  }
+  // 'arrived' | 'moving' | 'fail'
+  moveStep(dt) {
+    if (!this.path.length) return 'arrived';
+    const [tx, ty] = this.path[0];
+    if (pigCost(tx, ty) === Infinity) { if (!this.goal || !this.pathTo(this.goal)) { this.path = []; return 'fail'; } if (!this.path.length) return 'arrived'; }
+    const [nx, ny] = this.path[0], wx = tc(nx), wy = tc(ny), dx = wx - this.x, dy = wy - this.y, d = Math.hypot(dx, dy);
+    const sp = this.speed * dt * (this.hp < this.maxHp * 0.35 ? 0.7 : 1) * (this.carry.amount ? 0.9 : 1);
+    if (Math.abs(dx) > 0.5) this.dir = dx > 0 ? 1 : -1;
+    this.movingT = 0.08; this.walkT += dt;
+    if (d <= sp) { this.x = wx; this.y = wy; this.path.shift(); } else { this.x += dx / d * sp; this.y += dy / d * sp; }
+    return this.path.length ? 'moving' : 'arrived';
+  }
+  update(dt) {
+    if (this.dead) return;
+    this.hurtT = Math.max(0, this.hurtT - dt); this.atkCool -= dt; this.attackFx = Math.max(0, this.attackFx - dt); this.movingT -= dt; this.animT += dt;
+    this.blinkT -= dt; if (this.blinkT < -0.12) this.blinkT = 2 + Math.random() * 3;
+    if (this.inHouse) return this.updateHouse(dt);
+    if (this.onTower) return this.updateTower(dt);
+    if (this.hp < this.maxHp * 0.35 && !(this.job && this.job.type === 'home')) { this.abortJob(); this.goHome(true); }
+    if (this.job) this.runJob(dt);
+    else { this.state = 'IDLE'; this.thinkT -= dt; if (this.thinkT <= 0) { this.thinkT = 0.5; this.think(); } }
+  }
+  // ---------- decisão ----------
+  think() {
+    if (this.dead || this.inHouse || this.onTower) return;
+    const night = Clock.isNight();
+    if (this.hp < this.maxHp * 0.35) return this.goHome(true);                 // 1. ferido → casa
+    if (this.carry.amount > 0 && !night) { this.startDeliver(); if (this.job) return; } // carga pendente
+    const c = Tasks.find(this);                                                  // 2-5. tarefas + prioridades + caminho
+    if (c) return this.startJob(c);
+    if (night) return this.goHome(false);                                        // noite sem tarefa → abrigo
+    this.startIdle();
+  }
+  startJob(c) {
+    this.job = { type: c.type, target: c.target, step: 'go', hitT: 0.6, prog: 0, rethink: 2, post: c.post, chaseT: 0 };
+    if (c.target && c.type !== 'guard') c.target.reservedBy = this;
+  }
+  release() {
+    const j = this.job; if (!j) return;
+    if (j.target && j.target.reservedBy === this) j.target.reservedBy = null;
+    if (j.type === 'defend' && j.target && j.target.operator === this && this.onTower !== j.target) j.target.operator = null;
+  }
+  finishJob() { this.release(); this.job = null; this.path = []; this.thinkT = 0.05; }
+  abortJob() { this.release(); this.job = null; this.path = []; this.thinkT = 0.15; }
+  runJob(dt) {
+    const j = this.job;
+    switch (j.type) {
+      case 'build': return this.jobBuild(dt, j);
+      case 'repair': return this.jobRepair(dt, j);
+      case 'defend': return this.jobDefend(dt, j);
+      case 'guard': return this.jobGuard(dt, j);
+      case 'wood': case 'stone': return this.jobGather(dt, j);
+      case 'farm': return this.jobFarm(dt, j);
+      case 'deliver': return this.jobDeliver(dt, j);
+      case 'home': return this.jobHome(dt, j);
+      case 'idle': case 'order': return this.jobWander(dt, j);
+    }
+  }
+  walk(dt, j, label = 'WALKING') {
+    if (j.step !== 'go') return true;
+    this.state = label;
+    const r = this.moveStep(dt);
+    if (r === 'fail') { if (j.target && j.target.id) this.unreach.set(j.target.id, G.time + 8); this.abortJob(); return false; }
+    if (r === 'arrived') { j.step = 'work'; this.workT = 0; return true; }
+    return false;
+  }
+  tick(dt, every) { this.fxT += dt; if (this.fxT >= every) { this.fxT = 0; return true; } return false; }
+  jobBuild(dt, j) {
+    const b = j.target; if (b.removed || b.complete) return this.finishJob();
+    if (!this.walk(dt, j)) return;
+    this.state = 'BUILDING'; this.face(b.cx);
+    b.progress += dt * this.tr('build');
+    if (this.tick(dt, 0.45)) { SFX.play('hammer', b.cx, b.cy); dust(this.x + this.dir * 14, this.y + 4); }
+    if (b.progress >= b.work) { completeBuilding(b); this.stats.built++; this.finishJob(); }
+  }
+  jobRepair(dt, j) {
+    const b = j.target; if (b.removed || !b.complete || b.hp >= b.maxHp) return this.finishJob();
+    if (!this.walk(dt, j)) return;
+    if (G.res.wood <= 0 && this.repairDebt < 1) { G.msgOnce('nowood', 'Sem madeira para reparar!', 'bad'); return this.finishJob(); }
+    this.state = 'REPAIRING'; this.face(b.cx);
+    const amt = Math.min(b.maxHp - b.hp, REPAIR_RATE * dt * this.tr('repair')); b.hp += amt; this.stats.repaired += amt;
+    this.repairDebt += amt / HP_PER_WOOD; while (this.repairDebt >= 1 && G.res.wood > 0) { G.res.wood--; this.repairDebt--; }
+    if (this.tick(dt, 0.5)) { SFX.play('hammer', b.cx, b.cy); spark(this.x + this.dir * 14, this.y - 6, '#ffe08a'); }
+    if (b.ruined && b.hp >= b.maxHp * 0.4) restoreHouse(b);
+    if (b.hp >= b.maxHp) { b.urgent = false; this.finishJob(); }
+  }
+  jobDefend(dt, j) {
+    const t = j.target;
+    if (t.removed || !t.crossbow || !t.complete || (t.operator && t.operator !== this)) return this.abortJob();
+    if (!(Clock.isNight() || Waves.alive() > 0)) return this.finishJob();
+    if (j.step === 'go') { if (!this.walk(dt, j)) return; j.step = 'climb'; j.climb = 0.6; t.operator = this; }
+    this.state = 'DEFENDING'; this.face(t.cx);
+    j.climb -= dt; if (j.climb <= 0) this.mount(t);
+  }
+  mount(t) { this.onTower = t; t.operator = this; this.job = null; this.path = []; this.state = 'DEFENDING'; }
+  updateTower(dt) {
+    const t = this.onTower;
+    this.x = t.cx; this.y = t.cy;
+    this.state = t.firing > 0 ? 'ATTACKING' : 'DEFENDING';
+    if (!t.crossbow || this.prio.defend === 0 || (!Clock.isNight() && Waves.alive() === 0)) this.dismount();
+  }
+  dismount(fall = false) {
+    const t = this.onTower; if (!t) return;
+    if (t.operator === this) t.operator = null; if (t.reservedBy === this) t.reservedBy = null;
+    this.onTower = null; this.job = null; this.path = []; this.thinkT = 0.1;
+    const goal = makeGoal({ rect: t.rect }, pigCost); let spot = null;
+    for (let j = -1; j <= t.h && !spot; j++) for (let i = -1; i <= t.w && !spot; i++) { const x = t.tx + i, y = t.ty + j; if (World.inb(x, y) && goal.isGoal(x, y)) spot = { x, y }; }
+    spot = spot || nearestFree(t.tx, t.ty + t.h); this.x = tc(spot.x); this.y = tc(spot.y);
+    if (fall) this.damage(15, null);
+  }
+  jobGuard(dt, j) {
+    if (!(Clock.isNight() || Waves.alive() > 0) || this.prio.defend === 0) return this.finishJob();
+    j.rethink -= dt;
+    if (j.rethink <= 0) { j.rethink = 2; if (Tasks.freeTower(this)) return this.finishJob(); }
+    const post = j.post;
+    let w = j.enemy;
+    if (!w || w.dead || w.flee || dist(w.x, w.y, tc(post.x), tc(post.y)) > GUARD.leash) { w = nearestWolf(tc(post.x), tc(post.y), GUARD.sight); j.enemy = w; }
+    if (w) {
+      const d = dist(this.x, this.y, w.x, w.y); this.state = 'ATTACKING'; this.face(w.x);
+      if (d <= GUARD.reach) {
+        if (this.atkCool <= 0) { this.atkCool = GUARD.rate; this.attackFx = 0.3; w.damage(GUARD.dmg * this.tr('combat'), this); SFX.play('hit', w.x, w.y); }
+        return;
+      }
+      j.chaseT -= dt; if (j.chaseT <= 0 || !this.path.length) { j.chaseT = 0.4; const wt = w.tile(); this.pathTo({ tx: wt.x, ty: wt.y }); }
+      this.moveStep(dt); return;
+    }
+    const pt = this.tile();
+    if (pt.x !== post.x || pt.y !== post.y) {
+      if (!this.path.length || !this.goal || this.goal.tx !== post.x || this.goal.ty !== post.y) this.pathTo({ tx: post.x, ty: post.y });
+      this.state = 'WALKING'; if (this.moveStep(dt) === 'fail') this.path = [];
+      return;
+    }
+    this.state = 'DEFENDING';
+  }
+  jobGather(dt, j) {
+    const n = j.target;
+    if (Clock.isNight()) return this.abortJob();
+    if (j.step === 'go' && n.amount <= 0) return this.finishJob();
+    if (!this.walk(dt, j)) return;
+    this.state = 'GATHERING'; this.face(n.cx);
+    j.hitT -= dt * this.tr('gather');
+    if (j.hitT <= 0) {
+      j.hitT = 0.75;
+      if (n.amount > 0) {
+        n.amount--; n.shake = 0.25; this.carry.type = j.type; this.carry.amount++;
+        for (let i = 0; i < 3; i++) spark(n.cx + rnd(-6, 6), n.cy - rnd(0, 14), j.type === 'wood' ? '#c8904f' : '#b9bdc6');
+        SFX.play(j.type === 'wood' ? 'chop' : 'pick', n.cx, n.cy);
+        if (n.amount <= 0) depleteNode(n);
+      }
+      if (this.carry.amount >= CARRY_CAP || n.amount <= 0) { this.release(); this.job = null; this.startDeliver(); }
+    }
+  }
+  jobFarm(dt, j) {
+    const f = j.target;
+    if (f.removed || Clock.isNight()) return this.abortJob();
+    const need = farmNeed(f); if (!need) return this.finishJob();
+    if (!this.walk(dt, j)) return;
+    this.state = 'GATHERING'; j.action = need; this.face(f.cx);
+    j.prog += dt * this.tr('farm');
+    if (this.tick(dt, 0.6)) { SFX.play('farm', f.cx, f.cy); dust(this.x + this.dir * 12, this.y + 6); }
+    const dur = need === 'plant' ? 3 : need === 'water' ? 2 : 2.5;
+    if (j.prog < dur) return;
+    if (need === 'plant') { f.stage = 'growing'; f.growth = 0; f.dry = false; f.dryT = rnd(12, 20); this.finishJob(); }
+    else if (need === 'water') { f.dry = false; f.dryT = rnd(14, 22); for (let i = 0; i < 6; i++) spark(f.cx + rnd(-20, 20), f.cy + rnd(-20, 20), '#7fc4ff'); this.finishJob(); }
+    else { f.stage = 'empty'; f.growth = 0; this.carry = { type: 'food', amount: FOOD_HARVEST }; this.release(); this.job = null; this.startDeliver(); }
+  }
+  startDeliver() {
+    const st = G.storage; this.job = { type: 'deliver', step: 'go' };
+    if (!this.pathTo({ rect: st.rect })) { this.job = null; }
+  }
+  jobDeliver(dt, j) {
+    if (Clock.isNight()) return this.abortJob();
+    if (!this.walk(dt, j)) return;
+    const t = this.carry.type, a = this.carry.amount;
+    if (t && a) { G.res[t] += a; this.stats.gathered += a; floatText(G.storage.cx, G.storage.ty * TILE - 4, `+${a} ${RES_NAMES[t]}`, '#d8ffb0', 12); SFX.play('coin', this.x, this.y); }
+    this.carry = { type: null, amount: 0 }; this.finishJob();
+  }
+  goHome(injured) {
+    const h = (this.home && !this.home.ruined && !this.home.removed) ? this.home : nearestHouse(this.x, this.y);
+    if (!h) { this.job = null; this.state = injured ? 'INJURED' : 'IDLE'; return; }
+    this.job = { type: 'home', target: h, step: 'go', injured };
+    const d = h.door; if (!this.pathTo({ tx: d.x, ty: d.y }) && !this.pathTo({ rect: h.rect })) { this.job = null; this.state = injured ? 'INJURED' : 'IDLE'; }
+  }
+  jobHome(dt, j) {
+    const h = j.target; if (h.ruined || h.removed) { this.job = null; return this.goHome(j.injured); }
+    if (!this.walk(dt, j, j.injured || this.hp < this.maxHp * 0.35 ? 'INJURED' : 'RETURNING_HOME')) return;
+    this.enterHouse(h);
+  }
+  enterHouse(h) { this.release(); this.job = null; this.path = []; this.inHouse = h; h.occupants.push(this); this.exitT = 1; this.state = Clock.isNight() ? 'SLEEPING' : 'IDLE'; }
+  leaveHouse() {
+    const h = this.inHouse; if (!h) return; h.occupants = h.occupants.filter(p => p !== this); this.inHouse = null;
+    const s = nearestFree(h.door.x, h.door.y); this.x = tc(s.x); this.y = tc(s.y);
+  }
+  updateHouse(dt) {
+    this.hp = Math.min(this.maxHp, this.hp + 5 * dt);
+    const night = Clock.isNight(), f = this.hp / this.maxHp;
+    this.state = f < 0.6 ? 'INJURED' : (night ? 'SLEEPING' : 'IDLE');
+    this.exitT -= dt; if (this.exitT > 0) return; this.exitT = 1.2;
+    if (!night) { if (f >= 0.7) { this.leaveHouse(); this.think(); } return; }
+    if (f < 0.5) return;
+    if ((this.prio.repair > 0 && Tasks.has(this, 'repair')) || (this.prio.defend > 0 && Tasks.has(this, 'defend'))) {
+      this.leaveHouse(); const c = Tasks.find(this);
+      if (c) this.startJob(c); else { const h = nearestHouse(this.x, this.y) || this.home; if (h && !h.ruined) this.enterHouse(h); }
+    }
+  }
+  startIdle() {
+    const h = this.home && !this.home.ruined ? this.home : G.storage, d = h.door || { x: h.tx, y: h.ty + h.h };
+    this.job = { type: 'idle', step: 'go', wait: rnd(1.5, 3.5) };
+    for (let k = 0; k < 8; k++) { const x = d.x + Math.round(rnd(-3, 3)), y = d.y + Math.round(rnd(0, 3)); if (World.inb(x, y) && pigCost(x, y) === 1 && this.pathTo({ tx: x, ty: y })) return; }
+    this.path = []; this.job.step = 'work';
+  }
+  jobWander(dt, j) {
+    if (j.type === 'order' && Clock.isNight()) return this.abortJob();
+    if (j.step === 'go') { this.state = 'WALKING'; const r = this.moveStep(dt); if (r === 'fail' || r === 'arrived') { j.step = 'work'; } return; }
+    this.state = 'IDLE'; j.wait -= dt; if (j.wait <= 0) this.finishJob();
+  }
+  orderMove(tx, ty) {
+    if (this.dead) return false;
+    if (this.inHouse || this.onTower) { UI.toast(`${this.name} está ${this.inHouse ? 'em casa' : 'na torre'} agora.`, 'bad'); return false; }
+    if (Clock.isNight()) { UI.toast('À noite os porquinhos só se abrigam, reparam ou defendem.', 'bad'); return false; }
+    this.abortJob();
+    if (!this.pathTo({ tx, ty })) { UI.toast('Não há caminho até lá.', 'bad'); return false; }
+    this.job = { type: 'order', step: 'go', wait: 4 }; return true;
+  }
+  onPrioChanged(task) {
+    if (!this.job && !this.onTower) { this.thinkT = 0; return; }
+    if (this.prio[task] === 0) {
+      if (this.onTower && task === 'defend') return this.dismount();
+      if (this.job && (this.job.type === task || (task === 'defend' && this.job.type === 'guard'))) this.abortJob();
+    }
+    if (this.job && (this.job.type === 'idle')) this.abortJob();
+  }
+  damage(a, src) {
+    if (this.dead || this.inHouse) return;
+    if (this.onTower && src) return;
+    this.hp -= a; this.hurtT = 0.3; floatText(this.x, this.y - 44, '-' + Math.round(a), '#ff6b6b', 12); SFX.play('oink', this.x, this.y);
+    for (let i = 0; i < 3; i++) spark(this.x + rnd(-6, 6), this.y - rnd(4, 20), '#ff8fa6');
+    if (this.hp <= 0) return this.die();
+    if (this.job && this.job.type === 'guard' && src instanceof Wolf) this.job.enemy = src;
+  }
+  die() {
+    this.hp = 0; this.dead = true; this.state = 'DEAD'; this.release(); this.job = null; this.path = [];
+    if (this.onTower) { this.onTower.operator = null; this.onTower = null; }
+    G.graves.push({ x: this.x, y: this.y, name: this.name });
+    UI.toast(`${this.name} foi pego pelos lobos!`, 'bad'); SFX.play('lose');
+    if (G.selected === this) Actions.deselect();
+    Game.checkEnd();
+  }
+  taskText() {
+    if (this.dead) return 'Eliminado';
+    if (this.inHouse) return Clock.isNight() ? 'Abrigado dentro de casa' : 'Descansando em casa';
+    if (this.onTower) return 'Operando a besta na torre';
+    const j = this.job; if (!j) return 'Procurando trabalho…';
+    const t = j.target;
+    switch (j.type) {
+      case 'build': return `Construir ${t.name} (${Math.floor(t.progress / t.work * 100)}%)`;
+      case 'repair': return `Reparar ${t.name} (${Math.floor(t.hp / t.maxHp * 100)}%)`;
+      case 'defend': return j.step === 'go' ? 'Indo para a torre' : 'Subindo na torre';
+      case 'guard': return j.enemy ? 'Combatendo um lobo' : 'Guardando a praça';
+      case 'wood': return j.step === 'go' ? 'Indo cortar uma árvore' : `Cortando madeira (${this.carry.amount}/${CARRY_CAP})`;
+      case 'stone': return j.step === 'go' ? 'Indo quebrar pedras' : `Quebrando pedra (${this.carry.amount}/${CARRY_CAP})`;
+      case 'farm': { const a = j.action || farmNeed(t); return j.step === 'go' ? 'Indo para a horta' : (a === 'plant' ? 'Plantando sementes' : a === 'water' ? 'Regando a horta' : 'Colhendo'); }
+      case 'deliver': return `Levando ${this.carry.amount} ${RES_NAMES[this.carry.type] || ''} ao armazém`;
+      case 'home': return j.injured ? 'Indo se tratar em casa' : 'Voltando para casa';
+      case 'idle': return 'Sem tarefas disponíveis';
+      case 'order': return 'Indo ao local indicado';
+    }
+    return '';
+  }
+}
+
+class Wolf {
+  constructor(type, x, y, mult) {
+    const d = ENEMY_TYPES[type];
+    this.id = NEXT_ID++; this.kind = 'wolf'; this.type = type; this.def = d; this.name = d.name;
+    this.maxHp = Math.round(d.hp * mult.hp); this.hp = this.maxHp; this.dmg = d.dmg * mult.dmg;
+    this.speed = d.speed * rnd(0.9, 1.1); this.range = d.range; this.atkInterval = d.atkInterval; this.detect = d.detect;
+    this.x = x; this.y = y; this.path = []; this.target = null; this.goal = null; this.repathT = 0; this.scanT = Math.random() * 0.3;
+    this.atkT = 0.6; this.dir = 1; this.walkT = 0; this.movingT = 0; this.atkAnim = 0; this.hurtT = 0; this.dead = false; this.deadT = 0; this.state = 'ADVANCING';
+  }
+  tile() { return { x: clamp(Math.floor(this.x / TILE), 0, MAP_W - 1), y: clamp(Math.floor(this.y / TILE), 0, MAP_H - 1) }; }
+  distTo(t) { return t instanceof Building ? t.distFrom(this.x, this.y) : dist(this.x, this.y, t.x, t.y); }
+  targetValid(t) {
+    if (t instanceof Pig) return !t.dead && !t.inHouse && !t.onTower && dist(this.x, this.y, t.x, t.y) <= this.detect * 2.5;
+    return !t.removed && t.complete && !t.ruined && t.bt.attackable;
+  }
+  scan() {
+    let best = null, bd = this.detect;
+    for (const b of G.buildings) { if (!b.complete || b.ruined || !b.bt.attackable) continue; const d = b.distFrom(this.x, this.y); if (d < bd) { bd = d; best = b; } }
+    for (const p of G.pigs) { if (p.dead || p.inHouse || p.onTower) continue; const d = dist(this.x, this.y, p.x, p.y); if (d < bd) { bd = d; best = p; } }
+    return best;
+  }
+  pathTo(goal) { const s = this.tile(), m = makeGoal(goal, wolfCost), p = PF.find(s.x, s.y, m.isGoal, m.heur, wolfCost, 7000); if (!p) return false; this.path = p; return true; }
+  update(dt) {
+    if (this.dead) { this.deadT += dt; return; }
+    this.hurtT = Math.max(0, this.hurtT - dt); this.atkAnim = Math.max(0, this.atkAnim - dt); this.atkT -= dt; this.movingT -= dt;
+    if (this.flee) {                                // amanheceu: foge para a floresta e some
+      this.fleeT += dt; const a = Math.atan2(this.y - 22 * TILE, this.x - 32 * TILE);
+      this.x += Math.cos(a) * this.speed * 1.4 * dt; this.y += Math.sin(a) * this.speed * 1.4 * dt; this.dir = Math.cos(a) < 0 ? -1 : 1;
+      this.movingT = 0.08; this.walkT += dt; if (this.fleeT > 2.2) { this.dead = true; this.deadT = 99; }
+      return;
+    }
+    if (this.target && !this.targetValid(this.target)) { this.target = null; this.path = []; }
+    this.scanT -= dt;
+    if (this.scanT <= 0) {
+      this.scanT = 0.35;
+      if (!this.target) { const t = this.scan(); if (t) { this.target = t; this.path = []; this.repathT = 0; } }
+      else if (this.target instanceof Building) {      // porquinho chegou perto (ex.: reparando) → vira o alvo
+        for (const p of G.pigs) if (!p.dead && !p.inHouse && !p.onTower && dist(this.x, this.y, p.x, p.y) < 56) { this.target = p; this.path = []; this.repathT = 0; break; }
+      }
+    }
+    if (this.target) {
+      const t = this.target;
+      if (this.distTo(t) <= this.range) {
+        this.state = 'ATTACKING'; const tx = t instanceof Building ? clamp(this.x, t.tx * TILE, (t.tx + t.w) * TILE) : t.x; if (Math.abs(tx - this.x) > 2) this.dir = tx < this.x ? -1 : 1;
+        if (this.atkT <= 0) { this.atkT = this.atkInterval; this.atkAnim = 0.3; t.damage(this.dmg, this); SFX.play('bite', this.x, this.y); }
+        return;
+      }
+      this.state = 'HUNTING'; this.repathT -= dt;
+      if (!this.path.length || this.repathT <= 0) {
+        this.repathT = t instanceof Pig ? 0.5 : 2.5;
+        const ok = t instanceof Pig ? this.pathTo({ tx: t.tile().x, ty: t.tile().y }) : this.pathTo({ rect: t.rect });
+        if (!ok) { this.target = null; return; }
+      }
+      this.step(dt); return;
+    }
+    this.state = 'ADVANCING';
+    if (!this.goal || this.goal.ruined || this.goal.removed) { this.goal = nearestHouse(this.x, this.y); this.path = []; }
+    if (!this.goal) return;
+    this.repathT -= dt;
+    if (!this.path.length || this.repathT <= 0) { this.repathT = 3; this.pathTo({ rect: this.goal.rect }); }
+    this.step(dt);
+  }
+  step(dt) {
+    if (!this.path.length) return;
+    const [tx, ty] = this.path[0], b = buildingAt(tx, ty);
+    if (b && b.blocksNow()) {                       // cerca/torre/casa no caminho → vira alvo
+      if (b.bt.attackable) { this.target = b; this.path = []; } else { this.path = []; this.repathT = 0; }
+      return;
+    }
+    const wx = tc(tx), wy = tc(ty), dx = wx - this.x, dy = wy - this.y, d = Math.hypot(dx, dy), sp = this.speed * dt;
+    if (Math.abs(dx) > 0.5) this.dir = dx > 0 ? 1 : -1;
+    this.movingT = 0.08; this.walkT += dt;
+    if (d <= sp) { this.x = wx; this.y = wy; this.path.shift(); } else { this.x += dx / d * sp; this.y += dy / d * sp; }
+  }
+  damage(a, src) {
+    if (this.dead) return;
+    this.hp -= a; this.hurtT = 0.12; floatText(this.x, this.y - 34, '-' + Math.round(a), '#ffffff', 12);
+    for (let i = 0; i < 4; i++) spark(this.x + rnd(-8, 8), this.y - rnd(6, 22), '#b3122a');
+    if (src instanceof Pig && !src.onTower && (!this.target || dist(this.x, this.y, src.x, src.y) < 60)) { this.target = src; this.path = []; }
+    if (this.hp <= 0) {
+      this.dead = true; this.state = 'DEAD'; G.kills++; Waves.killed++; if (src instanceof Pig) src.stats.kills++;
+      for (let i = 0; i < 12; i++) spark(this.x + rnd(-12, 12), this.y - rnd(0, 24), i % 2 ? '#8e93a6' : '#b3122a');
+      SFX.play('yelp', this.x, this.y);
+      if (G.selected === this) Actions.deselect();
+    }
+  }
+}
+
+class Bolt {
+  constructor(x, y, target, dmg, owner) { this.x = x; this.y = y; this.target = target; this.dmg = dmg; this.owner = owner; this.tx = target.x; this.ty = target.y - 12; this.speed = 560; this.life = 2; this.ang = 0; this.dead = false; this.px = x; this.py = y; }
+  update(dt) {
+    this.px = this.x; this.py = this.y;
+    if (this.target && !this.target.dead) { this.tx = this.target.x; this.ty = this.target.y - 12; }
+    const dx = this.tx - this.x, dy = this.ty - this.y, d = Math.hypot(dx, dy), s = this.speed * dt; this.ang = Math.atan2(dy, dx);
+    if (d <= s + 4) {
+      this.x = this.tx; this.y = this.ty; this.dead = true;
+      if (this.target && !this.target.dead) { this.target.damage(this.dmg, this.owner); SFX.play('hit', this.x, this.y); for (let i = 0; i < 5; i++) spark(this.x, this.y, '#ffe08a'); }
+      else G.particles.push({ x: this.x, y: this.y + 12, vx: 0, vy: 0, life: 3, max: 3, c: '#8a5a2b', s: 3, g: 0, bolt: this.ang });
+      return;
+    }
+    this.x += dx / d * s; this.y += dy / d * s; this.life -= dt; if (this.life <= 0) this.dead = true;
+  }
+}
+
+// ---------- efeitos ----------
+function spark(x, y, c) { if (G.particles.length > 500) return; G.particles.push({ x, y, vx: rnd(-60, 60), vy: rnd(-110, -30), life: rnd(0.35, 0.7), max: 0.7, c, s: rnd(2, 4), g: 320 }); }
+function dust(x, y) { for (let i = 0; i < 3; i++) G.particles.push({ x: x + rnd(-4, 4), y, vx: rnd(-20, 20), vy: rnd(-25, -8), life: 0.5, max: 0.5, c: '#d8c08a', s: 3, g: 30 }); }
+function floatText(x, y, text, color, size = 12) { if (G.texts.length > 60) G.texts.shift(); G.texts.push({ x, y, text, color, size, life: 1.1 }); }
+
+// ---------- regras de construções ----------
+function placeBuilding(b) { G.buildings.push(b); G.bmap.set(b.id, b); for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) World.bgrid[World.idx(b.tx + i, b.ty + j)] = b.id; return b; }
+function removeBuilding(b) {
+  b.removed = true;
+  for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) { const k = World.idx(b.tx + i, b.ty + j); if (World.bgrid[k] === b.id) World.bgrid[k] = 0; }
+  G.buildings = G.buildings.filter(x => x !== b); G.bmap.delete(b.id);
+  if (b.operator && b.operator.onTower === b) b.operator.dismount(true);
+  b.operator = null;
+  if (G.selected === b) Actions.deselect();
+}
+function completeBuilding(b) {
+  b.complete = true; b.hp = b.maxHp; if (b.bt.blocks) pushEntitiesOff(b);
+  for (let i = 0; i < 10; i++) spark(b.cx + rnd(-b.w * 14, b.w * 14), b.bottom - rnd(0, 30), '#ffe08a');
+  SFX.play('build'); UI.toast(`${b.name} concluída!`, 'good');
+}
+function destroyBuilding(b) {
+  SFX.play('crumble', b.cx, b.cy);
+  for (let i = 0; i < 18; i++) spark(b.cx + rnd(-b.w * 14, b.w * 14), b.bottom - rnd(0, 40), i % 2 ? '#8a5a2b' : '#6b6f7a');
+  if (b.type === 'house') {
+    b.hp = 0; b.ruined = true; b.urgent = false;
+    UI.toast(`A ${b.name.toLowerCase()} de ${b.owner ? b.owner.name : 'alguém'} foi destruída!`, 'bad');
+    for (const p of b.occupants.slice()) { p.leaveHouse(); p.damage(10, null); if (!p.dead) p.think(); }
+    b.occupants = [];
+    Game.checkEnd(); return;
+  }
+  UI.toast(`${b.name} destruída pelos lobos!`, 'bad');
+  removeBuilding(b);
+}
+function restoreHouse(b) { b.ruined = false; pushEntitiesOff(b); UI.toast(`${b.name} reerguida!`, 'good'); SFX.play('build'); }
+function pushEntitiesOff(b) {
+  const inside = (x, y) => { const t = { x: Math.floor(x / TILE), y: Math.floor(y / TILE) }; return t.x >= b.tx && t.x < b.tx + b.w && t.y >= b.ty && t.y < b.ty + b.h; };
+  for (const p of G.pigs) if (!p.dead && !p.inHouse && !p.onTower && inside(p.x, p.y)) { const s = nearestFree(Math.floor(p.x / TILE), Math.floor(p.y / TILE)); p.x = tc(s.x); p.y = tc(s.y); p.abortJob(); }
+  for (const w of G.wolves) if (!w.dead && inside(w.x, w.y)) { const t = w.tile(), s = nearestFree(t.x, t.y, wolfCost); w.x = tc(s.x); w.y = tc(s.y); w.path = []; }
+}
+function depleteNode(n) { n.reservedBy = null; n.depletedDay = Clock.day; if (n.kind === 'rock') World.ngrid[World.idx(n.tx, n.ty)] = World.ngrid[World.idx(n.tx, n.ty)]; }
+function farmNeed(f) { if (!f.complete || f.removed) return null; if (f.stage === 'empty') return 'plant'; if (f.stage === 'growing' && f.dry) return 'water'; if (f.stage === 'ripe') return 'harvest'; return null; }
+function nearestHouse(x, y) { let best = null, bd = Infinity; for (const b of G.buildings) if (b.type === 'house' && !b.ruined && !b.removed) { const d = dist(x, y, b.cx, b.cy); if (d < bd) { bd = d; best = b; } } return best; }
+function nearestWolf(x, y, r) { let best = null, bd = r; for (const w of G.wolves) { if (w.dead || w.flee) continue; const d = dist(x, y, w.x, w.y); if (d < bd) { bd = d; best = w; } } return best; }
+
+/* ================================== 7. TAREFAS ================================= */
+// Cada porquinho procura trabalho: filtra por período (dia/noite), tarefas ligadas,
+// pontua por prioridade (peso dominante) e distância, respeita reservas exclusivas
+// e só aceita o trabalho se encontrar um caminho até ele.
+const Tasks = {
+  targets(type, pig) {
+    switch (type) {
+      case 'build': return G.buildings.filter(b => !b.complete);
+      case 'repair': return G.res.wood > 0 ? G.buildings.filter(b => b.complete && b.bt.attackable && b.hp < b.maxHp - 0.5) : [];
+      case 'defend': return G.buildings.filter(b => b.type === 'tower' && b.complete && b.crossbow && (!b.operator || b.operator === pig));
+      case 'wood': return G.nodes.filter(n => n.kind === 'tree' && n.amount > 0);
+      case 'stone': return G.nodes.filter(n => n.kind === 'rock' && n.amount > 0);
+      case 'farm': return G.buildings.filter(b => b.type === 'farm' && farmNeed(b));
+    }
+    return [];
+  },
+  goalFor(c) {
+    if (c.type === 'guard') return { tx: c.post.x, ty: c.post.y };
+    if (c.type === 'farm') return { rect: c.target.rect, inside: true };
+    return { rect: c.target.rect };
+  },
+  freeTower(pig) { return this.targets('defend', pig).some(t => !t.reservedBy || t.reservedBy === pig); },
+  has(pig, type) {
+    if (type === 'defend') return this.freeTower(pig) || true;          // sem torre livre: guarda a praça
+    return this.targets(type, pig).some(t => !t.reservedBy || t.reservedBy === pig);
+  },
+  find(pig) {
+    const night = Clock.isNight(), wolves = Waves.alive() > 0, cands = [];
+    for (const type of TASK_ORDER) {
+      const pr = pig.prio[type]; if (!pr) continue;
+      if (night && !TASKS[type].night) continue;
+      if (type === 'defend' && !(night || wolves)) continue;
+      for (const t of this.targets(type, pig)) {
+        if (t.reservedBy && t.reservedBy !== pig && !t.reservedBy.dead) continue;
+        if ((pig.unreach.get(t.id) || 0) > G.time) continue;
+        let score = pr * 100000 - dist(pig.x, pig.y, t.cx, t.cy);
+        if (type === 'repair') score += (t.urgent ? 50000 : 0) + (1 - t.hp / t.maxHp) * 400;
+        if (type === 'wood' || type === 'stone') score -= G.res[type] * 5 * (type === 'stone' ? 2 : 1);   // prefere o recurso mais escasso
+        cands.push({ type, target: t, score });
+      }
+      if (type === 'defend') {
+        const post = G.guardPosts[G.pigs.indexOf(pig) % G.guardPosts.length];
+        cands.push({ type: 'guard', target: null, post, score: pr * 100000 - 30000 });
+      }
+    }
+    cands.sort((a, b) => b.score - a.score);
+    for (let i = 0, tries = 0; i < cands.length && tries < 6; i++) {
+      const c = cands[i]; tries++;
+      if (pig.pathTo(this.goalFor(c))) return c;
+      if (c.target) pig.unreach.set(c.target.id, G.time + 8);
+    }
+    return null;
+  },
+};
+
+/* ============================== 8. RELÓGIO + ONDAS ============================= */
+const Clock = {
+  abs: 7 * 60, day: 1, phase: 'day', ff: false,
+  holdT: 0,
+  reset() { this.abs = 7 * 60; this.day = 1; this.phase = 'day'; this.ff = false; this.holdT = 0; },
+  get min() { return ((this.abs % 1440) + 1440) % 1440; },
+  phaseOf(m) { if (m >= DAY_START && m < PREP_START) return 'day'; if (m >= PREP_START && m < ATTACK_START) return 'prep'; return 'attack'; },
+  update(dt) {
+    const m = this.min;
+    const hold = this.phase === 'attack' && Waves.active && !this.ff && m >= NIGHT_HOLD && m < DAY_START;
+    if (!hold) this.abs += (this.ff ? FF_MIN_PER_SEC : MIN_PER_SEC) * dt;
+    else { this.holdT += dt; if (this.holdT > HOLD_LIMIT) { this.holdT = 0; Waves.retreat(); } }
+    const np = this.phaseOf(this.min);
+    if (np !== this.phase) { const old = this.phase; this.phase = np; if (np === 'day') this.ff = false; Game.onPhase(old, np); }
+  },
+  isNight() { return this.phase !== 'day'; },
+  period() { const m = this.min; if (m >= DAY_START && m < NOON) return 'Manhã'; if (m >= NOON && m < PREP_START) return 'Tarde'; return 'Noite'; },
+  untilAttack() { if (this.phase === 'attack') return 0; let d = ATTACK_START - this.min; if (d < 0) d += 1440; return d / MIN_PER_SEC; },
+  darkness() { const h = this.min / 60, D = 0.62; if (h >= 7 && h < 17) return 0; if (h >= 17 && h < 19.5) return (h - 17) / 2.5 * D; if (h >= 5 && h < 7) return (7 - h) / 2 * D; return D; },
+};
+
+const Waves = {
+  active: false, t: 0, queue: [], total: 0, killed: 0, num: 0, mult: { hp: 1, dmg: 1 },
+  reset() { this.active = false; this.t = 0; this.queue = []; this.total = 0; this.killed = 0; this.num = 0; },
+  sizeOf(n) { const w = WAVES[n - 1]; return w ? w.groups.reduce((s, g) => s + g.n, 0) : 0; },
+  start(n) {
+    const w = WAVES[n - 1]; if (!w) return;
+    this.num = n; this.active = true; this.t = 0; this.killed = 0; this.mult = { hp: w.hp, dmg: w.dmg }; this.queue = [];
+    for (const g of w.groups) for (let i = 0; i < g.n; i++) this.queue.push({ t: g.t + i * 0.8, from: g.from, type: g.type });
+    this.total = this.queue.length;
+    UI.banner(`Onda ${n} — ${this.total} lobos atacam!`, 'red'); SFX.play('howl');
+  },
+  update(dt) {
+    if (!this.active) return;
+    this.t += dt;
+    while (this.queue.length && this.queue[0].t <= this.t) {
+      const s = this.queue.shift(), e = World.entrances[s.from];
+      G.wolves.push(new Wolf(s.type, tc(e.x) + rnd(-8, 8) + (s.from === 'N' ? 16 : 0), tc(e.y) + rnd(-8, 8) + (s.from !== 'N' ? 16 : 0), this.mult));
+    }
+    if (!this.queue.length && this.alive() === 0) { this.active = false; Clock.holdT = 0; Game.onWaveCleared(this.num); }
+  },
+  retreat() {
+    this.queue = [];
+    let n = 0; for (const w of G.wolves) if (!w.dead && !w.flee) { w.flee = true; w.fleeT = 0; w.target = null; n++; }
+    if (n) UI.toast(`O sol está nascendo: ${n} lobo(s) fugiram para a floresta!`);
+  },
+  alive() { let n = 0; for (const w of G.wolves) if (!w.dead && !w.flee) n++; return n; },
+  remaining() { return this.active ? this.total - this.killed : 0; },
+};
+
+/* =================================== 9. JOGO =================================== */
+const G = {
+  running: false, paused: false, speed: 1, over: false, started: false, time: 0,
+  res: { ...START_RES }, crossbows: 1, pigs: [], wolves: [], buildings: [], bmap: new Map(), nodes: [],
+  projectiles: [], particles: [], texts: [], graves: [], torches: [], guardPosts: [],
+  wave: 1, waveCleared: false, kills: 0, selected: null, storage: null, msgT: {},
+  msgOnce(key, msg, kind) { if ((this.msgT[key] || 0) > this.time) return; this.msgT[key] = this.time + 6; UI.toast(msg, kind); },
+};
+const Game = {
+  newGame() {
+    NEXT_ID = 1; SPR.forEach((v, k) => { if (k.startsWith('pig|') || k.startsWith('wolf|')) SPR.delete(k); });
+    Object.assign(G, {
+      running: false, paused: false, speed: 1, over: false, time: 0, res: { ...START_RES }, crossbows: 1,
+      pigs: [], wolves: [], buildings: [], bmap: new Map(), nodes: [], projectiles: [], particles: [], texts: [], graves: [], torches: [],
+      wave: 1, waveCleared: false, kills: 0, selected: null, msgT: {},
+    });
+    Clock.reset(); Waves.reset(); Build.cancel();
+    World.gen(20261202);
+    // construções iniciais da vila
+    G.storage = placeBuilding(new Building('storage', 31, 21, { complete: true }));
+    const houses = {
+      straw: placeBuilding(new Building('house', 25, 16, { style: 'straw', complete: true })),
+      wood:  placeBuilding(new Building('house', 37, 16, { style: 'wood', complete: true })),
+      brick: placeBuilding(new Building('house', 30, 26, { style: 'brick', complete: true })),
+    };
+    for (const h of Object.values(houses)) { const d = h.door; World.noBuild[World.idx(d.x, d.y)] = 1; }
+    for (let i = 0; i < 2; i++) World.noBuild[World.idx(31 + i, 23)] = 1;     // frente do armazém
+    placeBuilding(new Building('tower', 28, 19, { complete: true }));
+    const f1 = placeBuilding(new Building('farm', 23, 24, { complete: true })); f1.stage = 'growing'; f1.growth = 0.55; f1.dryT = 8;
+    placeBuilding(new Building('farm', 35, 25, { complete: true }));
+    // algumas cercas protegendo as laterais das estradas oeste e leste
+    for (const x of [24, 40]) {
+      let minY = 99, maxY = -1; for (let y = 0; y < MAP_H; y++) if (World.tiles[World.idx(x, y)] === T_PATH) { minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+      for (const y of [minY - 3, minY - 2, maxY + 2, maxY + 3]) if (World.tiles[World.idx(x, y)] === T_GRASS && !World.bgrid[World.idx(x, y)]) placeBuilding(new Building('fence', x, y, { complete: true }));
+    }
+    World.populate();
+    World.renderGround();
+    for (const def of PIG_DEFS) G.pigs.push(new Pig(def, houses[def.house]));
+    G.guardPosts = [{ x: 30, y: 24 }, { x: 34, y: 23 }, { x: 33, y: 20 }];
+    G.torches = [[30, 20], [33, 20], [30, 23], [33, 23]].map(([x, y]) => ({ x: x * TILE + (x < 32 ? 26 : 6), y: y * TILE + (y < 22 ? 26 : 8) }));
+    for (const h of Object.values(houses)) G.torches.push({ x: tc(h.door.x) + 26, y: h.bottom - 4, house: h });
+    Cam.reset();
+    G.started = true;
+    UI.onNewGame();
+  },
+  update(dt) {
+    G.time += dt;
+    Clock.update(dt);
+    Waves.update(dt);
+    for (const b of G.buildings) b.update(dt);
+    for (const n of G.nodes) if (n.shake > 0) n.shake -= dt;
+    for (const p of G.pigs) p.update(dt);
+    for (const w of G.wolves) w.update(dt);
+    // separação entre lobos (não se empilham)
+    for (let i = 0; i < G.wolves.length; i++) {
+      const a = G.wolves[i]; if (a.dead) continue;
+      for (let k = i + 1; k < G.wolves.length; k++) {
+        const b = G.wolves[k]; if (b.dead) continue;
+        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01;
+        if (d < 16) { const push = (16 - d) * 0.5, ux = dx / d * push, uy = dy / d * push; tryShift(a, -ux, -uy); tryShift(b, ux, uy); }
+      }
+    }
+    G.wolves = G.wolves.filter(w => !w.dead || w.deadT < 1.6);
+    for (const pr of G.projectiles) pr.update(dt);
+    G.projectiles = G.projectiles.filter(p => !p.dead);
+    for (const p of G.particles) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; if (!p.smoke && !p.bolt && !p.fly) p.vx *= 0.96; }
+    G.particles = G.particles.filter(p => p.life > 0);
+    for (const t of G.texts) { t.life -= dt; t.y -= 26 * dt; }
+    G.texts = G.texts.filter(t => t.life > 0);
+    if (Clock.darkness() > 0.3 && G.particles.length < 400 && chance(dt * 3)) {
+      const x = Cam.x + rnd(-500, 500), y = Cam.y + rnd(-300, 300); G.particles.push({ x, y, vx: rnd(-10, 10), vy: rnd(-10, 10), life: rnd(2, 4), max: 4, c: '#dfff7a', s: 2, g: 0, fly: true });
+    }
+  },
+  onPhase(old, np) {
+    if (np === 'prep') {
+      UI.banner('Anoitecer — preparem as defesas!', 'blue'); SFX.play('howl');
+      UI.toast('Porquinhos sem Defesa ou Reparação voltam para casa.');
+      for (const p of G.pigs) {
+        if (p.dead || p.inHouse || p.onTower || !p.job) continue;
+        if (!['home', 'repair', 'defend', 'guard'].includes(p.job.type)) { p.abortJob(); p.thinkT = rnd(0, 0.4); }
+      }
+    } else if (np === 'attack') {
+      Waves.start(G.wave);
+    } else if (np === 'day') {
+      Clock.day++;
+      if (G.waveCleared) { G.wave++; G.waveCleared = false; }
+      if (G.wave > TOTAL_WAVES) return this.end(true);
+      const need = G.pigs.filter(p => !p.dead).length * FOOD_PER_PIG;
+      if (G.res.food >= need) { G.res.food -= need; UI.toast(`Os porquinhos comeram ${need} de comida.`); }
+      else { G.res.food = 0; for (const p of G.pigs) if (!p.dead) p.hp = Math.max(10, p.hp - 25); UI.toast('Faltou comida! Os porquinhos acordaram fracos.', 'bad'); }
+      for (const n of G.nodes) if (n.kind === 'tree' && n.amount <= 0 && Clock.day - n.depletedDay >= 2 && !World.bgrid[World.idx(n.tx, n.ty)]) {
+        const blocked = G.pigs.some(p => !p.dead && !p.inHouse && Math.floor(p.x / TILE) === n.tx && Math.floor(p.y / TILE) === n.ty);
+        if (!blocked) n.amount = n.max;
+      }
+      UI.banner(`Amanheceu — Dia ${Clock.day}`, 'gold'); SFX.play('bell');
+    }
+  },
+  onWaveCleared(n) {
+    G.waveCleared = true; Clock.ff = true;
+    UI.toast(`Onda ${n} vencida! O sol já vai nascer.`, 'good'); SFX.play('win');
+  },
+  checkEnd() {
+    if (G.over) return;
+    const houses = G.buildings.filter(b => b.type === 'house');
+    if (houses.length && houses.every(h => h.ruined)) return this.end(false, 'Todas as casas foram destruídas.');
+    if (G.pigs.every(p => p.dead)) return this.end(false, 'Todos os porquinhos foram eliminados.');
+  },
+  end(win, why) {
+    G.over = true; Build.cancel();
+    SFX.play(win ? 'win' : 'lose');
+    UI.showEnd(win, why);
+  },
+};
+function tryShift(w, dx, dy) {
+  const nx = w.x + dx, ny = w.y + dy, tx = Math.floor(nx / TILE), ty = Math.floor(ny / TILE);
+  if (!World.inb(tx, ty)) return; const c = wolfCost(tx, ty); if (c !== 1) return; w.x = nx; w.y = ny;
+}
+
+/* ============================ 10. CONSTRUÇÃO + AÇÕES ============================ */
+const Build = {
+  type: null, pending: [], line: [], drag: null, hover: null,
+  begin(type) { this.type = type; this.pending = []; this.line = []; this.drag = null; Actions.deselect(); UI.moveMode = false; UI.dirty(); },
+  cancel() { this.type = null; this.pending = []; this.line = []; this.drag = null; if (typeof UI !== 'undefined' && UI.ready) UI.dirty(); },
+  footprint(type, wx, wy) { const bt = BTYPES[type]; return { tx: Math.floor(wx / TILE - bt.w / 2 + 0.5), ty: Math.floor(wy / TILE - bt.h / 2 + 0.5) }; },
+  canPlace(type, tx, ty, ignorePending = false) {
+    const bt = BTYPES[type];
+    for (let j = 0; j < bt.h; j++) for (let i = 0; i < bt.w; i++) {
+      const x = tx + i, y = ty + j;
+      if (x < 1 || y < 1 || x >= MAP_W - 1 || y >= MAP_H - 1) return false;
+      const k = World.idx(x, y);
+      if (World.tiles[k] === T_WATER || World.bgrid[k] || World.noBuild[k]) return false;
+      const n = nodeAt(x, y); if (n && n.amount > 0) return false;
+      if (!ignorePending && this.pending.some(p => x >= p.tx && x < p.tx + bt.w && y >= p.ty && y < p.ty + bt.h)) return false;
+    }
+    return true;
+  },
+  cost() { const c = { wood: 0, stone: 0, food: 0 }, bt = BTYPES[this.type]; if (!bt) return c; for (const k in bt.cost) c[k] = bt.cost[k] * this.pending.length; return c; },
+  affordable(c) { return Object.keys(c).every(k => (G.res[k] || 0) >= c[k]); },
+  pointerDown(wx, wy) {
+    if (!this.type) return;
+    const f = this.footprint(this.type, wx, wy);
+    if (this.type === 'fence') { this.drag = f; this.updateLine(f); return; }
+    if (this.canPlace(this.type, f.tx, f.ty, true)) { this.pending = [f]; SFX.play('click'); } else { UI.toast('Local inválido para construir.', 'bad'); SFX.play('bad'); }
+    UI.dirty();
+  },
+  pointerMove(wx, wy) { this.hover = this.type ? this.footprint(this.type, wx, wy) : null; if (this.drag) this.updateLine(this.hover); },
+  pointerUp() { if (this.drag) { this.drag = null; UI.dirty(); } },
+  updateLine(to) {
+    const a = this.drag, dx = to.tx - a.tx, dy = to.ty - a.ty, n = Math.max(Math.abs(dx), Math.abs(dy)), horiz = Math.abs(dx) >= Math.abs(dy);
+    this.line = []; this.pending = [];
+    for (let i = 0; i <= Math.min(n, 40); i++) {
+      const t = horiz ? { tx: a.tx + Math.sign(dx) * i, ty: a.ty } : { tx: a.tx, ty: a.ty + Math.sign(dy) * i };
+      const ok = this.canPlace('fence', t.tx, t.ty, true); this.line.push({ ...t, ok }); if (ok) this.pending.push(t);
+    }
+    UI.dirty();
+  },
+  confirm() {
+    if (!this.type) return;
+    if (!this.pending.length) { UI.toast('Clique no mapa para marcar onde construir.', 'bad'); return; }
+    const c = this.cost(); if (!this.affordable(c)) { UI.toast(`Recursos insuficientes: precisa de ${costText(Object.fromEntries(Object.entries(c).filter(([, v]) => v)))}.`, 'bad'); SFX.play('bad'); return; }
+    let n = 0;
+    for (const p of this.pending) {
+      if (!this.canPlace(this.type, p.tx, p.ty, true)) continue;
+      const bt = BTYPES[this.type];
+      for (let j = 0; j < bt.h; j++) for (let i = 0; i < bt.w; i++) { const nd = nodeAt(p.tx + i, p.ty + j); if (nd) { World.ngrid[World.idx(nd.tx, nd.ty)] = 0; nd.removed = true; } }
+      placeBuilding(new Building(this.type, p.tx, p.ty, { complete: false }));
+      for (const k in bt.cost) G.res[k] -= bt.cost[k];
+      n++;
+    }
+    G.nodes = G.nodes.filter(nd => !nd.removed); World.ngrid.fill(0); G.nodes.forEach((nd, i) => { World.ngrid[World.idx(nd.tx, nd.ty)] = i + 1; });
+    this.pending = []; this.line = [];
+    SFX.play('build');
+    const builders = G.pigs.filter(p => !p.dead && p.prio.build > 0).length;
+    UI.toast(`${n} obra(s) marcada(s). ${builders ? 'Os porquinhos com Construção vão trabalhar nela.' : 'Ninguém tem a tarefa Construção ligada!'}`, builders ? 'good' : 'bad');
+    for (const p of G.pigs) if (p.job && p.job.type === 'idle') p.abortJob();
+    UI.dirty();
+  },
+};
+
+const Actions = {
+  select(e) { G.selected = e; UI.moveMode = false; UI.dirty(); },
+  deselect() { G.selected = null; if (typeof UI !== 'undefined') { UI.moveMode = false; if (UI.ready) UI.dirty(); } },
+  setPrio(pig, task, v) { pig.prio[task] = v; pig.onPrioChanged(task); UI.dirty(); },
+  equip(t) {
+    if (t.crossbow) return;
+    if (!t.complete) { UI.toast('Termine a construção da torre primeiro.', 'bad'); return; }
+    if (G.crossbows > 0) G.crossbows--;
+    else if (Build.affordable(CROSSBOW_COST)) { for (const k in CROSSBOW_COST) G.res[k] -= CROSSBOW_COST[k]; UI.toast('Uma nova besta foi fabricada.'); }
+    else { UI.toast(`Sem bestas no armazém. Fabricar custa ${costText(CROSSBOW_COST)}.`, 'bad'); SFX.play('bad'); return; }
+    t.crossbow = true; SFX.play('build');
+    if (!G.pigs.some(p => !p.dead && p.prio.defend > 0)) UI.toast('Besta instalada! Ligue a tarefa Defesa em algum porquinho para operá-la.', 'bad');
+    else UI.toast('Besta instalada! O defensor sobe na torre ao anoitecer.', 'good');
+    UI.dirty();
+  },
+  unequip(t) {
+    if (!t.crossbow) return;
+    t.crossbow = false; G.crossbows++;
+    if (t.operator && t.operator.onTower === t) t.operator.dismount();
+    UI.toast('Besta removida e guardada no armazém.'); UI.dirty();
+  },
+  urgent(b) { b.urgent = !b.urgent; if (b.urgent) UI.toast(`Reparo de ${b.name} marcado como urgente.`, 'good'); UI.dirty(); },
+  demolish(b) {
+    if (b.type === 'house' || b.type === 'storage') return;
+    const bt = b.bt, frac = b.complete ? 0.5 : 1; let back = [];
+    for (const k in bt.cost) { const v = Math.floor(bt.cost[k] * frac); G.res[k] += v; if (v) back.push(`${v} ${RES_NAMES[k]}`); }
+    if (b.crossbow) { G.crossbows++; b.crossbow = false; }
+    removeBuilding(b);
+    UI.toast(`${b.complete ? 'Demolido' : 'Obra cancelada'}. Devolvido: ${back.join(', ') || 'nada'}.`);
+  },
+};
+
+/* ============================== 11. CÂMERA + ENTRADA ============================ */
+const Cam = {
+  x: WORLD_W / 2, y: WORLD_H / 2, z: 1.2,
+  reset() { this.x = 32 * TILE; this.y = 22 * TILE; this.z = clamp(Math.min(R.W / (24 * TILE), R.H / (15 * TILE)), 0.7, 1.7); this.clampPos(); },
+  clampPos() {
+    const hw = R.W / 2 / this.z, hh = R.H / 2 / this.z;
+    this.x = WORLD_W > 2 * hw ? clamp(this.x, hw - 60, WORLD_W - hw + 60) : WORLD_W / 2;
+    this.y = WORLD_H > 2 * hh ? clamp(this.y, hh - 80, WORLD_H - hh + 60) : WORLD_H / 2;
+  },
+  zoomAt(sx, sy, f) { const a = R.s2w(sx, sy); this.z = clamp(this.z * f, 0.5, 2.8); const b = R.s2w(sx, sy); this.x += a.x - b.x; this.y += a.y - b.y; this.clampPos(); },
+};
+const Input = {
+  keys: {}, mouse: { x: 0, y: 0, wx: 0, wy: 0, pan: false, lx: 0, ly: 0 },
+  init() {
+    const cv = R.cv;
+    addEventListener('keydown', e => {
+      SFX.init();
+      const k = e.key.toLowerCase(); this.keys[k] = true;
+      if (k === ' ' || k === 'p') { e.preventDefault(); if (G.started && !G.over && UI.screen === null) UI.togglePause(); }
+      else if (k === 'escape') UI.escape();
+      else if (k === 'enter') Build.confirm();
+      else if (k === 'b') UI.openPanel(UI.panel === 'build' ? null : 'build');
+      else if (k === 'm') UI.act('sound', {});
+      else if (k === '1' || k === '2' || k === '3') UI.setSpeed(+k);
+      else if (k === 'h') Cam.reset();
+    });
+    addEventListener('keyup', e => { this.keys[e.key.toLowerCase()] = false; });
+    addEventListener('blur', () => { this.keys = {}; });
+    cv.addEventListener('contextmenu', e => e.preventDefault());
+    cv.addEventListener('pointerdown', e => {
+      SFX.init(); cv.setPointerCapture(e.pointerId);
+      const w = R.s2w(e.offsetX, e.offsetY); this.mouse.wx = w.x; this.mouse.wy = w.y;
+      if (e.button === 1 || e.button === 2) { this.mouse.pan = true; this.mouse.lx = e.offsetX; this.mouse.ly = e.offsetY; if (e.button === 2 && Build.type && !Build.pending.length) Build.cancel(); return; }
+      if (!G.started || UI.screen) return;
+      if (Build.type) { Build.pointerDown(w.x, w.y); return; }
+      UI.clickWorld(w.x, w.y);
+    });
+    cv.addEventListener('pointermove', e => {
+      this.mouse.x = e.offsetX; this.mouse.y = e.offsetY; const w = R.s2w(e.offsetX, e.offsetY); this.mouse.wx = w.x; this.mouse.wy = w.y;
+      if (this.mouse.pan) { Cam.x -= (e.offsetX - this.mouse.lx) / Cam.z; Cam.y -= (e.offsetY - this.mouse.ly) / Cam.z; this.mouse.lx = e.offsetX; this.mouse.ly = e.offsetY; Cam.clampPos(); }
+      Build.pointerMove(w.x, w.y);
+    });
+    cv.addEventListener('pointerup', () => { this.mouse.pan = false; Build.pointerUp(); });
+    cv.addEventListener('wheel', e => { e.preventDefault(); Cam.zoomAt(e.offsetX, e.offsetY, e.deltaY < 0 ? 1.12 : 1 / 1.12); }, { passive: false });
+  },
+  updateCamera(rdt) {
+    const k = this.keys, sp = 650 / Cam.z * rdt; let dx = 0, dy = 0;
+    if (k.w || k.arrowup) dy -= sp; if (k.s || k.arrowdown) dy += sp; if (k.a || k.arrowleft) dx -= sp; if (k.d || k.arrowright) dx += sp;
+    if (dx || dy) { Cam.x += dx; Cam.y += dy; Cam.clampPos(); }
+  },
+};
+function pickAt(wx, wy) {
+  let best = null, by = -Infinity;
+  const consider = (e, y) => { if (y > by) { by = y; best = e; } };
+  for (const p of G.pigs) {
+    if (p.dead || p.inHouse) continue;
+    let px = p.x, py = p.y; if (p.onTower) { px = p.onTower.cx; py = p.onTower.bottom - TOWER.platform; }
+    if (wx > px - 15 && wx < px + 15 && wy > py - 44 && wy < py + 12) consider(p, py + 1000);
+  }
+  if (best) return best;
+  for (const w of G.wolves) { if (w.dead) continue; if (wx > w.x - 24 && wx < w.x + 24 && wy > w.y - 30 && wy < w.y + 12) consider(w, w.y + 500); }
+  if (best) return best;
+  const tall = { house: 56, tower: 64, storage: 28, fence: 12, farm: 0 };
+  for (const b of G.buildings) {
+    const x0 = b.tx * TILE, y0 = b.ty * TILE - (b.ruined ? 0 : tall[b.type] || 0), x1 = (b.tx + b.w) * TILE, y1 = (b.ty + b.h) * TILE;
+    if (wx >= x0 && wx < x1 && wy >= y0 && wy < y1) consider(b, b.bottom);
+  }
+  if (best) return best;
+  const tx = Math.floor(wx / TILE), ty = Math.floor(wy / TILE);
+  for (let j = 0; j <= 2; j++) { const n = nodeAt(tx, ty + j); if (n && (j === 0 || (n.kind === 'tree' && n.amount > 0 && j <= 1))) return n; }
+  return null;
+}
+
+/* ================================ 12. RENDERIZAÇÃO =============================== */
+const R = {
+  cv: null, g: null, light: null, lg: null, dpr: 1, W: 800, H: 600, t: 0,
+  init() {
+    this.cv = document.getElementById('game'); this.g = this.cv.getContext('2d');
+    this.light = document.createElement('canvas'); this.lg = this.light.getContext('2d');
+    this.resize(); addEventListener('resize', () => { this.resize(); Cam.clampPos(); UI.layout(); try { this.draw(0); } catch (e) { ERRORS.push(e.message); } });
+  },
+  resize() {
+    this.dpr = Math.min(2, window.devicePixelRatio || 1); this.W = innerWidth || 800; this.H = innerHeight || 600;
+    for (const c of [this.cv, this.light]) { c.width = Math.round(this.W * this.dpr); c.height = Math.round(this.H * this.dpr); }
+  },
+  w2s(x, y) { return { x: (x - Cam.x) * Cam.z + this.W / 2, y: (y - Cam.y) * Cam.z + this.H / 2 }; },
+  s2w(sx, sy) { return { x: (sx - this.W / 2) / Cam.z + Cam.x, y: (sy - this.H / 2) / Cam.z + Cam.y }; },
+  worldXf() { const z = Cam.z * this.dpr; this.g.setTransform(z, 0, 0, z, this.dpr * (this.W / 2 - Cam.x * Cam.z), this.dpr * (this.H / 2 - Cam.y * Cam.z)); this.g.imageSmoothingEnabled = false; },
+  draw(rdt) {
+    this.t += rdt;
+    const g = this.g; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1f3319'; g.fillRect(0, 0, this.cv.width, this.cv.height);
+    if (!World.ground) return;
+    this.worldXf();
+    const a = this.s2w(0, 0), b = this.s2w(this.W, this.H), V = { x0: a.x - 80, y0: a.y - 60, x1: b.x + 80, y1: b.y + 160 };
+    const inV = (x, y) => x > V.x0 && x < V.x1 && y > V.y0 && y < V.y1;
+    g.drawImage(World.ground, 0, 0, WORLD_W, WORLD_H);
+    // camada plana
+    for (const bd of G.buildings) if (bd.type === 'farm') this.drawFarm(bd);
+    for (const bd of G.buildings) if (!bd.complete) { g.fillStyle = 'rgba(110,70,30,.35)'; g.fillRect(bd.tx * TILE, bd.ty * TILE, bd.w * TILE, bd.h * TILE); }
+    // ordenação por profundidade (y)
+    const L = [];
+    for (const n of G.nodes) if (inV(n.cx, n.cy)) L.push([n.ty * TILE + TILE - (n.kind === 'tree' ? 2 : 4), 0, n]);
+    for (const bd of G.buildings) if (bd.type !== 'farm' && inV(bd.cx, bd.cy)) L.push([bd.bottom - 1, 1, bd]);
+    for (const p of G.pigs) if (!p.dead && !p.inHouse && !p.onTower) L.push([p.y + 8, 2, p]);
+    for (const w of G.wolves) L.push([w.y + 8, 3, w]);
+    for (const gr of G.graves) L.push([gr.y + 6, 4, gr]);
+    for (const t of G.torches) L.push([t.y, 5, t]);
+    L.sort((p, q) => p[0] - q[0]);
+    for (const [, k, e] of L) {
+      if (k === 0) this.drawNode(e); else if (k === 1) this.drawBuilding(e); else if (k === 2) this.drawPig(e, e.x, e.y + 10);
+      else if (k === 3) this.drawWolf(e); else if (k === 4) drawSpr(g, sprite('grave', () => mk(artGrave(), 6, 13)), e.x, e.y + 8);
+      else this.drawTorch(e);
+    }
+    // projéteis
+    for (const pr of G.projectiles) {
+      g.strokeStyle = 'rgba(255,240,200,.45)'; g.lineWidth = 2; g.beginPath(); g.moveTo(pr.px - Math.cos(pr.ang) * 10, pr.py - Math.sin(pr.ang) * 10); g.lineTo(pr.x, pr.y); g.stroke();
+      g.save(); g.translate(pr.x, pr.y); g.rotate(pr.ang); g.fillStyle = '#6b4220'; g.fillRect(-12, -1, 12, 2); g.fillStyle = '#e8ecf0'; g.fillRect(0, -2, 4, 4); g.fillStyle = '#e04a3a'; g.fillRect(-13, -3, 3, 2); g.fillRect(-13, 1, 3, 2); g.restore();
+    }
+    // partículas
+    for (const p of G.particles) {
+      if (p.fly) continue;
+      const al = clamp(p.life / p.max, 0, 1);
+      if (p.bolt !== undefined) { g.save(); g.globalAlpha = al; g.translate(p.x, p.y); g.rotate(p.bolt); g.fillStyle = '#6b4220'; g.fillRect(-10, -1, 10, 2); g.restore(); continue; }
+      g.globalAlpha = p.smoke ? al * 0.5 : al; g.fillStyle = p.c; const s = p.smoke ? p.s + (1 - al) * 8 : p.s; g.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
+    }
+    g.globalAlpha = 1;
+    // iluminação noturna
+    const d = Clock.darkness();
+    if (d > 0.01) this.drawLighting(d);
+    this.worldXf();
+    if (d > 0.2) for (const p of G.particles) if (p.fly) { const al = Math.sin(clamp(p.life / p.max, 0, 1) * Math.PI) * (d / 0.62); g.globalAlpha = al * 0.35; g.fillStyle = '#dfff7a'; g.fillRect(p.x - 3, p.y - 3, 6, 6); g.globalAlpha = al; g.fillRect(p.x - 1, p.y - 1, 2, 2); }
+    g.globalAlpha = 1;
+    this.drawOverlays();
+  },
+  drawNode(n) {
+    const g = this.g, x = n.cx + (n.shake > 0 ? Math.sin(n.shake * 60) * 2 : 0);
+    if (n.kind === 'tree') {
+      if (n.amount > 0) { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(n.cx, n.ty * TILE + 28, 18, 6, 0, 0, 7); g.fill(); drawSpr(g, sprite('tree' + n.variant, () => mk(artTree(n.variant), 15, 39)), x, n.ty * TILE + TILE - 1); }
+      else drawSpr(g, sprite('stump', () => mk(artStump(), 7, 9)), n.cx, n.ty * TILE + 26);
+    } else {
+      const big = n.amount > n.max * 0.5;
+      if (n.amount > 0) drawSpr(g, sprite('rock' + (big ? 1 : 0), () => mk(artRock(big), 11, 15)), x, n.ty * TILE + TILE - 2);
+      else { g.fillStyle = '#8f949f'; g.fillRect(n.cx - 6, n.cy + 6, 4, 3); g.fillRect(n.cx + 3, n.cy + 8, 3, 2); }
+    }
+  },
+  drawFarm(b) {
+    const g = this.g, stage = b.stage === 'growing' ? (b.growth < 0.4 ? 'sprout' : 'mid') : b.stage, s = sprite(`farm|${stage}|${b.dry}`, () => mk(artFarm(stage, b.dry), 0, 0, null));
+    if (!b.complete) { g.globalAlpha = 0.45; }
+    g.drawImage(s.cv, 1, 1, 32, 32, b.tx * TILE, b.ty * TILE, 64, 64); g.globalAlpha = 1;
+    if (b.complete && b.dry && b.stage === 'growing') this.bubble(b.cx, b.ty * TILE - 4, '💧', '#7fc4ff');
+    if (b.complete && b.stage === 'ripe') this.bubble(b.cx, b.ty * TILE - 4, '!', '#ffd23f');
+    if (!b.complete) this.drawSiteBits(b);
+  },
+  bubble(x, y, txt, col) {
+    const g = this.g, bob = Math.sin(this.t * 4) * 2; g.fillStyle = '#24151c'; g.fillRect(x - 8, y - 16 + bob, 16, 14); g.fillStyle = col; g.fillRect(x - 6, y - 14 + bob, 12, 10);
+    g.fillStyle = '#24151c'; g.font = 'bold 10px Trebuchet MS'; g.textAlign = 'center'; g.fillText(txt === '💧' ? '~' : txt, x, y - 6 + bob); g.textAlign = 'start';
+  },
+  houseSprite(b) { return b.ruined ? sprite('ruins' + b.style, () => mk(artRuins(b.style), 24, 30)) : sprite(`house|${b.style}|${b.dmgLvl}`, () => mk(artHouse(b.style, b.dmgLvl), 24, 60)); },
+  buildingSprite(b) {
+    if (b.type === 'house') return this.houseSprite(b);
+    if (b.type === 'tower') return sprite('tower' + (b.complete ? b.dmgLvl : 0), () => mk(artTower(b.complete ? b.dmgLvl : 0), 17, 64));
+    if (b.type === 'storage') return sprite('storage', () => mk(artStorage(), 18, 46));
+    if (b.type === 'fence') { const m = b.complete ? fenceMask(b) : 0, dl = b.complete ? b.dmgLvl : 0; return sprite(`fence|${m}|${dl}`, () => mk(artFence(m, dl), 8, 22)); }
+    return null;
+  },
+  drawBuilding(b) {
+    const g = this.g, s = this.buildingSprite(b); if (!s) return;
+    const sx = b.cx + (b.shake > 0 ? Math.sin(b.shake * 70) * 2 : 0), sy = b.bottom;
+    if (!b.complete) {
+      g.globalAlpha = 0.33; drawSpr(g, s, sx, sy); g.globalAlpha = 1;
+      const h = s.cv.height * ART, top = sy - s.ay * ART, frac = clamp(b.progress / b.work, 0, 1), cut = sy - (sy - top) * frac;
+      g.save(); g.beginPath(); g.rect(sx - s.ax * ART, cut, s.cv.width * ART, sy - cut + 2); g.clip(); drawSpr(g, s, sx, sy); g.restore();
+      this.drawSiteBits(b); return;
+    }
+    if (b.type !== 'fence' && b.type !== 'house') { g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(b.tx * TILE + 4, b.bottom - 8, b.w * TILE - 8, 8); }
+    drawSpr(g, s, sx, sy);
+    if (b.type === 'house' && !b.ruined) {
+      const d = Clock.darkness();
+      if (d > 0.1) for (const wx of [7, 32]) { const p = houseArtXY(b, wx + 1, 36); g.fillStyle = `rgba(255,214,110,${0.55 + 0.35 * (b.occupants.length ? 1 : 0.4)})`; g.fillRect(p.x, p.y, 14, 12); }
+      if (b.occupants.length && Clock.isNight()) { g.fillStyle = '#e8f0ff'; g.font = 'bold 12px Trebuchet MS'; const k = (this.t * 0.8) % 1; g.globalAlpha = 1 - k; g.fillText('z', b.cx + 30 + k * 10, b.ty * TILE - 40 - k * 20); g.globalAlpha = 1; }
+    }
+    if (b.type === 'tower') this.drawTowerTop(b);
+  },
+  drawTowerTop(b) {
+    const g = this.g, platY = b.bottom - TOWER.platform, op = b.operator && b.operator.onTower === b ? b.operator : null;
+    if (op) this.drawPig(op, b.cx - op.dir * 2, platY);
+    if (b.crossbow) {
+      const s = sprite('xbow', () => mk(artCrossbow(), 7, 5));
+      const x = op ? b.cx + op.dir * 12 : b.cx, y = platY - (op ? 18 : 12), ang = op && b.target ? b.aim : (op ? (op.dir < 0 ? Math.PI : 0) : 0);
+      g.save(); g.translate(x, y); g.rotate(ang); if (Math.cos(ang) < 0) g.scale(1, -1); g.drawImage(s.cv, -s.ax * ART, -s.ay * ART, s.cv.width * ART, s.cv.height * ART); g.restore();
+      if (b.firing > 0.2) { g.fillStyle = '#fff3c0'; g.fillRect(x + Math.cos(ang) * 22 - 2, y + Math.sin(ang) * 22 - 2, 4, 4); }
+    }
+  },
+  drawSiteBits(b) {
+    const g = this.g, x0 = b.tx * TILE, y0 = b.ty * TILE, w = b.w * TILE, h = b.h * TILE;
+    g.strokeStyle = '#ffe2a8'; g.setLineDash([4, 3]); g.lineWidth = 1.5; g.strokeRect(x0 + 1, y0 + 1, w - 2, h - 2); g.setLineDash([]);
+    g.fillStyle = '#8a5a2b'; g.fillRect(x0 + 2, y0 + h - 18, 3, 16); g.fillRect(x0 + w - 5, y0 + h - 18, 3, 16);
+    const fr = clamp(b.progress / b.work, 0, 1); this.bar(b.cx, y0 - 6, Math.max(26, w - 8), fr, '#5aa0e6');
+  },
+  drawTorch(t) {
+    const g = this.g; if (t.house && t.house.ruined) return;
+    g.fillStyle = '#4a2c14'; g.fillRect(t.x - 2, t.y - 24, 4, 24); g.fillStyle = '#6b4220'; g.fillRect(t.x - 4, t.y - 28, 8, 5);
+    const f = Math.sin(this.t * 13 + t.x) * 1.5;
+    g.fillStyle = '#ff7a1a'; g.fillRect(t.x - 4, t.y - 38 + f * 0.5, 8, 10); g.fillStyle = '#ffd23f'; g.fillRect(t.x - 2, t.y - 35 + f * 0.5, 4, 6); g.fillStyle = '#fff6c0'; g.fillRect(t.x - 1, t.y - 32, 2, 3);
+  },
+  pigFrame(p) {
+    const moving = p.movingT > 0, f = { leg: 0, bob: 0, pose: 'stand', tool: null, tp: 0, blink: p.blinkT < 0 ? 1 : 0, inj: p.hp < p.maxHp * 0.5 ? 1 : 0, flash: p.hurtT > 0.18 ? 1 : 0, hurt: p.hurtT > 0 ? 1 : 0 };
+    if (moving) { f.leg = Math.floor(p.walkT * 9) % 4; f.bob = (f.leg % 2) ? -1 : 0; if (p.carry.amount > 0) f.pose = 'carry'; }
+    const SW = [0, 0, 1, 2, 2, 1], swing = SW[Math.floor(p.animT * 8) % 6];
+    const j = p.job;
+    if (!moving) {
+      if (p.state === 'BUILDING' || p.state === 'REPAIRING') { f.tool = 'hammer'; f.tp = swing; }
+      else if (p.state === 'GATHERING' && j) {
+        if (j.type === 'wood') { f.tool = 'axe'; f.tp = swing; } else if (j.type === 'stone') { f.tool = 'pick'; f.tp = swing; }
+        else if (j.type === 'farm') { if (j.action === 'water') { f.tool = 'can'; f.tp = 1; } else { f.tool = 'hoe'; f.tp = swing; } }
+      }
+      else if (p.onTower) { f.tool = null; }
+      else if (p.state === 'ATTACKING' || p.state === 'DEFENDING') { f.tool = 'club'; f.tp = p.attackFx > 0.18 ? 0 : (p.attackFx > 0 ? 2 : 1); }
+    } else if (j && j.type === 'guard') { f.tool = 'club'; f.tp = 1; }
+    return f;
+  },
+  drawPig(p, x, y) {
+    const g = this.g, f = this.pigFrame(p);
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y - 1, 12, 4, 0, 0, 7); g.fill();
+    drawSpr(g, pigSprite(p.def.id, f), x, y, p.dir < 0);
+    if (p.carry.amount > 0 && p.carry.type) drawSpr(g, iconSpr(p.carry.type), x, y - 56, false, 1.6);
+  },
+  drawWolf(w) {
+    const g = this.g, moving = w.movingT > 0;
+    const f = { leg: moving ? Math.floor(w.walkT * 10) % 4 : 0, atk: w.atkAnim > 0 ? 1 : 0, flash: w.hurtT > 0 ? 1 : 0 };
+    if (w.dead) g.globalAlpha = clamp(1 - w.deadT / 1.6, 0, 1);
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(w.x, w.y + 8, 20, 5, 0, 0, 7); g.fill();
+    if (w.dead) { g.save(); g.translate(w.x, w.y + 8); g.scale(1, -1); drawSpr(g, wolfSprite(w.def.look, { leg: 0, atk: 0, flash: 0 }), 0, 12, w.dir < 0); g.restore(); }
+    else drawSpr(g, wolfSprite(w.def.look, f), w.x, w.y + 10, w.dir < 0);
+    g.globalAlpha = 1;
+  },
+  bar(x, y, w, frac, col) {
+    const g = this.g; g.fillStyle = '#24151c'; g.fillRect(Math.round(x - w / 2) - 1, Math.round(y) - 1, w + 2, 6);
+    g.fillStyle = '#4a2a2a'; g.fillRect(Math.round(x - w / 2), Math.round(y), w, 4);
+    g.fillStyle = col || (frac > 0.6 ? '#6fcf4a' : frac > 0.3 ? '#e7c13a' : '#e0473a'); g.fillRect(Math.round(x - w / 2), Math.round(y), Math.round(w * clamp(frac, 0, 1)), 4);
+  },
+  drawLighting(d) {
+    const lg = this.lg, L = this.light, z = Cam.z * this.dpr;
+    lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, L.width, L.height);
+    lg.fillStyle = `rgba(8,12,40,${d})`; lg.fillRect(0, 0, L.width, L.height);
+    lg.globalCompositeOperation = 'destination-out';
+    const lights = this.lights();
+    for (const l of lights) {
+      const s = this.w2s(l.x, l.y), sx = s.x * this.dpr, sy = s.y * this.dpr, r = l.r * z * (1 + Math.sin(this.t * 9 + l.x) * 0.04);
+      if (sx < -r || sy < -r || sx > L.width + r || sy > L.height + r) continue;
+      const gr = lg.createRadialGradient(sx, sy, 0, sx, sy, r); gr.addColorStop(0, `rgba(0,0,0,${l.a})`); gr.addColorStop(0.55, `rgba(0,0,0,${l.a * 0.55})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      lg.fillStyle = gr; lg.fillRect(sx - r, sy - r, r * 2, r * 2);
+    }
+    const g = this.g; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(L, 0, 0);
+    g.globalCompositeOperation = 'lighter';
+    for (const l of lights) {
+      if (!l.warm) continue;
+      const s = this.w2s(l.x, l.y), sx = s.x * this.dpr, sy = s.y * this.dpr, r = l.r * z * 0.6;
+      const gr = g.createRadialGradient(sx, sy, 0, sx, sy, r); gr.addColorStop(0, `rgba(255,150,60,${0.22 * d / 0.62})`); gr.addColorStop(1, 'rgba(255,150,60,0)');
+      g.fillStyle = gr; g.fillRect(sx - r, sy - r, r * 2, r * 2);
+    }
+    g.globalCompositeOperation = 'source-over';
+  },
+  lights() {
+    const out = [];
+    for (const t of G.torches) if (!(t.house && t.house.ruined)) out.push({ x: t.x, y: t.y - 32, r: 125, a: 0.95, warm: true });
+    for (const b of G.buildings) {
+      if (b.type === 'tower' && b.complete) out.push({ x: b.cx, y: b.bottom - TOWER.platform - 10, r: 150, a: 0.9, warm: true });
+      if (b.type === 'house' && !b.ruined) out.push({ x: b.cx, y: b.bottom - 30, r: b.occupants.length ? 85 : 60, a: 0.75, warm: true });
+      if (b.type === 'storage') out.push({ x: b.cx, y: b.cy, r: 70, a: 0.5 });
+    }
+    for (const p of G.projectiles) out.push({ x: p.x, y: p.y, r: 30, a: 0.7 });
+    for (const p of G.pigs) if (!p.dead && !p.inHouse && !p.onTower) out.push({ x: p.x, y: p.y - 10, r: 45, a: 0.45 });
+    return out;
+  },
+  drawOverlays() {
+    const g = this.g, sel = G.selected;
+    // anel e caminho do selecionado
+    if (sel && sel.kind === 'pig' && !sel.dead && !sel.inHouse) {
+      const x = sel.onTower ? sel.onTower.cx : sel.x, y = sel.onTower ? sel.onTower.bottom - TOWER.platform : sel.y + 9;
+      g.strokeStyle = '#ffd55a'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 16, 6, 0, 0, 7); g.stroke();
+      if (sel.path.length) { g.strokeStyle = 'rgba(255,213,90,.7)'; g.setLineDash([4, 6]); g.beginPath(); g.moveTo(sel.x, sel.y + 6); for (const [tx, ty] of sel.path) g.lineTo(tc(tx), tc(ty) + 6); g.stroke(); g.setLineDash([]); const [lx, ly] = sel.path[sel.path.length - 1]; g.strokeRect(lx * TILE + 6, ly * TILE + 6, 20, 20); }
+    } else if (sel && sel.kind === 'building') {
+      g.strokeStyle = '#ffd55a'; g.lineWidth = 2; g.strokeRect(sel.tx * TILE + 1, sel.ty * TILE + 1, sel.w * TILE - 2, sel.h * TILE - 2);
+      if (sel.type === 'tower') { g.strokeStyle = 'rgba(255,213,90,.5)'; g.setLineDash([6, 6]); g.beginPath(); g.arc(sel.cx, sel.cy, TOWER.range, 0, 7); g.stroke(); g.setLineDash([]); }
+    } else if (sel && sel.kind === 'wolf' && !sel.dead) { g.strokeStyle = '#ff6b6b'; g.lineWidth = 2; g.beginPath(); g.ellipse(sel.x, sel.y + 9, 22, 7, 0, 0, 7); g.stroke(); }
+    else if (sel && (sel.kind === 'tree' || sel.kind === 'rock')) { g.strokeStyle = '#ffd55a'; g.lineWidth = 2; g.strokeRect(sel.tx * TILE + 1, sel.ty * TILE + 1, TILE - 2, TILE - 2); }
+    // barras de vida
+    for (const b of G.buildings) if (b.complete && b.bt.attackable && (b.hp < b.maxHp || b === sel)) { const top = b.ty * TILE - ({ house: 60, tower: 70, fence: 16 }[b.type] || 0); this.bar(b.cx, top, Math.min(60, b.w * 26), b.hp / b.maxHp); if (b.urgent) this.bubble(b.cx + 36, top + 8, '!', '#ff8a5a'); }
+    for (const w of G.wolves) if (!w.dead && (w.hp < w.maxHp || w === sel)) this.bar(w.x, w.y - 30, 30, w.hp / w.maxHp, '#e0473a');
+    // nomes
+    g.font = 'bold 11px Trebuchet MS'; g.textAlign = 'center';
+    for (const p of G.pigs) {
+      if (p.dead || p.inHouse) continue;
+      const x = p.onTower ? p.onTower.cx : p.x, y = p.onTower ? p.onTower.bottom - TOWER.platform - 52 : p.y - 50;
+      if (p.hp < p.maxHp || p === sel) this.bar(x, y + 4, 28, p.hp / p.maxHp);
+      g.lineWidth = 3; g.strokeStyle = '#24151c'; g.strokeText(p.name, x, y); g.fillStyle = p === sel ? '#ffd55a' : '#ffffff'; g.fillText(p.name, x, y);
+    }
+    for (const gr of G.graves) { g.lineWidth = 3; g.strokeStyle = '#24151c'; g.strokeText(gr.name, gr.x, gr.y - 26); g.fillStyle = '#c9ccd6'; g.fillText(gr.name, gr.x, gr.y - 26); }
+    // textos flutuantes
+    for (const t of G.texts) { g.globalAlpha = clamp(t.life / 0.5, 0, 1); g.font = `bold ${t.size}px Trebuchet MS`; g.lineWidth = 3; g.strokeStyle = '#24151c'; g.strokeText(t.text, t.x, t.y); g.fillStyle = t.color; g.fillText(t.text, t.x, t.y); }
+    g.globalAlpha = 1; g.textAlign = 'start';
+    // fantasma de construção
+    if (Build.type) this.drawGhost();
+  },
+  drawGhost() {
+    const g = this.g, type = Build.type, bt = BTYPES[type], fake = (tx, ty, ok, alpha) => {
+      g.fillStyle = ok ? 'rgba(80,220,90,.35)' : 'rgba(230,60,50,.4)'; g.fillRect(tx * TILE, ty * TILE, bt.w * TILE, bt.h * TILE);
+      g.strokeStyle = ok ? '#7dff8a' : '#ff6a5a'; g.lineWidth = 2; g.strokeRect(tx * TILE + 1, ty * TILE + 1, bt.w * TILE - 2, bt.h * TILE - 2);
+      g.globalAlpha = alpha;
+      if (type === 'farm') { const s = sprite('farm|empty|false', () => mk(artFarm('empty', false), 0, 0, null)); g.drawImage(s.cv, 1, 1, 32, 32, tx * TILE, ty * TILE, 64, 64); }
+      else { const b = { type, tx, ty, w: bt.w, h: bt.h, complete: false, hp: 1, maxHp: 1, get cx() { return (tx + bt.w / 2) * TILE; } }; const s = this.buildingSprite(b); if (s) drawSpr(g, s, (tx + bt.w / 2) * TILE, (ty + bt.h) * TILE); }
+      g.globalAlpha = 1;
+      if (type === 'tower') { g.strokeStyle = 'rgba(255,255,255,.35)'; g.setLineDash([6, 6]); g.beginPath(); g.arc((tx + 1) * TILE, (ty + 1) * TILE, TOWER.range, 0, 7); g.stroke(); g.setLineDash([]); }
+    };
+    if (type === 'fence' && Build.line.length) for (const t of Build.line) fake(t.tx, t.ty, t.ok, 0.75);
+    else for (const p of Build.pending) fake(p.tx, p.ty, true, 0.8);
+    if (Build.hover && !Build.drag && !(Build.pending.length && Build.pending[0].tx === Build.hover.tx && Build.pending[0].ty === Build.hover.ty)) fake(Build.hover.tx, Build.hover.ty, Build.canPlace(type, Build.hover.tx, Build.hover.ty), 0.45);
+  },
+};
+function fenceMask(b) {
+  const f = (x, y) => { const o = buildingAt(x, y); return o && o.type === 'fence' && o.complete ? 1 : 0; };
+  return f(b.tx, b.ty - 1) | (f(b.tx + 1, b.ty) << 1) | (f(b.tx, b.ty + 1) << 2) | (f(b.tx - 1, b.ty) << 3);
+}
+
+/* ================================= 13. INTERFACE ================================ */
+const UI = {
+  ready: false, panel: null, screen: 'start', moveMode: false, t: 0, lastMain: '', lastSel: '', lastBar: '', _dirty: true,
+  init() {
+    this.el = id => document.getElementById(id);
+    document.querySelectorAll('img[data-icon]').forEach(img => { img.src = ICON[img.dataset.icon]; });
+    this.el('start-pigs').innerHTML = PIG_DEFS.map(d => `<figure><img src="${portraitOf(d.id)}" alt=""><figcaption>${d.name}</figcaption></figure>`).join('');
+    document.addEventListener('pointerdown', e => {
+      const b = e.target.closest('[data-act]'); if (!b) return;
+      e.preventDefault(); SFX.init(); this.act(b.dataset.act, b.dataset); SFX.play('click');
+    });
+    this.ready = true; this.layout();
+  },
+  layout() {
+    const tb = this.el('topbar'); if (!tb) return; const top = tb.offsetTop + tb.offsetHeight + 8;
+    for (const id of ['sidemenu', 'panel-main', 'toasts']) this.el(id).style.top = top + 'px';
+    this.el('panel-main').style.maxHeight = `calc(100% - ${top + 10}px)`; this.el('panel-select').style.maxHeight = `calc(100% - ${top + 10}px)`;
+  },
+  dirty() { this._dirty = true; },
+  onNewGame() { this.panel = null; this.moveMode = false; this.lastMain = this.lastSel = this.lastBar = ''; this.dirty(); this.el('toasts').innerHTML = ''; },
+  act(a, d) {
+    switch (a) {
+      case 'panel': this.openPanel(this.panel === d.p ? null : d.p); break;
+      case 'close-panel': this.openPanel(null); break;
+      case 'close-sel': Actions.deselect(); break;
+      case 'build': if (Build.type === d.type) Build.cancel(); else Build.begin(d.type); break;
+      case 'build-confirm': Build.confirm(); break;
+      case 'build-cancel': Build.cancel(); break;
+      case 'selpig': { const p = G.pigs.find(q => q.id === +d.id); if (p) { Actions.select(p); const x = p.inHouse ? p.inHouse.cx : p.x, y = p.inHouse ? p.inHouse.cy : p.y; Cam.x = x; Cam.y = y; Cam.clampPos(); } break; }
+      case 'prio': { const p = G.pigs.find(q => q.id === +d.id); if (p) Actions.setPrio(p, d.task, +d.v); break; }
+      case 'prio-cycle': { const p = G.pigs.find(q => q.id === +d.id); if (p) Actions.setPrio(p, d.task, (p.prio[d.task] + 1) % 4); break; }
+      case 'equip': if (G.selected) Actions.equip(G.selected); break;
+      case 'unequip': if (G.selected) Actions.unequip(G.selected); break;
+      case 'urgent': if (G.selected) Actions.urgent(G.selected); break;
+      case 'demolish': if (G.selected) Actions.demolish(G.selected); break;
+      case 'move': this.moveMode = !this.moveMode; if (this.moveMode) this.toast('Clique no terreno para escolher o destino.'); this.dirty(); break;
+      case 'center': { const s = G.selected; if (s) { Cam.x = s.onTower ? s.onTower.cx : (s.inHouse ? s.inHouse.cx : (s.cx !== undefined ? s.cx : s.x)); Cam.y = s.onTower ? s.onTower.cy : (s.inHouse ? s.inHouse.cy : (s.cy !== undefined ? s.cy : s.y)); Cam.clampPos(); } break; }
+      case 'speed': this.setSpeed(+d.v); break;
+      case 'sound': SFX.on = !SFX.on; this.el('btn-sound').classList.toggle('on', !SFX.on); this.el('btn-sound').textContent = SFX.on ? 'Som' : 'Mudo'; break;
+      case 'menu': if (G.started && !G.over) this.showScreen('pause'); break;
+      case 'play': SFX.init(); if (!G.started || G.over) Game.newGame(); this.showScreen(null); G.running = true; G.paused = false; this.banner('Dia 1 — prepare a vila!', 'gold'); break;
+      case 'restart': SFX.init(); Game.newGame(); this.showScreen(null); G.running = true; G.paused = false; this.banner('Dia 1 — prepare a vila!', 'gold'); break;
+      case 'resume': this.showScreen(null); G.paused = false; break;
+      case 'tomenu': this.showScreen('start'); G.paused = true; break;
+    }
+    this.dirty();
+  },
+  setSpeed(v) { if (v === 0) { G.paused = !G.paused; } else { G.speed = v; G.paused = false; } this.dirty(); },
+  togglePause() { G.paused = !G.paused; this.dirty(); },
+  escape() {
+    if (this.screen === 'pause') return this.act('resume', {});
+    if (this.screen) return;
+    if (Build.type) return Build.cancel();
+    if (this.moveMode) { this.moveMode = false; return this.dirty(); }
+    if (G.selected) return Actions.deselect();
+    if (this.panel) return this.openPanel(null);
+    this.showScreen('pause');
+  },
+  showScreen(s) {
+    this.screen = s;
+    for (const k of ['start', 'pause', 'end']) this.el('screen-' + k).classList.toggle('hidden', s !== k);
+    if (s === 'pause') G.paused = true;
+  },
+  showEnd(win, why) {
+    this.el('end-title').textContent = win ? 'Vitória!' : 'Derrota…';
+    const alive = G.pigs.filter(p => !p.dead).length;
+    this.el('end-text').innerHTML = win
+      ? `Os três porquinhos sobreviveram às ${TOTAL_WAVES} noites!<br>Lobos derrotados: <b>${G.kills}</b> · Porquinhos vivos: <b>${alive}/3</b> · Dias: <b>${Clock.day}</b>`
+      : `${why || ''}<br>Você chegou à onda <b>${G.wave}</b> e derrotou <b>${G.kills}</b> lobos.`;
+    this.showScreen('end');
+  },
+  openPanel(p) { this.panel = p; if (p !== 'build' && Build.type && p) Build.cancel(); this.dirty(); },
+  clickWorld(wx, wy) {
+    const s = G.selected;
+    if (this.moveMode && s && s.kind === 'pig') {
+      const tx = Math.floor(wx / TILE), ty = Math.floor(wy / TILE);
+      if (World.inb(tx, ty) && pigCost(tx, ty) === 1) { if (s.orderMove(tx, ty)) this.toast(`${s.name} está indo até lá.`); this.moveMode = false; this.dirty(); return; }
+      this.toast('Destino bloqueado.', 'bad'); return;
+    }
+    const e = pickAt(wx, wy);
+    if (e) Actions.select(e); else Actions.deselect();
+  },
+  toast(msg, kind) {
+    if (!this.ready) return;
+    const box = this.el('toasts'), d = document.createElement('div'); d.className = 'toast wood ' + (kind || ''); d.textContent = msg; box.appendChild(d);
+    while (box.children.length > 4) box.firstChild.remove();
+    setTimeout(() => d.remove(), 3800);
+  },
+  banner(text, color) {
+    if (!this.ready) return; const b = this.el('banner'); b.textContent = text; b.className = 'show ' + (color || '');
+    clearTimeout(this._bt); this._bt = setTimeout(() => { b.className = color || ''; }, 2600);
+  },
+  // ---------- atualização periódica ----------
+  tick(rdt) {
+    this.t += rdt; if (!this.ready) return;
+    if (this.t < 0.15 && !this._dirty) return; this.t = 0; this._dirty = false;
+    this.updateTop(); this.drawSky();
+    this.render('panel-main', this.mainHtml(), 'lastMain');
+    this.render('panel-select', this.selHtml(), 'lastSel');
+    this.render('buildbar', this.barHtml(), 'lastBar');
+    document.querySelectorAll('#sidemenu .btn').forEach(b => b.classList.toggle('on', b.dataset.p === this.panel));
+    document.querySelectorAll('#speedbox [data-act=speed]').forEach(b => b.classList.toggle('on', +b.dataset.v === 0 ? G.paused : (!G.paused && +b.dataset.v === G.speed)));
+    R.cv.style.cursor = Build.type ? 'cell' : (this.moveMode ? 'pointer' : 'crosshair');
+  },
+  render(id, html, key) { const el = this.el(id); if (!html) { el.classList.add('hidden'); this[key] = ''; return; } el.classList.remove('hidden'); if (html !== this[key]) { el.innerHTML = html; this[key] = html; } },
+  updateTop() {
+    const s = (id, v) => { const e = this.el(id); if (e.textContent !== String(v)) e.textContent = v; };
+    s('r-wood', Math.floor(G.res.wood)); s('r-stone', Math.floor(G.res.stone)); s('r-food', Math.floor(G.res.food));
+    s('r-pigs', `${G.pigs.filter(p => !p.dead).length}/3`); s('r-xbow', G.crossbows);
+    s('c-time', fmtClock(Clock.min)); s('c-period', Clock.period()); s('c-day', Clock.day);
+    s('w-num', Math.min(G.wave, TOTAL_WAVES));
+    const st = this.el('w-state'), ph = Clock.phase, lbl = ph === 'day' ? 'Dia' : ph === 'prep' ? 'Preparação' : 'Ataque';
+    if (st.textContent !== lbl) { st.textContent = lbl; st.className = 'badge ' + ph; }
+    let info;
+    if (ph === 'attack') info = Waves.active ? `Lobos restantes: ${Waves.remaining()}` : (Clock.ff ? 'Onda vencida! Amanhecendo…' : '—');
+    else info = `Ataque em ${fmtSecs(Clock.untilAttack())} · ${Waves.sizeOf(G.wave)} lobos`;
+    s('w-info', G.paused && G.started && !this.screen ? 'PAUSADO' : info);
+  },
+  drawSky() {
+    const c = this.el('sky'), g = c.getContext('2d'), m = Clock.min, h = m / 60, d = Clock.darkness() / 0.62;
+    const day = [126, 200, 255], dusk = [240, 140, 90], night = [18, 22, 60];
+    let col; if (h >= 17 && h < 20) col = d < 0.5 ? day.map((v, i) => lerp(v, dusk[i], d * 2)) : dusk.map((v, i) => lerp(v, night[i], (d - 0.5) * 2)); else col = day.map((v, i) => lerp(v, night[i], d));
+    g.fillStyle = `rgb(${col.map(Math.round).join(',')})`; g.fillRect(0, 0, 64, 28);
+    if (d > 0.3) { g.fillStyle = `rgba(255,255,240,${d})`; for (let i = 0; i < 14; i++) { const x = (i * 37) % 64, y = (i * 23) % 20; if ((Math.floor(R.t * 2) + i) % 5) g.fillRect(x, y, 1, 1); } }
+    const isDay = m >= DAY_START && m < PREP_START, frac = isDay ? (m - DAY_START) / 720 : ((m - PREP_START + 1440) % 1440) / 720;
+    const x = 4 + frac * 56, y = 24 - Math.sin(frac * Math.PI) * 18;
+    if (isDay) { g.fillStyle = '#ffd23f'; g.fillRect(x - 3, y - 3, 6, 6); g.fillStyle = '#fff2a0'; g.fillRect(x - 1, y - 2, 2, 2); }
+    else { g.fillStyle = '#f3efc8'; g.fillRect(x - 3, y - 3, 6, 6); g.fillStyle = `rgb(${col.map(Math.round).join(',')})`; g.fillRect(x, y - 3, 3, 4); }
+    g.fillStyle = '#3f7f33'; g.fillRect(0, 25, 64, 3);
+  },
+  costHtml(cost, mult = 1) { return `<span class="cost">${Object.entries(cost).map(([k, v]) => `<span class="${G.res[k] < v * mult ? 'bad' : ''}"><img src="${ICON[k]}" alt="">${v * mult}</span>`).join('')}</span>`; },
+  hpBar(frac, cls = '') { const c = cls || (frac > 0.6 ? '' : frac > 0.3 ? 'mid' : 'low'); return `<div class="bar ${c}"><i style="width:${Math.round(clamp(frac, 0, 1) * 100)}%"></i></div>`; },
+  prioRow(p, task) {
+    const v = p.prio[task];
+    return `<div class="prio-row"><img src="${ICON[TASKS[task].icon]}" alt=""><span>${TASKS[task].label}${TASKS[task].night ? ' <small class="muted">(noite também)</small>' : ''}</span><div class="seg">${
+      [0, 1, 2, 3].map(k => `<button class="seg-b p${k} ${v === k ? 'on' : ''}" data-act="prio" data-id="${p.id}" data-task="${task}" data-v="${k}" title="${PRIO[k].label}">${PRIO[k].short}</button>`).join('')}</div></div>`;
+  },
+  mainHtml() {
+    if (!this.panel || this.screen) return '';
+    const head = (t, ic) => `<h2><img src="${ICON[ic]}" width="26" height="26" alt="">${t}<button class="btn sm x" data-act="close-panel">X</button></h2>`;
+    if (this.panel === 'build') {
+      return head('Construções', 'hammer') + ['tower', 'fence', 'farm'].map(t => {
+        const bt = BTYPES[t];
+        return `<div class="build-card ${Build.type === t ? 'on' : ''}" data-act="build" data-type="${t}"><img src="${ICON[bt.icon]}" alt=""><div class="info"><b>${bt.name}</b><small>${bt.desc}</small>${this.costHtml(bt.cost)} <span class="muted">· vida ${bt.hp}</span></div></div>`;
+      }).join('') + `<div class="inset"><b>Besta</b> <span class="muted">(equipamento da torre)</span><p class="muted">Selecione uma torre pronta e clique em “Equipar besta”. No armazém: <b>${G.crossbows}</b>. Fabricar outra: ${costText(CROSSBOW_COST)}.</p></div>
+      <p class="muted">Clique no mapa para marcar o local (verde = válido, vermelho = inválido). Cercas: arraste para fazer linhas. <b>Enter</b> ou “Confirmar” cria a obra · <b>Esc</b> cancela. Porquinhos com a tarefa <b>Construção</b> vão até lá e constroem.</p>`;
+    }
+    if (this.panel === 'pigs') {
+      return head('Porquinhos', 'pig') + G.pigs.map(p => `<div class="pig-card ${G.selected === p ? 'on' : ''}" data-act="selpig" data-id="${p.id}">
+        <img class="portrait" src="${portraitOf(p.def.id)}" alt=""><div class="info"><b>${p.name}</b> <span class="state ${p.state}">${STATE_LABEL[p.state] || p.state}</span>
+        ${this.hpBar(p.hp / p.maxHp)}<div class="muted">${esc(p.taskText())}</div><div class="muted">${p.home.name} · vel. ${p.speed}</div></div></div>`).join('')
+        + `<p class="muted">Clique num porquinho para ver detalhes e mudar tarefas.</p>`;
+    }
+    if (this.panel === 'prio') {
+      return head('Prioridades', 'list') + `<table class="matrix"><tr><th></th>${TASK_ORDER.map(t => `<th title="${TASKS[t].label}"><img src="${ICON[TASKS[t].icon]}" alt=""></th>`).join('')}</tr>
+        ${G.pigs.map(p => `<tr><td class="name">${p.name}${p.dead ? ' †' : ''}</td>${TASK_ORDER.map(t => `<td><button class="pchip p${p.prio[t]}" data-act="prio-cycle" data-id="${p.id}" data-task="${t}" title="${TASKS[t].label}: ${PRIO[p.prio[t]].label}">${PRIO[p.prio[t]].short}</button></td>`).join('')}</tr>`).join('')}</table>
+        <div class="inset muted">Clique numa célula para alternar: — → Baixa → Normal → Alta.<br>
+        <b>Alta</b> é sempre escolhida antes de Normal e Baixa; no mesmo nível, o trabalho mais perto vence. Trabalhos exclusivos (uma árvore, uma obra, uma torre) só aceitam um porquinho por vez.<br>
+        À noite só valem <b>Reparação</b> e <b>Defesa</b>; quem não tem nenhuma das duas se abriga em casa.</div>
+        <div class="muted">${TASK_ORDER.map(t => `<div><img src="${ICON[TASKS[t].icon]}" width="16" height="16" alt=""> ${TASKS[t].label}</div>`).join('')}</div>`;
+    }
+    if (this.panel === 'village') {
+      const cnt = t => G.buildings.filter(b => b.type === t && b.complete).length, sites = G.buildings.filter(b => !b.complete).length;
+      const dmg = G.buildings.filter(b => b.complete && b.bt.attackable && b.hp < b.maxHp).length, alive = G.pigs.filter(p => !p.dead).length;
+      return head('Informações da vila', 'house') + `<div class="inset">
+        <div class="kv"><span>Dia</span><b>${Clock.day} · ${fmtClock(Clock.min)} (${Clock.period()})</b></div>
+        <div class="kv"><span>Onda</span><b>${Math.min(G.wave, TOTAL_WAVES)} de ${TOTAL_WAVES}</b></div>
+        <div class="kv"><span>Lobos derrotados</span><b>${G.kills}</b></div>
+        <div class="kv"><span>Porquinhos vivos</span><b>${alive}/3</b></div>
+        <div class="kv"><span>Consumo diário de comida</span><b>${alive * FOOD_PER_PIG} (ao amanhecer)</b></div></div>
+        <h3>Construções</h3><div class="inset">
+        <div class="kv"><span>Casas de pé</span><b>${G.buildings.filter(b => b.type === 'house' && !b.ruined).length}/3</b></div>
+        <div class="kv"><span>Torres (com besta)</span><b>${cnt('tower')} (${G.buildings.filter(b => b.type === 'tower' && b.crossbow).length})</b></div>
+        <div class="kv"><span>Cercas</span><b>${cnt('fence')}</b></div><div class="kv"><span>Hortas</span><b>${cnt('farm')}</b></div>
+        <div class="kv"><span>Obras pendentes</span><b>${sites}</b></div><div class="kv"><span>Estruturas danificadas</span><b class="${dmg ? 'warn' : 'ok'}">${dmg}</b></div></div>
+        <h3>Como sobreviver</h3><p class="muted">Durante o dia os porquinhos coletam, constroem e cuidam da horta. Ao anoitecer (18:00) quem não defende nem repara volta para casa. Às 20:00 os lobos chegam pelas estradas. Torres com besta só atiram com um porquinho de <b>Defesa</b> em cima. Se todas as casas caírem ou todos os porquinhos forem pegos, o jogo acaba.</p>
+        <p class="muted">Atalhos: WASD mover · roda zoom · B construções · Espaço pausa · 1/2/3 velocidade · H centralizar · M som.</p>`;
+    }
+    return '';
+  },
+  selHtml() {
+    const s = G.selected; if (!s || this.screen) return '';
+    const close = `<button class="btn sm x" data-act="close-sel">X</button>`;
+    if (s.kind === 'pig') {
+      return `<h2>${s.name} ${close}</h2><div style="display:flex;gap:10px;align-items:center"><img class="portrait big" src="${portraitOf(s.def.id)}" alt="">
+        <div style="flex:1"><div><span class="state ${s.state}">${STATE_LABEL[s.state] || s.state}</span> <small class="muted">${s.state}</small></div>
+        ${this.hpBar(s.hp / s.maxHp)}<div class="muted">Vida ${Math.ceil(s.hp)}/${s.maxHp} · Velocidade ${s.speed}</div><div class="muted">${s.home.name}${s.home.ruined ? ' (em ruínas)' : ''}</div></div></div>
+        <div class="inset"><div class="kv"><span>Tarefa atual</span><b>${esc(s.taskText())}</b></div>
+        ${s.carry.amount ? `<div class="kv"><span>Carregando</span><b>${s.carry.amount} ${RES_NAMES[s.carry.type]}</b></div>` : ''}
+        <div class="muted">${s.def.desc}</div></div>
+        <h3>Tarefas e prioridades</h3>${TASK_ORDER.map(t => this.prioRow(s, t)).join('')}
+        <div class="btnrow"><button class="btn sm ${this.moveMode ? 'on' : ''}" data-act="move" ${s.dead ? 'disabled' : ''}>Mover para…</button><button class="btn sm" data-act="center">Centralizar</button></div>
+        <p class="muted">Coletou ${s.stats.gathered} · construiu ${s.stats.built} · reparou ${Math.floor(s.stats.repaired)} · lobos ${s.stats.kills}</p>`;
+    }
+    if (s.kind === 'building') {
+      const b = s, frac = b.complete ? b.hp / b.maxHp : b.progress / b.work;
+      let state = !b.complete ? `Em construção (${Math.floor(frac * 100)}%)` : b.ruined ? 'Em ruínas — repare para reerguer' : b.hp >= b.maxHp ? 'Intacta' : (b.dmgLvl === 2 ? 'Muito danificada' : 'Danificada');
+      let extra = '';
+      if (b.type === 'tower') {
+        const op = b.operator && b.operator.onTower === b ? b.operator : null;
+        extra = `<div class="inset"><div class="kv"><span>Besta</span><b class="${b.crossbow ? 'ok' : 'warn'}">${b.crossbow ? 'Equipada' : 'Não equipada'}</b></div>
+          <div class="kv"><span>Defensor</span><b>${op ? op.name : (b.operator ? b.operator.name + ' (a caminho)' : '—')}</b></div>
+          <div class="kv"><span>Alcance / dano</span><b>${Math.round(TOWER.range / TILE)} quadros · ${TOWER.dmg}</b></div>
+          ${b.crossbow && !G.pigs.some(p => !p.dead && p.prio.defend > 0) ? '<p class="warn">Ninguém tem a tarefa Defesa ligada.</p>' : ''}
+          ${b.crossbow && !op ? '<p class="muted">O defensor sobe ao anoitecer ou quando houver lobos. Sem defensor a torre não dispara.</p>' : ''}
+          <div class="btnrow">${b.crossbow ? `<button class="btn sm" data-act="unequip">Remover besta</button>` : `<button class="btn sm green" data-act="equip" ${b.complete ? '' : 'disabled'}>Equipar besta ${G.crossbows > 0 ? `(armazém: ${G.crossbows})` : `(${costText(CROSSBOW_COST)})`}</button>`}</div></div>`;
+      } else if (b.type === 'farm') {
+        const st = { empty: 'Vazia — precisa plantar', growing: b.dry ? 'Seca — precisa regar!' : `Crescendo (${Math.floor(b.growth * 100)}%)`, ripe: 'Pronta para colher!' }[b.stage];
+        extra = `<div class="inset"><div class="kv"><span>Plantação</span><b>${st}</b></div>${b.stage === 'growing' ? this.hpBar(b.growth, 'prog') : ''}<p class="muted">Porquinhos com Agricultura plantam, regam e colhem (${FOOD_HARVEST} de comida por colheita).</p></div>`;
+      } else if (b.type === 'storage') {
+        extra = `<div class="inset"><div class="kv"><span>Madeira</span><b>${G.res.wood}</b></div><div class="kv"><span>Pedra</span><b>${G.res.stone}</b></div><div class="kv"><span>Comida</span><b>${G.res.food}</b></div><div class="kv"><span>Bestas</span><b>${G.crossbows}</b></div><p class="muted">Os porquinhos entregam aqui o que coletam.</p></div>`;
+      } else if (b.type === 'house') {
+        extra = `<div class="inset"><div class="kv"><span>Dono</span><b>${b.owner ? b.owner.name : '—'}</b></div><div class="kv"><span>Dentro agora</span><b>${b.occupants.map(p => p.name).join(', ') || 'ninguém'}</b></div><p class="muted">Porquinhos dentro de casa ficam protegidos e se curam.</p></div>`;
+      }
+      const canRepair = b.complete && b.bt.attackable && b.hp < b.maxHp;
+      return `<h2><img src="${ICON[b.bt.icon]}" width="26" height="26" alt="">${b.name} ${close}</h2>
+        ${b.complete && b.bt.attackable ? this.hpBar(frac) + `<div class="muted">Vida ${Math.ceil(b.hp)}/${b.maxHp}</div>` : (!b.complete ? this.hpBar(frac, 'prog') : '')}
+        <div class="kv"><span>Estado</span><b>${state}</b></div>${extra}
+        <div class="btnrow">${canRepair ? `<button class="btn sm ${b.urgent ? 'on' : ''}" data-act="urgent">${b.urgent ? 'Reparo urgente ✓' : 'Reparar (prioridade)'}</button>` : ''}
+        ${b.type !== 'house' && b.type !== 'storage' ? `<button class="btn sm red" data-act="demolish">${b.complete ? 'Demolir' : 'Cancelar obra'}</button>` : ''}</div>
+        ${canRepair ? `<p class="muted">Reparar gasta 1 madeira a cada ${HP_PER_WOOD} de vida. Porquinhos com <b>Reparação</b> cuidam disso, inclusive à noite.</p>` : ''}`;
+    }
+    if (s.kind === 'wolf') {
+      const tgt = s.target ? (s.target.name || '') : '';
+      return `<h2><img src="${ICON.wolf}" width="26" height="26" alt="">${s.name} ${close}</h2>${this.hpBar(s.hp / s.maxHp, 'low')}
+        <div class="inset"><div class="kv"><span>Vida</span><b>${Math.ceil(s.hp)}/${s.maxHp}</b></div><div class="kv"><span>Dano</span><b>${s.dmg.toFixed(1)} a cada ${s.atkInterval}s</b></div>
+        <div class="kv"><span>Velocidade</span><b>${Math.round(s.speed)}</b></div><div class="kv"><span>Estado</span><b>${{ ADVANCING: 'Avançando', HUNTING: 'Indo atacar', ATTACKING: 'Atacando', DEAD: 'Derrotado' }[s.state]}${tgt ? ' · ' + tgt : ''}</b></div></div>`;
+    }
+    if (s.kind === 'tree' || s.kind === 'rock') {
+      const tree = s.kind === 'tree';
+      return `<h2><img src="${ICON[tree ? 'wood' : 'stone']}" width="26" height="26" alt="">${s.name} ${close}</h2>
+        ${s.amount > 0 ? this.hpBar(s.amount / s.max, 'prog') + `<div class="kv"><span>${tree ? 'Madeira' : 'Pedra'} restante</span><b>${s.amount}/${s.max}</b></div>` : `<p class="muted">${tree ? `Esgotada. Rebrota cerca de 2 dias depois (cortada no dia ${s.depletedDay}).` : 'Esgotada.'}</p>`}
+        <div class="muted">${s.reservedBy ? `Reservada por ${s.reservedBy.name}.` : `Porquinhos com ${tree ? 'Coleta de madeira' : 'Coleta de pedra'} vêm aqui durante o dia.`}</div>`;
+    }
+    return '';
+  },
+  barHtml() {
+    if (!Build.type || this.screen) return '';
+    const bt = BTYPES[Build.type], c = Build.cost(), n = Build.pending.length, ok = n && Build.affordable(c);
+    return `<img src="${ICON[bt.icon]}" alt=""><b>${bt.name}</b> ${this.costHtml(bt.cost)} <span class="muted">por unidade</span>
+      <span>${n ? `${n} local(is) · total ${this.costHtml(Object.fromEntries(Object.entries(c).filter(([, v]) => v)))}` : 'Clique no mapa para marcar o local'}</span>
+      <button class="btn sm green" data-act="build-confirm" ${ok ? '' : 'disabled'}>Confirmar (Enter)</button><button class="btn sm red" data-act="build-cancel">Cancelar (Esc)</button>
+      <div class="hint">${Build.type === 'fence' ? 'Arraste para desenhar uma linha de cercas.' : 'Clique em outro ponto para mudar o local.'} Botão direito arrasta o mapa.</div>`;
+  },
+};
+
+/* =================================== 14. BOOT =================================== */
+const ERRORS = [];
+addEventListener('error', e => ERRORS.push(String(e.message || e)));
+function boot() {
+  buildIcons();
+  R.init(); UI.init(); Input.init();
+  Game.newGame();
+  UI.showScreen('start');
+  const qs = new URLSearchParams(location.search);
+  if (qs.has('autotest')) return runAutotest(+qs.get('autotest') || 1500, qs.has('shot'));
+  let last = performance.now();
+  function frame(now) {
+    const rdt = Math.min(0.1, (now - last) / 1000); last = now;
+    Input.updateCamera(rdt);
+    if (G.running && !G.paused && !G.over && !UI.screen) for (let i = 0; i < G.speed; i++) Game.update(Math.min(rdt, 0.05));
+    R.draw(rdt); UI.tick(rdt);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+// Teste automático (sem timers): ?autotest=SEGUNDOS[&shot] — simula o jogo e registra o resultado na página.
+function runAutotest(secs, shot) {
+  const log = [], out = document.getElementById('testlog');
+  const snap = tag => {
+    const houses = G.buildings.filter(b => b.type === 'house').map(h => `${h.style}:${Math.round(h.hp)}${h.ruined ? 'R' : ''}`).join(' ');
+    const pigs = G.pigs.map(p => `${p.name}:${p.state}/${p.job ? p.job.type : '-'}${p.inHouse ? '@casa' : ''}${p.onTower ? '@torre' : ''} hp${Math.round(p.hp)}`).join(' | ');
+    log.push(`[${tag} t=${G.time.toFixed(0)}s] dia ${Clock.day} ${fmtClock(Clock.min)} ${Clock.phase} onda ${G.wave} lobos ${Waves.alive()}/${Waves.remaining()} kills ${G.kills} | mad ${G.res.wood} ped ${G.res.stone} com ${G.res.food} | ${houses}\n    ${pigs}`);
+  };
+  try {
+    UI.act('play', {});
+    const tower = G.buildings.find(b => b.type === 'tower'); Actions.equip(tower);
+    // planos do "jogador" de teste
+    const plan = [
+      { at: 5, f: () => { Build.begin('fence'); Build.drag = { tx: 22, ty: 17 }; Build.updateLine({ tx: 22, ty: 19 }); Build.confirm(); Build.cancel(); } },
+      { at: 160, f: () => { Build.begin('tower'); Build.pending = [{ tx: 36, ty: 19 }]; Build.confirm(); Build.cancel(); } },
+      { at: 420, f: () => { const t2 = G.buildings.find(b => b.type === 'tower' && b.tx === 36); if (t2 && t2.complete) Actions.equip(t2); const e = G.pigs[2]; Actions.setPrio(e, 'defend', 2); } },
+      { at: 600, f: () => { Build.begin('tower'); Build.pending = [{ tx: 33, ty: 14 }]; Build.confirm(); Build.cancel(); } },
+      { at: 800, f: () => { for (const t of G.buildings) if (t.type === 'tower' && t.complete && !t.crossbow) Actions.equip(t); Actions.setPrio(G.pigs[0], 'defend', 1); } },
+    ];
+    const dt = 0.05; let lastPhase = '', nextLog = 0, frames = 0;
+    for (let i = 0; i < secs / dt && !G.over; i++) {
+      Game.update(dt);
+      for (const p of plan) if (!p.done && G.time >= p.at) { p.done = true; p.f(); }
+      if (Clock.phase !== lastPhase) { snap('fase'); lastPhase = Clock.phase; }
+      if (G.time >= nextLog) { snap('log'); nextLog += 60; }
+      if (++frames % 200 === 0) { R.draw(0.05); UI.dirty(); UI.tick(0.2); }
+    }
+    snap('fim');
+    log.push(`over=${G.over} wave=${G.wave} day=${Clock.day} kills=${G.kills} buildings=${G.buildings.length} nodes=${G.nodes.length} errors=${ERRORS.length}`);
+  } catch (e) { log.push('EXCEPTION: ' + e.message + '\n' + e.stack); }
+  if (ERRORS.length) log.push('ERRORS: ' + ERRORS.join(' || '));
+  if (shot) {
+    G.selected = G.pigs[0]; UI.panel = null; UI.showScreen(null);
+    try { R.draw(0.05); } catch (e) { log.push('DRAW EXCEPTION: ' + e.message + '\n' + e.stack); }
+    UI.dirty(); UI.tick(1);
+  }
+  out.textContent = log.join('\n'); out.hidden = !!shot;
+  document.title = 'TEST DONE';
+}
+boot();
