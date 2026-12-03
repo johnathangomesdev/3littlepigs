@@ -209,119 +209,107 @@ function drawSpr(g, s, x, y, flip = false, scale = ART) {
   else g.drawImage(s.cv, Math.round(x - s.ax * scale), Math.round(y - s.ay * scale), w, h);
 }
 
-// ---------- Porquinhos (cabeça enorme, corpo compacto) ----------
-const SKIN = { base: '#f6a7b9', light: '#ffd0dc', shade: '#e0869e', dark: '#a94f6b', snout: '#ef8ea7', nostril: '#6e2238', blush: '#ff6f8e', hoof: '#7a3b4d', ear: '#e3758f' };
+// ---------- Porquinhos: pixel art 16×16 desenhada à mão ----------
+// Os três usam o MESMO corpo (padrão = Prático). Cada um só troca o chapéu (linhas 0–4),
+// os óculos (linhas 6–7) e a roupa (colunas 4–11 das linhas 11–14). O contorno já faz parte do desenho.
 const EYE = '#1d1020';
-const PIG_LOOKS = {
-  pratico: { kind: 'overalls', out: '#3f6fd6', outS: '#2b4fa3', shirt: '#f4f1ea', hat: 'hardhat', hatC: '#f7c53b', hatS: '#c98f12', hatL: '#fff0a6' },
-  valente: { kind: 'tunic', out: '#d8443a', outS: '#a22f29', shirt: '#f1d79a', hat: 'helmet', hatC: '#c4ccd8', hatS: '#7d8899', plume: '#e23b3b' },
-  esperto: { kind: 'vest', out: '#46a84b', outS: '#2f7a33', shirt: '#fff1c9', hat: 'straw', hatC: '#ecc96a', hatS: '#c49a3c', band: '#3f6fd6', glasses: true },
+const PIG_PAL = {
+  a: '#1e0427', f: '#f7b2ab', g: '#8b3842', h: '#e18782', i: '#a8464d', j: '#d86361',
+  b: '#fef693', c: '#e5a919', d: '#ffe658', e: '#f9d32c', k: '#f9fafa', l: '#142d62', m: '#1f4984', n: '#120e36',
+  o: '#9c1d23', q: '#a1adbc', r: '#f8fdfe', t: '#808fa2', w: '#727f92', x: '#c3252c', z: '#491c19', A: '#efb747', B: '#801c1f',
+  D: '#c59c52', E: '#dcb867', F: '#ad8340', G: '#1c2541', H: '#437cc3', I: '#6b666b', J: '#0d000d',
+  R: '#efeac9', S: '#1d3f1d', T: '#6aae3c', V: '#255523',
+  W: '#f4efe2', Y: '#d33333', X: '#5a1626',
 };
-// Tiny pixel art: cada porquinho cabe numa grade de 16×16 (cabeça enorme, corpinho de 5 px).
-// A grade tem 4 colunas de folga à direita para a ferramenta (o "corpo" ocupa as colunas 0–15).
-const PIG_W = 20, PIG_H = 16;
+// Corpo de frente (linhas 5–10 e 15) e de costas.
+const PIG_FRONT = {
+  5: 'afghaaaaaaaahgfa', 6: '.aaffffffffffaa.', 7: '..affaffffaffa..', 8: '..afhfjjjjfhfa..',
+  9: '..afffijjifffa..', 10: '...ahffffffha...', 15: '.....aa..aa.....',
+};
+const PIG_BACK = {
+  5: 'affhaaaaaaaahffa', 6: '.aaffffffffffaa.', 7: '..affffffffffa..', 8: '..affffffffffa..',
+  9: '..ahffffffffha..', 10: '...ahhhhhhhha...', 15: '.....aa..aa.....',
+};
+// Braços e laterais do corpo; a roupa ocupa as colunas 4–11.
+const PIG_SIDES = { 11: ['..aa', 'aa..'], 12: ['.aff', 'ffa.'], 13: ['.afh', 'hfa.'], 14: ['..aa', 'aa..'] };
+const PIG_LOOKS = {
+  pratico: {
+    hat: ['.....aabbaa.....', '....abcddcba....', '..aaeeceeceeaa..', '.afaceceececafa.', 'affaedddddeeaffa'],
+    face: {}, back: {},
+    body: ['lahhhhal', 'lekkkkel', 'lmmmmmml', 'amnaanma'],
+    bodyBack: ['lakkkkal', 'lkmkkmkl', 'lmmfhmml', 'amnaanma'],
+  },
+  valente: {
+    hat: ['......aoxa......', '.....aqrqqa.....', '..aaqrqqqqqtaa..', '.afaqqqqqqqtafa.', 'affawttttttwaffa'],
+    face: {}, back: {},
+    body: ['xahhhhax', 'BxxxxxxB', 'zzzAAzzz', 'aBoaaoBa'],
+    bodyBack: ['xaxxxxax', 'BxxxxxxB', 'zzzfhzzz', 'aBoaaoBa'],
+  },
+  esperto: {
+    hat: ['.....aaaaaa.....', '....aEDEEDEa....', '..aaEFEEEFEEaa..', '.afaGHHHHHHGafa.', 'affaDEFEEFEDaffa'],
+    face: { 6: '.aJJIIIJJIIIJJa.', 7: '..afIaIffIaIfa..' },
+    back: { 6: '.aJJffffffffJJa.' },
+    body: ['TahhhhaT', 'TRRRRRRT', 'VTRRRRTV', 'aSVaaVSa'],
+    bodyBack: ['TaTTTTaT', 'TTTTTTTT', 'VTTfhTTV', 'aSVaaVSa'],
+  },
+};
+// Mão da ferramenta nas 3 fases do golpe (levantada, no meio, embaixo).
+const PIG_TOOL_POSES = [{ hx: 15, hy: 8, a: -1.4 }, { hx: 15, hy: 9, a: -0.8 }, { hx: 14, hy: 12, a: 0.5 }];
+const PIG_W = 20, PIG_H = 16;   // 4 colunas de folga à direita para a ferramenta
+function pigRows(L, f) {
+  const back = !!f.back, base = back ? PIG_BACK : PIG_FRONT, R = [];
+  for (let y = 0; y < 16; y++) {
+    let r;
+    if (y <= 4) r = L.hat[y];
+    else if (y >= 11 && y <= 14) r = PIG_SIDES[y][0] + (back ? L.bodyBack : L.body)[y - 11] + PIG_SIDES[y][1];
+    else r = (back ? L.back : L.face)[y] || base[y];
+    R.push(r.split(''));
+  }
+  const set = (x, y, c) => { if (x >= 0 && x < 16 && y >= 0 && y < 16) R[y][x] = c; };
+  const both = (x, y, c) => { set(x, y, c); set(15 - x, y, c); };
+  // passos: a perna levantada sobe 1 px
+  if (f.leg === 1) { set(5, 15, '.'); set(6, 15, '.'); set(5, 14, 'a'); set(6, 14, 'a'); }
+  if (f.leg === 3) { set(9, 15, '.'); set(10, 15, '.'); set(9, 14, 'a'); set(10, 14, 'a'); }
+  // carregando: braços levantados dos dois lados da cabeça
+  if (f.pose === 'carry') {
+    both(1, 7, 'a');
+    for (const y of [8, 9, 10, 11]) { both(0, y, 'a'); both(1, y, 'f'); }
+    both(2, 10, 'a'); both(2, 11, 'a');
+    both(0, 12, '.'); both(1, 12, 'a'); both(2, 12, '.'); both(3, 12, 'a');
+    both(1, 13, '.'); both(2, 13, '.'); both(3, 13, 'a');
+  }
+  // com ferramenta: o braço da frente sai do corpo e é desenhado à parte
+  if (f.tool && !back) {
+    set(13, 11, '.'); set(12, 12, 'a'); set(13, 12, '.'); set(14, 12, '.');
+    set(12, 13, 'a'); set(13, 13, '.'); set(14, 13, '.'); set(13, 14, '.');
+  }
+  if (!back) {
+    if (f.blink) { set(5, 7, 'g'); set(10, 7, 'g'); }
+    if (f.hurt) { set(7, 10, 'X'); set(8, 10, 'X'); }
+    if (f.inj) { set(11, 6, 'W'); set(12, 6, 'Y'); set(12, 7, 'W'); }          // curativo na testa
+  } else if (f.inj) for (let x = 3; x <= 12; x++) set(x, 7, 'W');             // atadura em volta da cabeça
+  return R;
+}
 function artPig(L, f) {
   // 1 linha de folga no topo para o pulinho da caminhada (bob = -1) não cortar o chapéu
-  const G0 = new PixelArt(PIG_W, PIG_H + 1), S = SKIN, b = f.bob || 0;
-  const A = {
-    p: (x, y, c) => G0.p(x, y + 1, c),
-    rect: (x, y, w, h, c) => G0.rect(x, y + 1, w, h, typeof c === 'function' ? (xx, yy) => c(xx, yy - 1) : c),
-    line: (x0, y0, x1, y1, c, t) => G0.line(x0, y0 + 1, x1, y1 + 1, c, t),
-  };
-  artPigBody(A, L, f, S, b);
+  const G0 = new PixelArt(PIG_W, PIG_H + 1), b = f.bob || 0, R = pigRows(L, f), fl = !!f.flash;
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const c = R[y][x]; if (c === '.') continue;
+    G0.p(x, y + 1 + b, fl && c !== 'a' ? '#ffffff' : PIG_PAL[c]);
+  }
+  if (f.tool && !f.back) {
+    const T = new PixelArt(PIG_W, PIG_H + 1), P = PIG_TOOL_POSES[f.tp || 0], hy = P.hy + 1 + b;
+    drawTool(T, f.tool, P.hx, hy, P.a);
+    T.line(12, 12 + 1 + b, P.hx, hy, PIG_PAL.f); T.p(P.hx, hy, PIG_PAL.h);
+    for (let i = 0; i < T.d.length; i++) if (T.d[i]) G0.d[i] = fl ? '#ffffff' : T.d[i];
+    // contorno só em volta do braço e da ferramenta (o corpo já tem o dele)
+    const W = T.w, H = T.h, tf = (x, y) => x >= 0 && y >= 0 && x < W && y < H && T.d[y * W + x] !== null;
+    const add = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
+      if (G0.d[y * W + x] === null && (tf(x - 1, y) || tf(x + 1, y) || tf(x, y - 1) || tf(x, y + 1))) add.push(y * W + x);
+    for (const i of add) G0.d[i] = PIG_PAL.a;
+  }
   return G0;
-}
-// Porquinho de costas (andando para cima): nuca, orelhas por trás, chapéu por trás, rabinho enrolado.
-function artPigBack(A, L, f, S, b) {
-  const l1 = f.leg === 1 ? 1 : 0, l2 = f.leg === 3 ? 1 : 0;
-  A.rect(5, 14 - l1, 2, 1, S.shade); A.rect(5, 15 - l1, 2, 1, S.hoof);
-  A.rect(9, 14 - l2, 2, 1, S.shade); A.rect(9, 15 - l2, 2, 1, S.hoof);
-  // roupa vista de trás
-  for (let y = 10; y <= 14; y++) {
-    const w = y === 10 || y === 14 ? 3 : 4;
-    for (let x = 8 - w; x < 8 + w; x++) {
-      let c = y >= 13 ? L.outS : L.out;
-      if (L.kind === 'overalls' && y <= 11) c = (x === 6 || x === 9) ? L.out : L.shirt;        // alças do macacão
-      if (L.kind === 'tunic' && y === 12) c = '#5b3a1e';                                         // cinto
-      if (L.kind === 'vest' && y === 10) c = L.shirt;                                            // gola
-      A.p(x, y + b, c);
-    }
-  }
-  A.p(9, 12 + b, S.base); A.p(10, 11 + b, S.base); A.p(9, 11 + b, S.dark);                       // rabinho enrolado
-  // braços balançando ao contrário das pernas
-  if (f.pose === 'carry') { A.rect(3, 7 + b, 1, 4, S.base); A.rect(12, 7 + b, 1, 4, S.base); }
-  else { A.rect(3, 11 + b - l2, 1, 2, S.base); A.rect(12, 11 + b - l1, 1, 2, S.base); }
-  // cabeça por trás (sem rosto), orelhas inteiras rosadas
-  for (let y = 2; y <= 10; y++) {
-    const w = y === 2 ? 4 : (y === 3 || y === 10) ? 5 : 6;
-    for (let x = 8 - w; x < 8 + w; x++) A.p(x, y + b, y >= 9 ? S.shade : S.base);
-  }
-  A.rect(4, 3 + b, 2, 1, S.light); A.rect(6, 9 + b, 4, 1, S.dark);                              // brilho + nuca
-  A.p(2, 1 + b, S.base); A.rect(2, 2 + b, 2, 1, S.base); A.p(13, 1 + b, S.base); A.rect(12, 2 + b, 2, 1, S.base);
-  if (L.glasses) { const F = '#2b2b3a'; A.p(2, 5 + b, F); A.p(13, 5 + b, F); }                  // hastes dos óculos
-  if (L.hat === 'hardhat') { A.rect(5, 0 + b, 6, 1, L.hatC); A.rect(4, 1 + b, 8, 2, L.hatC); A.rect(2, 3 + b, 12, 1, L.hatS); A.p(8, 1 + b, L.hatS); A.p(8, 2 + b, L.hatS); }
-  else if (L.hat === 'helmet') { A.rect(5, 1 + b, 6, 1, L.hatC); A.rect(4, 2 + b, 8, 1, L.hatC); A.rect(3, 3 + b, 10, 2, L.hatS); A.rect(7, 0 + b, 2, 1, L.plume); A.p(6, -1 + b, L.plume); }
-  else if (L.hat === 'straw') { A.rect(5, 0 + b, 6, 2, (x, y) => (x + y) % 3 === 0 ? L.hatS : L.hatC); A.rect(5, 2 + b, 6, 1, L.band); A.rect(1, 3 + b, 14, 1, (x) => x % 3 === 0 ? L.hatS : L.hatC); }
-  if (f.inj) A.rect(4, 5 + b, 8, 1, '#f4efe2');                                                  // atadura em volta da cabeça
-}
-function artPigBody(A, L, f, S, b) {
-  if (f.back) return artPigBack(A, L, f, S, b);
-  const l1 = f.leg === 1 ? 1 : 0, l2 = f.leg === 3 ? 1 : 0;
-  // perninhas (2 px cada)
-  A.rect(5, 14 - l1, 2, 1, S.shade); A.rect(5, 15 - l1, 2, 1, S.hoof);
-  A.rect(9, 14 - l2, 2, 1, S.shade); A.rect(9, 15 - l2, 2, 1, S.hoof);
-  // corpo / roupa (linhas 10–14)
-  for (let y = 10; y <= 14; y++) {
-    const w = y === 10 || y === 14 ? 3 : 4;                    // cantos arredondados
-    for (let x = 8 - w; x < 8 + w; x++) {
-      let c = y >= 13 ? L.outS : L.out;
-      if (L.kind === 'overalls' && y <= 11 && (x < 6 || x > 9)) c = L.shirt;
-      if (L.kind === 'overalls' && y === 11 && (x === 6 || x === 9)) c = '#f7d046';
-      if (L.kind === 'vest' && (x === 7 || x === 8)) c = L.shirt;
-      if (L.kind === 'tunic' && y === 12) c = (x === 7 || x === 8) ? '#f2c14e' : '#5b3a1e';
-      A.p(x, y + b, c);
-    }
-  }
-  // braço de trás
-  if (f.pose === 'carry') A.rect(3, 7 + b, 1, 4, S.base); else A.rect(3, 11 + b, 1, 2, S.base);
-  // orelhas
-  A.p(2, 1 + b, S.base); A.rect(2, 2 + b, 2, 1, S.ear); A.p(13, 1 + b, S.base); A.rect(12, 2 + b, 2, 1, S.ear);
-  // cabeça: 12×9 px (≈ 60% da altura)
-  for (let y = 2; y <= 10; y++) {
-    const w = y === 2 ? 4 : (y === 3 || y === 10) ? 5 : 6;
-    for (let x = 8 - w; x < 8 + w; x++) A.p(x, y + b, y >= 9 ? S.shade : S.base);
-  }
-  A.rect(4, 3 + b, 2, 1, S.light);
-  // olhos (1×2) e bochechas
-  if (f.blink) { A.p(5, 6 + b, EYE); A.p(10, 6 + b, EYE); }
-  else { A.rect(5, 5 + b, 1, 2, EYE); A.rect(10, 5 + b, 1, 2, EYE); }
-  A.p(3, 7 + b, S.blush); A.p(12, 7 + b, S.blush);
-  // focinho 4×2 com narinas
-  A.rect(6, 7 + b, 4, 2, S.snout); A.p(6, 8 + b, S.nostril); A.p(9, 8 + b, S.nostril);
-  if (f.hurt) A.rect(7, 9 + b, 2, 1, '#5a1626'); else A.p(8, 9 + b, S.dark);
-  // óculos (Esperto)
-  if (L.glasses) { const F = '#2b2b3a'; A.p(4, 5 + b, F); A.p(6, 5 + b, F); A.p(9, 5 + b, F); A.p(11, 5 + b, F); A.rect(7, 4 + b, 2, 1, F); A.p(4, 4 + b, F); A.p(11, 4 + b, F); }
-  // chapéus
-  if (L.hat === 'hardhat') {
-    A.rect(5, 0 + b, 6, 1, L.hatC); A.rect(4, 1 + b, 8, 2, L.hatC); A.rect(5, 0 + b, 2, 1, L.hatL);
-    A.rect(2, 3 + b, 12, 1, L.hatS); A.p(8, 1 + b, L.hatS); A.p(8, 2 + b, L.hatS);
-  } else if (L.hat === 'helmet') {
-    A.rect(5, 1 + b, 6, 1, L.hatC); A.rect(4, 2 + b, 8, 1, L.hatC); A.rect(3, 3 + b, 10, 1, L.hatS); A.p(5, 2 + b, '#eef3f8');
-    A.rect(7, 0 + b, 2, 1, L.plume); A.p(9, -1 + b, L.plume);
-  } else if (L.hat === 'straw') {
-    A.rect(5, 0 + b, 6, 2, (x, y) => (x + y) % 3 === 0 ? L.hatS : L.hatC); A.rect(5, 2 + b, 6, 1, L.band);
-    A.rect(1, 3 + b, 14, 1, (x) => x % 3 === 0 ? L.hatS : L.hatC);
-  }
-  if (f.inj) { A.rect(11, 4 + b, 3, 1, '#f4efe2'); A.p(12, 3 + b, '#f4efe2'); A.p(12, 4 + b, '#d33333'); }
-  // braço da frente + ferramenta
-  if (f.pose === 'carry') A.rect(12, 7 + b, 1, 4, S.base);
-  else if (!f.tool) A.rect(12, 11 + b, 1, 2, S.base);
-  else {
-    const poses = [{ hx: 13, hy: 7, a: -1.9 }, { hx: 14, hy: 9, a: -0.8 }, { hx: 13, hy: 12, a: 0.5 }];
-    const P = poses[f.tp || 0], hx = P.hx, hy = P.hy + b;
-    drawTool(A, f.tool, hx, hy, P.a);
-    A.line(12, 11 + b, hx, hy, S.base); A.p(hx, hy, S.hoof);
-  }
 }
 function drawTool(A, tool, hx, hy, a) {
   const dx = Math.cos(a), dy = Math.sin(a), px = -dy, py = dx, W = '#8a5a2b';
@@ -337,7 +325,7 @@ function drawTool(A, tool, hx, hy, a) {
 }
 function pigSprite(id, f) {
   return sprite(`pig|${id}|${f.leg}|${f.bob}|${f.pose}|${f.tool}|${f.tp}|${f.blink}|${f.inj}|${f.flash}|${f.hurt}|${f.back ? 1 : 0}`,
-    () => mk(artPig(PIG_LOOKS[id], f), 8, 16, '#2a1520', !!f.flash));
+    () => mk(artPig(PIG_LOOKS[id], f), 8, 16, null, false));
 }
 
 // ---------- Lobos ----------
