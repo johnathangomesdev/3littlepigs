@@ -23,8 +23,13 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.8 · 03/12/2026';
+const GAME_VERSION = 'v0.9 · 03/12/2026';
 const CHANGELOG = [
+  { v: 'v0.9', d: '03/12/2026', items: [
+    'Árvores, pedras e construções redesenhadas em perspectiva 3/4 (telhados vistos de cima + parede da frente)',
+    'Torres com plataforma de tábuas/ameias vistas de cima; cercas, muros e portão com topo visível',
+    'Árvores com copa, tronco e sombra no chão; pedras com face de cima clara e face da frente escura',
+  ] },
   { v: 'v0.8', d: '03/12/2026', items: [
     'Trocar porquinhos de torre: selecione o porquinho, clique em "Mover para…" e depois na torre',
     'Quem já estava na torre desce e vai procurar outra tarefa; o escolhido fica lá até amanhecer',
@@ -419,49 +424,69 @@ const HOUSE_PAL = {
   wood:  { wall: '#a8683a', wallD: '#7d4a26', wallL: '#c08250', roof: '#7a4a2a', roofD: '#5b331b', roofL: '#93603a', door: '#5b331b', doorD: '#3e2210', frame: '#4a2a14', crack: '#2e1a0c' },
   brick: { wall: '#b8503b', wallD: '#943c2b', wallL: '#cf6a52', mortar: '#e3c7a6', roof: '#5a6275', roofD: '#444b5c', roofL: '#6f788c', door: '#6b4220', doorD: '#4a2c14', frame: '#e3c7a6', crack: '#3a1a12' },
 };
-function artHouse(style, dmg) {
-  const A = new PixelArt(48, 60), P = HOUSE_PAL[style], r = mulberry32(style.length * 31 + dmg * 7 + 3);
-  if (style === 'brick') { A.rect(33, 4, 6, 14, (x, y) => (y % 3 === 0 || (x + (Math.floor(y / 3) % 2) * 2) % 4 === 0) ? P.mortar : P.wall); A.rect(32, 3, 8, 2, '#6b6f7a'); }
-  for (let y = 28; y < 60; y++) for (let x = 3; x < 45; x++) {
-    let c;
-    if (style === 'straw') c = x % 3 === 0 ? P.wallD : ((y * 7 + x * 13) % 11 === 0 ? P.wallL : P.wall);
-    else if (style === 'wood') c = (y - 28) % 5 === 4 ? P.wallD : ((x + Math.floor((y - 28) / 5) * 7) % 14 === 0 ? P.wallD : P.wall);
-    else { const row = Math.floor((y - 28) / 4); if ((y - 28) % 4 === 3) c = P.mortar; else if ((x + (row % 2) * 4) % 8 === 7) c = P.mortar; else c = ((Math.floor((x + (row % 2) * 4) / 8) + row) % 3 === 0) ? P.wallD : P.wall; }
-    A.p(x, y, c);
-  }
-  A.rect(2, 57, 44, 3, (x, y) => (x + y) % 5 === 0 ? '#6f7380' : '#8d919c');
-  for (let y = 2; y <= 31; y++) {
-    const half = (y - 2) * 0.86 + 1;
-    for (let x = 0; x < 48; x++) {
-      const d = Math.abs(x + 0.5 - 24); if (d > half) continue;
+function roof34(A, x0, x1, y0, ridge, y1, P, style, seed = 1) {
+  for (let y = y0; y <= y1; y++) {
+    const back = y < ridge, inset = back ? Math.max(0, Math.round((ridge - y) * 0.45)) : 0;
+    for (let x = x0 + inset; x <= x1 - inset; x++) {
       let c;
-      if (d > half - 1.2) c = P.roofD;
-      else if (style === 'straw') c = y >= 30 ? (x % 2 ? P.roofD : P.roof) : (y < 6 ? P.roofL : ((x * 3 + y * 2) % 7 === 0 ? P.roofD : P.roof));
-      else if (style === 'wood') { const row = Math.floor(y / 4); c = y % 4 === 3 ? P.roofD : ((x + row * 3) % 6 === 0 ? P.roofD : (y < 6 ? P.roofL : P.roof)); }
-      else { const row = Math.floor(y / 3); c = y % 3 === 2 ? P.roofD : ((x + row * 2) % 5 === 0 ? P.roofD : P.roof); }
+      if (y === ridge || y === ridge - 1) c = y === ridge - 1 ? P.roofL : P.roof;             // cumeeira
+      else if (x === x0 + inset || x === x1 - inset) c = P.roofD;                          // beirais laterais
+      else if (y >= y1 - 1) c = P.roofD;                                                     // beiral da frente
+      else if (style === 'straw') { const k = hash2(x, Math.floor(y / 2), seed); c = back ? (k < 0.25 ? P.roof : P.roofL) : (k < 0.22 ? P.roofD : (k > 0.85 ? P.roofL : P.roof)); }
+      else if (style === 'wood') { const row = Math.floor((y - y0) / 3); c = (y - y0) % 3 === 2 ? P.roofD : ((x + row * 3) % 6 === 0 ? P.roofD : (back ? P.roofL : P.roof)); }
+      else { const row = Math.floor((y - y0) / 3); c = (y - y0) % 3 === 2 ? P.roofD : ((x + row * 2) % 4 === 0 ? P.roofD : (back ? P.roofL : P.roof)); }
       A.p(x, y, c);
     }
+  }
+  if (style === 'straw') for (let x = x0; x <= x1; x++) if (x % 2) A.p(x, y1 + 1, P.roofD);   // franja de palha
+}
+function wall34(A, x0, x1, y0, y1, P, style) {
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    let c;
+    if (style === 'straw') c = x % 3 === 0 ? P.wallD : ((y * 7 + x * 13) % 11 === 0 ? P.wallL : P.wall);
+    else if (style === 'wood') c = (y - y0) % 4 === 3 ? P.wallD : ((y - y0) % 4 === 0 ? P.wallL : P.wall);
+    else { const row = Math.floor((y - y0) / 3); if ((y - y0) % 3 === 2) c = P.mortar; else if ((x + (row % 2) * 3) % 6 === 5) c = P.mortar; else c = ((Math.floor((x + (row % 2) * 3) / 6) + row) % 3 === 0) ? P.wallD : P.wall; }
+    A.p(x, y, c);
+  }
+  A.rect(x0, y0, x1 - x0 + 1, 2, P.wallD);                     // sombra do beiral na parede
+  A.rect(x0, y0, 1, y1 - y0 + 1, P.wallL); A.rect(x1, y0, 1, y1 - y0 + 1, P.wallD);
+}
+function artHouse(style, dmg) {
+  const A = new PixelArt(48, 60), P = HOUSE_PAL[style], r = mulberry32(style.length * 31 + dmg * 7 + 3);
+  wall34(A, 3, 44, 34, 56, P, style);
+  A.rect(2, 57, 44, 3, (x, y) => y === 57 ? '#a2a6b0' : ((x + y) % 5 === 0 ? '#6f7380' : '#8d919c'));   // alicerce
+  roof34(A, 0, 47, 2, 12, 33, P, style, 11);
+  if (style !== 'straw') {                                      // chaminé vista de cima
+    const cc = style === 'brick' ? P.wall : '#7d828e', cd = style === 'brick' ? P.wallD : '#5d616c';
+    A.rect(33, 1, 6, 8, (x, y) => (y + (x % 3 === 0 ? 1 : 0)) % 3 === 0 ? cd : cc);
+    A.rect(33, 0, 6, 2, style === 'brick' ? P.mortar : '#a2a6b0'); A.rect(34, 0, 4, 1, '#2a2226');
+    A.rect(38, 1, 1, 8, cd);
   }
   // porta
   A.rect(19, 42, 10, 15, P.door); A.rect(20, 41, 8, 1, P.door); A.rect(21, 40, 6, 1, P.door);
   for (const x of [21, 24, 27]) A.rect(x, 42, 1, 15, P.doorD);
-  A.p(26, 50, '#f2c14e'); A.rect(18, 57, 12, 2, '#9a9aa5');
+  A.p(26, 50, '#f2c14e'); A.rect(18, 57, 12, 2, '#9a9aa5'); A.rect(18, 57, 12, 1, '#b9bdc6');
   // janelas com floreira
   for (const wx of [7, 32]) {
-    A.rect(wx, 35, 9, 8, P.frame); A.rect(wx + 1, 36, 7, 6, '#9fd8ff'); A.rect(wx + 4, 36, 1, 6, P.frame); A.rect(wx + 1, 38, 7, 1, P.frame); A.p(wx + 2, 37, '#e8f7ff');
-    A.rect(wx, 43, 9, 2, '#8a5a2b'); A.p(wx + 1, 42, '#ff6b8b'); A.p(wx + 4, 42, '#ffd84a'); A.p(wx + 7, 42, '#ff6b8b');
+    A.rect(wx, 36, 9, 8, P.frame); A.rect(wx + 1, 37, 7, 6, '#9fd8ff'); A.rect(wx + 1, 37, 7, 2, '#5f8fb8');
+    A.rect(wx + 4, 37, 1, 6, P.frame); A.rect(wx + 1, 39, 7, 1, P.frame); A.p(wx + 2, 40, '#e8f7ff');
+    A.rect(wx, 44, 9, 2, '#8a5a2b'); A.rect(wx, 44, 9, 1, '#a8703a'); A.p(wx + 1, 43, '#ff6b8b'); A.p(wx + 4, 43, '#ffd84a'); A.p(wx + 7, 43, '#ff6b8b');
   }
-  if (dmg >= 1) for (let i = 0; i < 6; i++) { let x = 4 + Math.floor(r() * 40), y = 29 + Math.floor(r() * 24); for (let k = 0; k < 6; k++) { A.p(x, y, P.crack); x += r() < 0.5 ? 1 : -1; y += 1; } }
+  if (dmg >= 1) for (let i = 0; i < 6; i++) { let x = 4 + Math.floor(r() * 40), y = 36 + Math.floor(r() * 16); for (let k = 0; k < 5; k++) { A.p(x, y, P.crack); x += r() < 0.5 ? 1 : -1; y += 1; } }
   if (dmg >= 2) {
-    for (let i = 0; i < 5; i++) A.ell(6 + r() * 36, 10 + r() * 44, 2 + r() * 2, 1.5 + r() * 1.5, '#2a1a14');
-    for (let i = 0; i < 3; i++) A.ell(10 + r() * 28, 8 + r() * 16, 2.5, 2, ERASE);
+    for (let i = 0; i < 4; i++) { const cx = 6 + r() * 36, cy = 6 + r() * 22; A.ell(cx, cy, 2.6, 1.8, '#2a1a14'); A.ell(cx, cy - 0.6, 1.6, 0.9, '#120a08'); }
+    for (let i = 0; i < 3; i++) A.ell(6 + r() * 36, 38 + r() * 14, 1.8, 1.4, '#2a1a14');
   }
   return A;
 }
 function artRuins(style) {
   const A = new PixelArt(48, 30), P = HOUSE_PAL[style], r = mulberry32(99 + style.length);
-  for (let i = 0; i < 28; i++) A.ell(4 + r() * 40, 15 + r() * 12, 2 + r() * 4, 1.5 + r() * 2.5, r() < 0.45 ? P.wall : (r() < 0.5 ? P.roof : P.wallD));
-  A.line(6, 24, 20, 11, '#6b4220', 2); A.line(30, 9, 42, 25, '#5a3418', 2); A.rect(2, 27, 44, 3, '#8d919c');
+  A.rect(2, 8, 44, 20, (x, y) => (hash2(x >> 2, y >> 1, 4) < 0.3 ? '#7d7466' : '#958b7b'));   // piso de terra batida visto de cima
+  // tocos de parede (topo claro + frente)
+  for (const [x, y, w, h] of [[2, 5, 14, 4], [30, 5, 16, 4], [2, 9, 3, 14], [43, 9, 3, 12]]) { A.rect(x, y, w, h, P.wall); A.rect(x, y, w, 1, P.wallL); A.rect(x, y + h - 1, w, 1, P.wallD); }
+  for (let i = 0; i < 22; i++) { const x = 5 + r() * 38, y = 10 + r() * 15, c = r() < 0.45 ? P.wall : (r() < 0.5 ? P.roof : P.wallD); A.ell(x, y, 1.5 + r() * 2.5, 1 + r() * 1.5, c); A.p(x - 1, y - 1, r() < 0.5 ? P.wallL : P.roofL); }
+  A.line(8, 22, 20, 13, '#3a2414', 2); A.line(28, 12, 40, 22, '#3a2414', 2); A.line(9, 21, 19, 13, '#5a3418');
+  A.rect(2, 27, 44, 3, (x, y) => y === 27 ? '#a2a6b0' : '#8d919c');
   return A;
 }
 
@@ -471,70 +496,86 @@ const STONE = { mortar: '#5d616c', d: '#7d828e', m: '#959aa6', l: '#b3b8c2', top
 const masonry = (oy = 0) => (x, y) => { const yy = y - oy, row = Math.floor(yy / 4); if (yy % 4 === 3 || (x + (row % 2) * 3) % 6 === 5) return STONE.mortar; return hash2(Math.floor((x + (row % 2) * 3) / 6), row, 3) < 0.35 ? STONE.d : (yy % 4 === 0 ? STONE.l : STONE.m); };
 function artStoneTower(dmg) {
   const A = new PixelArt(34, 64), r = mulberry32(77 + dmg * 13);
-  A.rect(4, 18, 26, 46, masonry(18)); A.rect(4, 18, 1, 46, STONE.l); A.rect(29, 18, 1, 46, STONE.d);   // corpo
-  A.rect(1, 13, 32, 6, (x, y) => y === 18 ? STONE.mortar : (y === 13 ? STONE.top : STONE.l));             // plataforma
-  for (const px of [1, 8, 15, 22, 29]) A.rect(px, 6, 4, 7, masonry(6));                                    // ameias
-  A.rect(1, 6, 32, 1, STONE.top);
-  A.rect(15, 28, 4, 8, '#2b2b36'); A.rect(16, 29, 2, 6, '#151520');                                       // seteira
+  A.rect(3, 24, 28, 40, masonry(24)); A.rect(3, 24, 1, 40, STONE.l); A.rect(30, 24, 1, 40, STONE.d);   // face da frente
+  A.rect(3, 24, 28, 2, STONE.mortar);
+  // topo: piso de lajes visto de cima
+  A.rect(1, 6, 32, 18, (x, y) => ((y - 6) % 5 === 4 || (x + (Math.floor((y - 6) / 5) % 2) * 4) % 8 === 7) ? STONE.d : (hash2(x >> 3, (y - 6) / 5 | 0, 2) < 0.3 ? STONE.m : STONE.l));
+  // ameias: atrás (topo claro + frente), laterais e frente (baixas)
+  for (const px of [1, 9, 17, 25]) { A.rect(px, 0, 6, 6, masonry(0)); A.rect(px, 0, 6, 2, STONE.top); }
+  A.rect(1, 4, 32, 2, STONE.d);
+  A.rect(1, 6, 3, 18, (x) => x === 1 ? STONE.top : STONE.m); A.rect(30, 6, 3, 18, (x) => x === 32 ? STONE.d : STONE.m);
+  for (const px of [1, 13, 25]) { A.rect(px, 19, 8, 5, masonry(19)); A.rect(px, 19, 8, 2, STONE.top); }
+  A.rect(15, 33, 4, 8, '#2b2b36'); A.rect(16, 34, 2, 6, '#151520');                                       // seteira
   A.rect(13, 52, 8, 12, '#4a2c14'); A.rect(14, 51, 6, 1, '#4a2c14'); A.rect(16, 52, 1, 12, '#3a2010');    // porta
-  A.rect(32, 0, 1, 6, '#4a3020'); A.tri(26, 0, 32, 0, 32, 4, '#d8443a');
-  if (dmg >= 1) for (let i = 0; i < 5; i++) { let x = 5 + Math.floor(r() * 24), y = 20 + Math.floor(r() * 40); for (let k = 0; k < 5; k++) { A.p(x, y, '#2a2a33'); x += r() < 0.5 ? 1 : -1; y++; } }
-  if (dmg >= 2) { A.erase(8, 6, 4, 4); A.erase(22, 6, 4, 3); A.erase(4, 30, 2, 5); }
+  A.rect(31, -1, 1, 1, '#4a3020'); A.rect(32, 0, 1, 6, '#4a3020'); A.tri(26, 0, 32, 0, 32, 4, '#d8443a');
+  if (dmg >= 1) for (let i = 0; i < 5; i++) { let x = 5 + Math.floor(r() * 24), y = 26 + Math.floor(r() * 34); for (let k = 0; k < 5; k++) { A.p(x, y, '#2a2a33'); x += r() < 0.5 ? 1 : -1; y++; } }
+  if (dmg >= 2) { A.erase(9, 0, 6, 3); A.erase(25, 0, 4, 2); A.rect(6, 10, 6, 4, STONE.mortar); A.erase(3, 34, 2, 6); }
   return A;
 }
 function artStoneWall(mask, dmg) {
   const A = new PixelArt(16, 22);
-  if (mask & 1) A.rect(4, 0, 8, 12, masonry(0));
-  if (mask & 4) A.rect(4, 10, 8, 12, masonry(0));
-  if (mask & 8) A.rect(0, 8, 6, 13, masonry(8));
-  if (mask & 2) A.rect(10, 8, 6, 13, masonry(8));
-  A.rect(3, 5, 10, 16, masonry(5)); A.rect(3, 5, 10, 2, STONE.top);
-  if (mask & 8) A.rect(0, 8, 3, 1, STONE.top); if (mask & 2) A.rect(13, 8, 3, 1, STONE.top);
+  const seg = (x, y, w, h) => { A.rect(x, y, w, h, masonry(y)); A.rect(x, y, w, 3, (xx, yy) => yy === y ? STONE.top : STONE.l); };
+  if (mask & 8) seg(0, 6, 6, 15); if (mask & 2) seg(10, 6, 6, 15);
+  if (mask & 1) { A.rect(3, 0, 10, 6, (x, y) => (x + y) % 7 === 0 ? STONE.m : STONE.l); A.rect(12, 0, 1, 6, STONE.d); }
+  if (mask & 4) { A.rect(3, 9, 10, 13, (x, y) => (x + y) % 7 === 0 ? STONE.m : STONE.l); A.rect(12, 9, 1, 13, STONE.d); }
+  A.rect(3, 3, 10, 18, masonry(3)); A.rect(3, 3, 10, 4, (x, y) => y === 3 ? STONE.top : (y === 6 ? STONE.m : STONE.l)); A.rect(12, 3, 1, 18, STONE.d);
   if (dmg >= 1) { A.p(6, 10, '#2a2a33'); A.p(7, 11, '#2a2a33'); A.p(6, 12, '#2a2a33'); A.p(10, 14, '#2a2a33'); }
-  if (dmg >= 2) { A.erase(3, 5, 3, 3); A.erase(11, 6, 2, 2); }
+  if (dmg >= 2) { A.erase(3, 3, 3, 3); A.erase(11, 4, 2, 2); }
   return A;
 }
 
 // ---------- Torre ----------
 function artTower(dmg) {
-  const A = new PixelArt(34, 64), r = mulberry32(55 + dmg * 13), W = '#9a6232', WD = '#6b4220', WL = '#c08a50', PL = '#b07a43';
-  A.rect(7, 20, 2, 38, WD); A.rect(25, 20, 2, 38, WD);
-  A.line(6, 26, 27, 58, WD, 2); A.line(27, 26, 6, 58, WD, 2);
-  A.rect(2, 20, 4, 44, (x) => x === 2 ? WL : W); A.rect(28, 20, 4, 44, (x) => x === 28 ? WL : W);
-  A.rect(13, 22, 1, 42, WD); A.rect(20, 22, 1, 42, WD); for (let y = 25; y < 64; y += 4) A.rect(13, y, 8, 1, WL);
-  A.rect(0, 15, 34, 6, (x, y) => y === 20 ? WD : (x % 5 === 0 ? WD : PL));
-  for (const px of [0, 8, 16, 24, 32]) A.rect(px, 5, 2, 10, W);
-  A.rect(0, 5, 34, 2, WL); A.rect(0, 10, 34, 1, W);
-  A.rect(32, 0, 1, 6, '#4a3020'); A.tri(26, 0, 32, 0, 32, 4, '#d8443a');
-  if (dmg >= 1) for (let i = 0; i < 5; i++) { let x = 2 + Math.floor(r() * 30), y = 16 + Math.floor(r() * 44); for (let k = 0; k < 5; k++) { A.p(x, y, '#3a2010'); x += r() < 0.5 ? 1 : -1; y++; } }
-  if (dmg >= 2) { A.erase(10, 5, 5, 2); A.erase(22, 10, 6, 1); A.erase(17, 5, 2, 6); A.erase(4, 30, 2, 4); }
+  const A = new PixelArt(34, 64), r = mulberry32(55 + dmg * 13), W = '#9a6232', WD = '#6b4220', WL = '#c08a50', PL = '#b07a43', PD = '#8a5a2b';
+  // pernas de trás (na sombra) e travas
+  A.rect(6, 22, 2, 36, '#4a2c14'); A.rect(26, 22, 2, 36, '#4a2c14');
+  A.line(5, 30, 28, 60, WD, 2); A.line(28, 30, 5, 60, WD, 2);
+  // pernas da frente
+  A.rect(1, 24, 4, 40, (x) => x === 1 ? WL : (x === 4 ? WD : W)); A.rect(29, 24, 4, 40, (x) => x === 29 ? WL : (x === 32 ? WD : W));
+  // escada
+  A.rect(13, 26, 1, 38, WD); A.rect(20, 26, 1, 38, WD); for (let y = 29; y < 64; y += 4) { A.rect(13, y, 8, 1, WL); A.rect(13, y + 1, 8, 1, WD); }
+  // piso da plataforma visto de cima (tábuas)
+  A.rect(0, 6, 34, 16, (x, y) => (y - 6) % 4 === 3 ? PD : ((x + Math.floor((y - 6) / 4) * 5) % 11 === 0 ? PD : PL));
+  A.rect(0, 6, 34, 1, WL);
+  A.rect(0, 22, 34, 4, (x, y) => y === 22 ? WL : (y === 25 ? WD : W));        // viga da frente
+  // guarda-corpo: atrás (alto) e laterais; na frente fica baixo para ver o defensor
+  for (const px of [0, 8, 16, 24, 32]) { A.rect(px, 0, 2, 7, W); A.p(px, 0, WL); A.p(px + 1, 6, WD); }
+  A.rect(0, 1, 34, 2, (x, y) => y === 1 ? WL : W);
+  A.rect(0, 6, 2, 16, W); A.rect(32, 6, 2, 16, WD);
+  for (const px of [0, 16, 32]) A.rect(px, 18, 2, 5, (x) => x === px ? WL : WD);
+  A.rect(0, 19, 34, 1, WL);
+  A.rect(32, -1, 1, 1, '#4a3020'); A.rect(31, 0, 1, 5, '#4a3020'); A.tri(25, 0, 31, 0, 31, 3, '#d8443a');
+  if (dmg >= 1) for (let i = 0; i < 5; i++) { let x = 2 + Math.floor(r() * 30), y = 24 + Math.floor(r() * 36); for (let k = 0; k < 5; k++) { A.p(x, y, '#3a2010'); x += r() < 0.5 ? 1 : -1; y++; } }
+  if (dmg >= 2) { A.rect(8, 9, 5, 3, '#3a2414'); A.rect(22, 14, 6, 2, '#3a2414'); A.erase(17, 1, 3, 2); A.erase(1, 34, 2, 4); }
   return A;
 }
 // ---------- Cerca (com conexões N=1, E=2, S=4, W=8) ----------
 function artFence(mask, dmg) {
-  const A = new PixelArt(16, 22), W = '#a06a35', WL = '#c8904f', WD = '#6b4220';
-  // conexões verticais: tábuas laterais formando uma paliçada contínua
-  if (mask & 1) { A.rect(4, 0, 2, 12, (x, y) => y % 4 === 0 ? WD : W); A.rect(10, 0, 2, 12, (x, y) => y % 4 === 0 ? WD : W); }
-  if (mask & 4) { A.rect(4, 10, 2, 12, (x, y) => y % 4 === 0 ? WD : W); A.rect(10, 10, 2, 12, (x, y) => y % 4 === 0 ? WD : W); }
-  if (mask & 8) { A.rect(0, 8, 6, 2, (x, y) => y === 8 ? WL : W); A.rect(0, 13, 6, 2, (x, y) => y === 13 ? WL : W); }
-  if (mask & 2) { A.rect(10, 8, 6, 2, (x, y) => y === 8 ? WL : W); A.rect(10, 13, 6, 2, (x, y) => y === 13 ? WL : W); }
-  A.rect(6, 5, 4, 14, (x) => x === 6 ? WL : (x === 9 ? WD : W)); A.rect(7, 4, 2, 1, W);
+  const A = new PixelArt(16, 22), W = '#a06a35', WL = '#d09a5f', WD = '#6b4220';
+  const railH = (x0, x1) => { for (const y of [8, 13]) { A.rect(x0, y, x1 - x0, 1, WL); A.rect(x0, y + 1, x1 - x0, 1, W); A.rect(x0, y + 2, x1 - x0, 1, WD); } };
+  if (mask & 8) railH(0, 7); if (mask & 2) railH(9, 16);
+  // trilho N/S visto de cima: topo claro + lateral escura
+  if (mask & 1) { A.rect(6, 0, 3, 8, WL); A.rect(9, 0, 1, 8, WD); A.rect(6, 0, 1, 8, W); }
+  if (mask & 4) { A.rect(6, 12, 3, 10, WL); A.rect(9, 12, 1, 10, WD); A.rect(6, 12, 1, 10, W); }
+  // mourão: topo (tampa clara) + frente
+  A.rect(6, 6, 4, 14, (x) => x === 6 ? WL : (x === 9 ? WD : W)); A.rect(6, 4, 4, 2, '#e6bc85'); A.rect(6, 5, 4, 1, WL);
+  A.rect(6, 19, 4, 1, WD);
   if (dmg >= 1) { A.p(7, 9, '#3a2010'); A.p(8, 10, '#3a2010'); A.p(7, 11, '#3a2010'); }
-  if (dmg >= 2) { A.erase(1, 8, 3, 2); A.erase(12, 13, 3, 2); A.erase(6, 5, 2, 2); }
+  if (dmg >= 2) { A.erase(1, 8, 3, 3); A.erase(12, 13, 3, 3); A.erase(6, 4, 2, 2); }
   return A;
 }
 function artGate(mask, dmg) {
-  const A = new PixelArt(16, 22), W = '#a06a35', WL = '#c8904f', WD = '#6b4220', IR = '#4a4a55';
-  // liga nas cercas vizinhas como a cerca
-  if (mask & 1) { A.rect(1, 0, 2, 6, WD); A.rect(13, 0, 2, 6, WD); }
-  if (mask & 4) { A.rect(1, 18, 2, 4, WD); A.rect(13, 18, 2, 4, WD); }
-  if (mask & 8) { A.rect(0, 8, 2, 2, WL); A.rect(0, 13, 2, 2, WL); }
-  if (mask & 2) { A.rect(14, 8, 2, 2, WL); A.rect(14, 13, 2, 2, WL); }
-  // dois mourões e a folha do portão (tábuas + travessas + mão-francesa)
-  A.rect(1, 3, 2, 17, (x) => x === 1 ? WL : WD); A.rect(13, 3, 2, 17, (x) => x === 13 ? WL : WD);
-  A.rect(1, 2, 2, 1, W); A.rect(13, 2, 2, 1, W);
-  for (const x of [4, 7, 10]) A.rect(x, 7, 2, 10, (xx) => xx === x ? WL : W);
-  A.rect(3, 8, 10, 2, (x, y) => y === 8 ? WL : W); A.rect(3, 14, 10, 2, (x, y) => y === 14 ? WL : W);
+  const A = new PixelArt(16, 22), W = '#a06a35', WL = '#d09a5f', WD = '#6b4220', IR = '#4a4a55';
+  if (mask & 1) { A.rect(1, 0, 2, 4, WL); A.rect(13, 0, 2, 4, WL); }
+  if (mask & 4) { A.rect(1, 19, 2, 3, WL); A.rect(13, 19, 2, 3, WL); }
+  if (mask & 8) { A.rect(0, 8, 1, 1, WL); A.rect(0, 9, 1, 2, W); A.rect(0, 13, 1, 1, WL); A.rect(0, 14, 1, 2, W); }
+  if (mask & 2) { A.rect(15, 8, 1, 1, WL); A.rect(15, 9, 1, 2, W); A.rect(15, 13, 1, 1, WL); A.rect(15, 14, 1, 2, W); }
+  // mourões com tampa
+  for (const px of [1, 13]) { A.rect(px, 4, 2, 16, (x) => x === px ? WL : WD); A.rect(px, 2, 2, 2, '#e6bc85'); }
+  // folha do portão: travessas com topo claro, tábuas e mão-francesa
+  for (const x of [4, 7, 10]) A.rect(x, 7, 2, 11, (xx) => xx === x ? WL : W);
+  A.rect(3, 7, 10, 1, '#e6bc85');
+  for (const y of [8, 14]) { A.rect(3, y, 10, 1, WL); A.rect(3, y + 1, 10, 1, W); }
   A.line(3, 15, 12, 9, WD);
   A.p(3, 9, IR); A.p(3, 15, IR); A.p(11, 12, IR);
   if (dmg >= 1) { A.p(7, 11, '#3a2010'); A.p(8, 12, '#3a2010'); }
@@ -561,38 +602,39 @@ function artFarm(stage, dry) {
 // ---------- Armazém ----------
 function artStorage(stone, dmg = 0) {
   const A = new PixelArt(36, 46), r = mulberry32(31 + dmg);
-  if (stone) A.rect(3, 14, 30, 28, masonry(14));
-  else A.rect(3, 14, 30, 28, (x, y) => y % 5 === 4 ? '#6b4220' : '#8a5a2b');
-  for (let y = 4; y < 16; y++) A.rect(1, y, 34, 1, (x) => stone ? (((x + y) % 6 === 0) ? '#444b5c' : (y < 6 ? '#6f788c' : '#5a6275')) : (((x + y) % 6 === 0) ? '#7a2f22' : (y < 6 ? '#c85a42' : '#a8432f')));
-  A.rect(0, 15, 36, 2, stone ? '#3a3f4c' : '#6e2a1e');
-  A.rect(2, 15, 3, 30, stone ? STONE.l : '#9a6232'); A.rect(31, 15, 3, 30, stone ? STONE.d : '#9a6232');
-  if (dmg >= 1) for (let i = 0; i < 4; i++) { let x = 5 + Math.floor(r() * 26), y = 16 + Math.floor(r() * 20); for (let k = 0; k < 5; k++) { A.p(x, y, '#2a1a14'); x += r() < 0.5 ? 1 : -1; y++; } }
-  for (let row = 0; row < 3; row++) for (let i = 0; i < 3 - row; i++) { const x = 8 + i * 4 + row * 2, y = 39 - row * 4; A.ell(x, y, 2.2, 2.2, '#c79a5f'); A.p(x - 0.5, y - 0.5, '#8a5a2b'); }
-  A.ell(25, 40, 5, 3, '#9aa0aa'); A.ell(27, 36.5, 3, 2.5, '#b6bbc4'); A.ell(22, 36, 2.5, 2, '#858b96');
-  A.rect(15, 34, 7, 7, '#b07a43'); A.line(15, 34, 21, 40, '#7a4a22'); A.line(21, 34, 15, 40, '#7a4a22');
-  A.ell(18, 43, 3, 2.3, '#d8c08a');
-  A.rect(1, 44, 34, 2, '#8d919c');
-  A.rect(12, 7, 12, 6, '#e3c48a'); A.rect(14, 9, 8, 1, '#6b4220'); A.rect(14, 11, 6, 1, '#6b4220'); A.rect(17, 13, 2, 2, '#6b4220');
+  const P = stone ? { roof: '#5a6275', roofD: '#444b5c', roofL: '#6f788c' } : { roof: '#a8432f', roofD: '#7a2f22', roofL: '#c85a42' };
+  // parede da frente
+  if (stone) A.rect(2, 22, 32, 22, masonry(22)); else A.rect(2, 22, 32, 22, (x, y) => (y - 22) % 4 === 3 ? '#6b4220' : ((y - 22) % 4 === 0 ? '#a8703a' : '#8a5a2b'));
+  A.rect(2, 22, 32, 2, stone ? STONE.mortar : '#5a361a');
+  A.rect(2, 22, 1, 22, stone ? STONE.l : '#c08a50'); A.rect(33, 22, 1, 22, stone ? STONE.d : '#6b4220');
+  // portão de celeiro aberto: interior escuro com a carga
+  A.rect(9, 29, 18, 15, '#2e1a0e'); A.rect(9, 29, 18, 2, '#1e1008');
+  A.rect(7, 28, 2, 16, stone ? STONE.d : '#6b4220'); A.rect(27, 28, 2, 16, stone ? STONE.d : '#6b4220'); A.rect(7, 27, 22, 2, stone ? STONE.top : '#c08a50');
+  for (let row = 0; row < 2; row++) for (let i = 0; i < 3 - row; i++) { const x = 12 + i * 4 + row * 2, y = 41 - row * 4; A.ell(x, y, 2.2, 2.2, '#c79a5f'); A.p(x - 0.5, y - 0.5, '#8a5a2b'); }
+  A.rect(18, 36, 6, 6, '#b07a43'); A.rect(18, 36, 6, 1, '#d09a5f'); A.line(18, 37, 23, 41, '#7a4a22'); A.line(23, 37, 18, 41, '#7a4a22');
+  A.ell(24.5, 42, 2.5, 1.6, '#9aa0aa'); A.p(24, 41, '#c9ced6');
+  // placa
+  A.rect(12, 24, 12, 3, '#e3c48a'); A.rect(14, 25, 8, 1, '#6b4220');
+  A.rect(1, 44, 34, 2, (x, y) => y === 44 ? '#a2a6b0' : '#8d919c');
+  roof34(A, 0, 35, 2, 9, 21, P, stone ? 'brick' : 'wood', 5);
+  if (dmg >= 1) for (let i = 0; i < 4; i++) { let x = 4 + Math.floor(r() * 28), y = 24 + Math.floor(r() * 16); for (let k = 0; k < 4; k++) { A.p(x, y, '#2a1a14'); x += r() < 0.5 ? 1 : -1; y++; } }
+  if (dmg >= 2) for (let i = 0; i < 3; i++) A.ell(5 + r() * 26, 5 + r() * 12, 2.2, 1.5, '#2a1a14');
   return A;
 }
 // Armazém pequeno: barracão aberto de tábuas (o médio é o galpão e o grande é o de pedra).
 function artStorageSmall(dmg = 0) {
   const A = new PixelArt(32, 34), r = mulberry32(17 + dmg), WD = '#6b4220', W = '#8a5a2b', WL = '#c08a50';
-  for (let y = 3; y <= 11; y++) {                                   // telhado de duas águas
-    const hw = Math.round(5 + (y - 3) * 1.4);
-    A.rect(16 - hw, y, hw * 2, 1, (x) => ((x + y) % 6 === 0) ? '#7a2f22' : ((y - 3) % 3 === 0 ? '#c85a42' : '#a8432f'));
-  }
-  A.rect(1, 12, 30, 2, (x, y) => y === 12 ? '#6e2a1e' : '#5a2418');
-  A.rect(4, 14, 24, 17, (x, y) => y < 17 ? '#3e2412' : (x % 4 === 0 ? '#5a361a' : WD));   // fundo (sombra embaixo do telhado)
-  A.rect(2, 12, 2, 20, (x) => x === 2 ? WL : W); A.rect(28, 12, 2, 20, (x) => x === 28 ? WL : W);
-  // pilha de toras, caixote e pedras
-  for (const [x, y] of [[7, 28], [11, 28], [9, 25]]) { A.ell(x, y, 2.2, 2.2, '#c79a5f'); A.p(x - 0.5, y - 0.5, '#8a5a2b'); }
+  A.rect(3, 16, 26, 15, (x, y) => y < 19 ? '#3e2412' : (x % 4 === 0 ? '#5a361a' : WD));   // fundo na sombra
+  for (const [x, y] of [[8, 28], [12, 28], [10, 25]]) { A.ell(x, y, 2.2, 2.2, '#c79a5f'); A.p(x - 0.5, y - 0.5, '#8a5a2b'); }
   A.rect(15, 23, 7, 7, '#b07a43'); A.rect(15, 23, 7, 1, '#d09a5f'); A.line(15, 24, 21, 29, '#7a4a22'); A.line(21, 24, 15, 29, '#7a4a22');
-  A.ell(25, 28.5, 3, 2, '#9aa0aa'); A.ell(24.5, 26, 2, 1.6, '#b6bbc4'); A.p(23, 25, '#d6dae0');
-  A.ell(13, 30.5, 2.5, 1.5, '#d8c08a');                              // saco de grãos
-  A.rect(1, 31, 30, 2, (x, y) => y === 31 ? '#a06a35' : WD);         // piso de tábuas
-  if (dmg >= 1) for (let i = 0; i < 3; i++) { let x = 5 + Math.floor(r() * 22), y = 4 + Math.floor(r() * 8); for (let k = 0; k < 3; k++) { A.p(x, y, '#2a1a14'); x += r() < 0.5 ? 1 : -1; y++; } }
-  if (dmg >= 2) { A.erase(9, 4, 3, 2); A.erase(20, 7, 4, 2); A.erase(28, 20, 2, 3); }
+  A.ell(25, 28.5, 2.6, 1.8, '#9aa0aa'); A.p(24, 27, '#d6dae0'); A.ell(13.5, 30.5, 2.2, 1.2, '#d8c08a');
+  A.rect(1, 31, 30, 3, (x, y) => y === 31 ? '#c08a50' : (y === 32 ? '#a06a35' : WD));      // piso (borda da frente)
+  A.rect(1, 15, 3, 17, (x) => x === 1 ? WL : W); A.rect(28, 15, 3, 17, (x) => x === 30 ? WD : W);
+  // telhado de uma água (tábuas vistas de cima, caindo para a frente)
+  A.rect(0, 2, 32, 12, (x, y) => (y - 2) % 3 === 2 ? '#7a2f22' : ((x + Math.floor((y - 2) / 3) * 4) % 7 === 0 ? '#7a2f22' : (y < 6 ? '#c85a42' : '#a8432f')));
+  A.rect(0, 2, 32, 1, '#d8735a'); A.rect(0, 14, 32, 2, (x, y) => y === 14 ? '#6e2a1e' : '#4a1c14');
+  if (dmg >= 1) for (let i = 0; i < 3; i++) { let x = 5 + Math.floor(r() * 22), y = 3 + Math.floor(r() * 8); for (let k = 0; k < 3; k++) { A.p(x, y, '#2a1a14'); x += r() < 0.5 ? 1 : -1; y++; } }
+  if (dmg >= 2) { A.rect(8, 5, 4, 2, '#2a1a14'); A.rect(20, 8, 5, 2, '#2a1a14'); A.erase(28, 22, 2, 3); }
   return A;
 }
 // ---------- Acampamento: fogueira e pilhas de madeira/pedra ----------
@@ -634,24 +676,52 @@ function artRockPile(n) {
 // ---------- Natureza ----------
 function artTree(v) {
   const A = new PixelArt(30, 40);
-  if (v === 1) {
-    A.rect(13, 30, 4, 9, '#6b3f1f'); A.rect(13, 30, 1, 9, '#8a5a2b');
-    for (const [cx, top, hw, bot] of [[15, 2, 8, 14], [15, 9, 11, 22], [15, 16, 14, 31]])
-      for (let y = top; y <= bot; y++) { const w = (y - top) / (bot - top) * hw; for (let x = Math.floor(cx - w); x <= Math.ceil(cx + w - 1); x++) A.p(x, y, x < cx - w * 0.35 ? '#3f8a4a' : (x > cx + w * 0.4 ? '#1f5a2e' : '#2e7038')); }
-  } else {
-    A.rect(13, 27, 4, 12, '#7a4a24'); A.rect(13, 27, 1, 12, '#9a6232'); A.p(12, 38, '#7a4a24'); A.p(17, 38, '#7a4a24');
-    const dark = v === 2 ? '#2a6b30' : '#2f7d32', mid = v === 2 ? '#3b8a3c' : '#43a047', lt = v === 2 ? '#5aa84c' : '#66bb6a';
-    A.ell(15, 17, 13, 11, dark); A.ell(10, 14, 7, 6, mid); A.ell(19, 12, 7, 6, mid); A.ell(15, 19, 9, 6, mid);
-    A.ell(10, 11, 3.5, 2.5, lt); A.ell(18, 9, 3, 2, lt);
-    if (v === 2) { A.p(8, 18, '#e53935'); A.p(20, 16, '#e53935'); A.p(14, 22, '#e53935'); A.p(23, 20, '#e53935'); }
+  if (v === 1) {                                              // pinheiro: andares vistos de cima, topo claro
+    A.rect(13, 31, 4, 7, '#5a361a'); A.rect(13, 31, 1, 7, '#7a4a24'); A.p(12, 37, '#5a361a'); A.p(17, 37, '#5a361a');
+    const tiers = [[15, 26, 13, 7], [15, 19, 11, 7], [15, 12, 8, 6], [15, 6, 5, 5]];
+    for (const [cx, cy, rx, h] of tiers) {
+      for (let y = cy - h; y <= cy + 3; y++) {
+        const t = (y - (cy - h)) / (h + 3), w = Math.max(1, rx * Math.min(1, t * 1.25));
+        for (let x = Math.floor(cx - w); x <= Math.ceil(cx + w - 1); x++) {
+          const edge = y >= cy + 2 ? '#174a26' : null, lit = x < cx - w * 0.2 && y < cy;
+          if (y === cy + 3 && (x % 3 === 0)) continue;                                   // franja serrilhada
+          A.p(x, y, edge || (lit ? '#4f9a52' : (x > cx + w * 0.45 ? '#1f5a2e' : '#2e7038')));
+        }
+      }
+    }
+    A.p(14, 1, '#7cc070'); A.p(15, 1, '#4f9a52');
+  } else {                                                    // árvore redonda: copa vista de cima
+    A.ell(15, 37, 6, 1.6, '#3e5a2a');                                                    // sombra/raízes no chão
+    A.rect(13, 27, 4, 10, '#7a4a24'); A.rect(13, 27, 1, 10, '#9a6232'); A.rect(16, 27, 1, 10, '#5a361a');
+    A.p(12, 36, '#7a4a24'); A.p(17, 36, '#7a4a24'); A.p(11, 37, '#5a361a'); A.p(18, 37, '#5a361a');
+    const dark = v === 2 ? '#24602b' : '#2a6e2e', mid = v === 2 ? '#3b8a3c' : '#43a047', lt = v === 2 ? '#5aa84c' : '#66bb6a', hl = v === 2 ? '#8fd07a' : '#9be08a';
+    A.ell(15, 16, 14, 12.5, dark);                                                       // base e "barriga" escura
+    A.ell(14, 14, 12, 10, mid);
+    for (const [x, y, rx, ry] of [[9, 12, 6, 5], [19, 10, 6, 5], [14, 7, 6, 4.5], [20, 17, 5, 4], [8, 18, 4.5, 3.5]]) A.ell(x, y, rx, ry, mid);
+    for (const [x, y, rx, ry] of [[9, 10, 3.5, 2.6], [14, 5, 3.5, 2.4], [19, 8, 3, 2.2], [6, 15, 2, 1.6]]) A.ell(x, y, rx, ry, lt);
+    for (const [x, y] of [[8, 9], [13, 4], [18, 7], [9, 10]]) A.p(x, y, hl);
+    for (let x = 4; x <= 26; x++) if (hash2(x, 1, 7) < 0.5) A.p(x, 27 - Math.round(Math.abs(x - 15) * 0.18), dark);   // borda de baixo recortada
+    if (v === 2) for (const [x, y] of [[8, 16], [20, 13], [14, 19], [23, 19], [11, 9], [18, 4]]) { A.p(x, y, '#e53935'); A.p(x, y - 1, '#ff8a80'); }
   }
   return A;
 }
-function artStump() { const A = new PixelArt(14, 10); A.ell(7, 6, 5, 3, '#7a4a24'); A.ell(7, 4, 5, 2.2, '#d8b07a'); A.ell(7, 4, 2.5, 1.2, '#b88a55'); return A; }
+function artStump() {
+  const A = new PixelArt(14, 10);
+  A.rect(2, 4, 10, 5, (x) => x < 4 ? '#8a5a2b' : (x > 9 ? '#5a361a' : '#7a4a24'));           // casca (frente)
+  A.ell(7, 4, 5, 2.4, '#d8b07a'); A.ell(7, 4, 3, 1.4, '#c49a62'); A.ell(7, 4, 1.2, 0.7, '#a8804c');   // topo com anéis
+  A.p(1, 8, '#5a361a'); A.p(12, 8, '#5a361a');
+  return A;
+}
 function artRock(big) {
-  const A = new PixelArt(22, 16), s = big ? 1 : 0.62;
-  A.ell(11, 10, 9 * s + 1, 6 * s, (x, y) => y < 10 - 3 * s ? '#b9bdc6' : (y > 10 + 3 * s - 1 ? '#6e727d' : '#8f949f'));
-  A.p(8, 10 - 4 * s, '#e3e6ea'); A.p(9, 10 - 4 * s, '#e3e6ea'); A.line(12, 9, 14, 12, '#6e727d'); A.p(15, 12, '#5f9c4a'); A.p(6, 12, '#5f9c4a');
+  const A = new PixelArt(22, 16), s = big ? 1 : 0.65, cx = 11, cy = 10;
+  // face da frente (escura) e topo (claro) — pedra vista de cima/frente
+  A.ell(cx, cy + 1.5 * s, 9.5 * s + 0.5, 4.5 * s + 0.5, '#6e727d');
+  A.ell(cx, cy + 0.5 * s, 9 * s + 0.5, 4 * s, '#8f949f');
+  A.ell(cx - 0.5, cy - 2.5 * s, 8 * s, 4.2 * s, '#b3b8c2');
+  A.ell(cx - 2 * s, cy - 3.5 * s, 4 * s, 2.2 * s, '#c9ced6');
+  A.p(cx - 4 * s, cy - 5 * s, '#eef0f3'); A.p(cx - 3 * s, cy - 5 * s, '#e3e6ea');
+  A.line(cx + 2 * s, cy - 4 * s, cx + 3 * s, cy - 1 * s, '#8f949f'); A.line(cx + 3 * s, cy - 1 * s, cx + 4 * s, cy + 3 * s, '#5d616c');
+  A.p(cx - 6 * s, cy - 1 * s, '#6aa84f'); A.p(cx - 5 * s, cy - 1 * s, '#86c06a'); A.p(cx + 6 * s, cy + 3 * s, '#5f9c4a');
   return A;
 }
 function artGrave() { const A = new PixelArt(12, 14); A.ell(6, 5, 4, 3.5, '#9aa0aa'); A.rect(2, 5, 8, 7, '#9aa0aa'); A.rect(5, 3, 2, 6, '#6b6f7a'); A.rect(4, 5, 4, 1, '#6b6f7a'); A.rect(0, 12, 12, 2, '#4f8f2f'); A.p(2, 11, '#ff6b8b'); A.p(9, 11, '#ffd84a'); return A; }
