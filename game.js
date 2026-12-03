@@ -23,8 +23,13 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.11 · 03/12/2026';
+const GAME_VERSION = 'v0.12 · 03/12/2026';
 const CHANGELOG = [
+  { v: 'v0.12', d: '03/12/2026', items: [
+    'Todo porquinho precisa de casa: sem casa (ou com a casa em ruínas) fica Sem teto, −10% em todas as atividades e na velocidade',
+    'Casa de palha tira o Sem teto; casa de madeira dá +5% e casa de tijolos +10% em tudo (coleta, obra, reparo, agricultura, dano e velocidade)',
+    'O efeito da casa aparece no painel do porquinho e na lista de porquinhos; ao amanhecer o jogo avisa quem está sem teto',
+  ] },
   { v: 'v0.11', d: '03/12/2026', items: [
     'Mais 5 ondas: agora são 10 noites para sobreviver',
     'Novo inimigo: Lobo arqueiro (ondas 6-10), com arco, aljava e bandana verde',
@@ -1088,7 +1093,7 @@ class Pig {
     this.unreach = new Map(); this.atkCool = 0; this.attackFx = 0; this.repairDebt = 0; this.exitT = 1;
     this.stats = { gathered: 0, built: 0, repaired: 0, kills: 0 };
   }
-  tr(k) { return (this.def.trait[k] || 1) * (this.bon[k] || 1); }
+  tr(k) { return (this.def.trait[k] || 1) * (this.bon[k] || 1) * homeMult(this); }
   tile() { return { x: Math.floor(this.x / TILE), y: Math.floor(this.y / TILE) }; }
   face(x) { if (Math.abs(x - this.x) > 2) this.dir = x < this.x ? -1 : 1; }
   pathTo(goal) {
@@ -1101,7 +1106,7 @@ class Pig {
     const [tx, ty] = this.path[0];
     if (pigCost(tx, ty) === Infinity) { if (!this.goal || !this.pathTo(this.goal)) { this.path = []; return 'fail'; } if (!this.path.length) return 'arrived'; }
     const [nx, ny] = this.path[0], wx = tc(nx), wy = tc(ny), dx = wx - this.x, dy = wy - this.y, d = Math.hypot(dx, dy);
-    const sp = this.speed * (this.bon.speed || 1) * dt * (this.hp < this.maxHp * 0.35 ? 0.7 : 1) * (this.carry.amount ? 0.9 : 1);
+    const sp = this.speed * (this.bon.speed || 1) * homeMult(this) * dt * (this.hp < this.maxHp * 0.35 ? 0.7 : 1) * (this.carry.amount ? 0.9 : 1);
     if (Math.abs(dx) > 0.5) this.dir = dx > 0 ? 1 : -1;
     if (d > 0.5) this.back = dy < -Math.abs(dx) * 0.6;        // indo para cima → de costas
     this.movingT = 0.08; this.walkT += dt;
@@ -1666,6 +1671,17 @@ function applyUpgrade(b) {
 }
 function homeText(p) { return !p.home ? 'Sem casa (dorme na fogueira)' : p.home.name + (p.home.ruined ? ' (em ruínas)' : ''); }
 function houseOk(h) { return !!h && h.type === 'house' && h.complete && !h.ruined && !h.removed; }
+// Moradia: sem casa (ou casa em ruínas) = "Sem teto" −10% em tudo; palha = normal; madeira +5%; tijolos/pedra +10%
+// (vale para coleta, construção, reparo, agricultura, dano e velocidade de movimento)
+const HOME_MULT = { none: 0.90, straw: 1.00, wood: 1.05, brick: 1.10 };
+function homeKind(p) { return houseOk(p.home) ? p.home.style : 'none'; }
+function homeMult(p) { return HOME_MULT[homeKind(p)] || 1; }
+function homeBuffHtml(p) {
+  const k = homeKind(p), m = HOME_MULT[k];
+  if (k === 'none') return '<span class="hbuff bad" title="Sem casa (ou casa em ruínas): −10% em todas as atividades e na velocidade">Sem teto −10%</span>';
+  if (m > 1) return `<span class="hbuff good" title="Bem abrigado: +${Math.round((m - 1) * 100)}% em todas as atividades e na velocidade">${k === 'brick' ? 'Casa de tijolos' : 'Casa de madeira'} +${Math.round((m - 1) * 100)}%</span>`;
+  return '<span class="hbuff" title="Casa de palha: sem bônus nem penalidade">Abrigado</span>';
+}
 // Casa nova vai para um porquinho sem casa (de preferência o que gosta daquele estilo).
 function assignHome(b) {
   const free = G.pigs.filter(p => !p.dead && !houseOk(p.home)); if (!free.length) return;
@@ -1963,6 +1979,7 @@ const Game = {
       if (G.res.food >= need) { G.res.food -= need; UI.toast(`Os porquinhos comeram ${need} de comida.`); }
       else { G.res.food = 0; for (const p of G.pigs) if (!p.dead) p.hp = Math.max(10, p.hp - 25); UI.toast('Faltou comida! Os porquinhos acordaram fracos.', 'bad'); }
       UI.banner(`Amanheceu — Dia ${Clock.day}`, 'gold'); SFX.play('bell');
+      const sem = G.pigs.filter(p => !p.dead && homeKind(p) === 'none'); if (sem.length) UI.toast('Sem teto: ' + sem.map(p => p.name).join(', ') + ' (−10% em tudo). Construa uma casa!', 'bad');
     }
   },
   onWaveCleared(n) {
@@ -2604,7 +2621,7 @@ const UI = {
     if (this.panel === 'pigs') {
       return head('Porquinhos', 'pig') + G.pigs.map(p => `<div class="pig-card ${G.selected === p ? 'on' : ''}" data-act="selpig" data-id="${p.id}">
         <img class="portrait" src="${portraitOf(p.def.id)}" alt=""><div class="info"><b>${p.name}</b> <span class="state ${p.state}">${STATE_LABEL[p.state] || p.state}</span>
-        ${this.hpBar(p.hp / p.maxHp)}<div class="muted">${esc(p.taskText())}</div><div class="muted">${homeText(p)} · vel. ${p.speed}</div></div></div>`).join('')
+        ${this.hpBar(p.hp / p.maxHp)}<div class="muted">${esc(p.taskText())}</div><div class="muted">${homeText(p)} · vel. ${Math.round(p.speed * (p.bon.speed || 1) * homeMult(p))} ${homeBuffHtml(p)}</div></div></div>`).join('')
         + `<p class="muted">Clique num porquinho para ver detalhes e mudar tarefas.</p>`;
     }
     if (this.panel === 'prio') {
@@ -2643,7 +2660,7 @@ const UI = {
     if (s.kind === 'pig') {
       return `<h2>${s.name} ${close}</h2><div style="display:flex;gap:10px;align-items:center"><img class="portrait big" src="${portraitOf(s.def.id)}" alt="">
         <div style="flex:1"><div><span class="state ${s.state}">${STATE_LABEL[s.state] || s.state}</span> <small class="muted">${s.state}</small></div>
-        ${this.hpBar(s.hp / s.maxHp)}<div class="muted">Vida ${Math.ceil(s.hp)}/${s.maxHp} · Velocidade ${Math.round(s.speed * (s.bon.speed || 1))} · Come ${s.food ?? FOOD_PER_PIG}/dia</div><div class="muted">${homeText(s)}</div></div></div>
+        ${this.hpBar(s.hp / s.maxHp)}<div class="muted">Vida ${Math.ceil(s.hp)}/${s.maxHp} · Velocidade ${Math.round(s.speed * (s.bon.speed || 1) * homeMult(s))} · Come ${s.food ?? FOOD_PER_PIG}/dia</div><div class="muted">${homeText(s)} ${homeBuffHtml(s)}</div></div></div>
         <div class="inset"><div class="kv"><span>Tarefa atual</span><b>${esc(s.taskText())}</b></div>
         ${s.carry.amount ? `<div class="kv"><span>Carregando</span><b>${s.carry.amount} ${RES_NAMES[s.carry.type]}</b></div>` : ''}
         <div class="muted">${s.def.desc}</div>

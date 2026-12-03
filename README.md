@@ -21,6 +21,7 @@ Feito só com HTML5, CSS3, JavaScript puro e Canvas 2D, sem bibliotecas nem buil
 - **Lobos:** caçam o porquinho mais próximo e atacam a primeira coisa que entra no alcance. Se o porquinho estiver protegido por cercas (ou dentro de casa/torre), o lobo derruba o que estiver no caminho, uma peça por vez. Ninguém atravessa construções: os porquinhos só passam por uma cerca pelo **Portão**; os lobos precisam derrubá-lo.
 - Defensores sobem nas torres com besta, e quem tem Reparação conserta o que os lobos estragam.
 - **Trocar quem fica na torre:** selecione o porquinho, clique em **Mover para…** e depois na torre. Quem estava lá desce e vai procurar outra tarefa; o escolhido fica na torre até amanhecer.
+- **Moradia:** porquinho sem casa (ou com a casa em ruínas) fica **Sem teto**: −10% em todas as atividades e na velocidade. Casa de palha tira o efeito, casa de madeira dá +5% e casa de tijolos +10%.
 - Sobreviva a **10 ondas**. Da onda 6 em diante chegam os **lobos arqueiros**: param a distância (alcance ~150), atiram flechas em arco e acertam até o porquinho em cima da torre (flecha em construção causa metade do dano). Você perde se todos os porquinhos forem pegos.
 
 | Controle | Ação |

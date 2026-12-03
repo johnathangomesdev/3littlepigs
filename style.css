@@ -206,3 +206,7 @@ table.matrix td.name { text-align: left; white-space: nowrap; }
 .rc-name { font-size: 17px; color: #ffd966; text-align: center; text-shadow: 0 2px 0 #24150c; line-height: 1.1; }
 .rc-up { font-size: 14px; color: #8fe36b; text-align: center; text-shadow: 1px 1px 0 #24150c; }
 .rc-down { font-size: 13px; color: #ff8a7a; text-align: center; text-shadow: 1px 1px 0 #24150c; }
+
+.hbuff { display: inline-block; font-size: 11px; padding: 0 5px; border-radius: 4px; border: 1px solid #c9c2b0; background: #4a2c14; color: #fff4dc; }
+.hbuff.bad { background: #7a2a22; border-color: #ff8a7a; }
+.hbuff.good { background: #2f5a24; border-color: #8fe36b; }
