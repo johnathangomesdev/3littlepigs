@@ -11,12 +11,12 @@ Feito só com HTML5, CSS3, JavaScript puro e Canvas 2D, sem bibliotecas nem buil
 - O jogo começa só com uma **fogueira numa clareira da floresta**: nenhuma construção. Os porquinhos entregam na fogueira o que coletam.
 - Você não controla os porquinhos diretamente: dá **tarefas** e **prioridades** (Alta / Normal / Baixa / desligada) e eles decidem sozinhos o que fazer.
 - **Armazém:** a fogueira guarda pouco (40 madeira, 30 pedra, 30 comida). Cada armazém guarda mais, e os porquinhos entregam no ponto de entrega mais perto. Com o estoque cheio, ninguém coleta aquele recurso.
-- **Melhorias (madeira → pedra):** selecione uma construção pronta e clique em **Melhorar**. Cerca vira muro de pedra, torre de madeira vira torre de pedra (com mais alcance), armazém vira de pedra (guarda o dobro), casa de palha vira de madeira e casa de madeira vira de tijolos. Quem faz a obra é um porquinho com Construção.
+- **Melhorias (madeira → pedra):** selecione uma construção pronta e clique em **Melhorar**. Cerca vira muro de pedra, torre de madeira vira torre de pedra (com mais alcance), armazém pequeno vira médio e o médio vira grande, de pedra (guarda o dobro), casa de palha vira de madeira e casa de madeira vira de tijolos. Quem faz a obra é um porquinho com Construção.
 - **Recursos acabam:** a árvore cortada e a pedra quebrada somem do mapa (não rebrotam).
 - **Dia:** coletam madeira e pedra, constroem casas (palha, madeira, tijolos), hortas, cercas e torres, cuidam das hortas e reparam.
 - **Anoitecer (18:00):** quem não tem Defesa nem Reparação se abriga em casa. Quem não tem casa dorme ao relento na fogueira, exposto.
 - **Noites 1 e 2 são tranquilas.** A partir da **noite 3** os lobos chegam pelas trilhas.
-- **Lobos:** caçam o porquinho mais próximo e atacam a primeira coisa que entra no alcance. Se o porquinho estiver protegido por cercas (ou dentro de casa/torre), o lobo derruba o que estiver no caminho, uma peça por vez. Porquinhos passam pelas cercas; lobos não.
+- **Lobos:** caçam o porquinho mais próximo e atacam a primeira coisa que entra no alcance. Se o porquinho estiver protegido por cercas (ou dentro de casa/torre), o lobo derruba o que estiver no caminho, uma peça por vez. Ninguém atravessa construções: os porquinhos só passam por uma cerca pelo **Portão**; os lobos precisam derrubá-lo.
 - Defensores sobem nas torres com besta, e quem tem Reparação conserta o que os lobos estragam.
 - Sobreviva a **5 ondas**. Você perde se todos os porquinhos forem pegos.
 

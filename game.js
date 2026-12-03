@@ -22,7 +22,24 @@
    ============================================================================= */
 
 /* =============================== 1. CONFIG / DADOS ============================ */
-const TILE = 32, ART = 2;                       // 1 pixel de arte = 2 px de mundo
+// Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
+const GAME_VERSION = 'v0.5 · 03/12/2026';
+const CHANGELOG = [
+  { v: 'v0.5', d: '03/12/2026', items: [
+    'Versão do jogo aparece no canto da tela, com esta lista de novidades',
+    'Porquinhos não atravessam mais construções, obras nem a fogueira',
+    'Novo Portão: único jeito de passar por uma cerca (lobos precisam derrubar)',
+    'Folha de sprites nova dos porquinhos (mãos e braços ajustados)',
+    'Picareta, martelo, enxada, regador e porrete com a mesma animação do machado',
+    'Fogueira e pilhas de madeira/pedra em pixel art',
+    'Armazém em 3 tamanhos: pequeno → médio → grande (de pedra)',
+  ] },
+  { v: 'v0.4', d: '03/12/2026', items: ['Porquinhos novos em pixel art 16×16 (mesmo corpo, só muda roupa e chapéu)'] },
+  { v: 'v0.3', d: '03/12/2026', items: ['Armazém, melhorias de madeira para pedra e porquinhos de costas'] },
+  { v: 'v0.2', d: '03/12/2026', items: ['Começo na clareira, recursos finitos e nova IA dos lobos'] },
+  { v: 'v0.1', d: '02/12/2026', items: ['Demo jogável'] },
+];
+const TILE = 32, ART = 2;                      // 1 pixel de arte = 2 px de mundo
 const MAP_W = 64, MAP_H = 44;
 const WORLD_W = MAP_W * TILE, WORLD_H = MAP_H * TILE;
 const T_GRASS = 0, T_PATH = 1, T_PLAZA = 2, T_WATER = 3;
@@ -69,25 +86,30 @@ const BTYPES = {
   tower:   { name: 'Torre básica', w: 2, h: 2, cost: { wood: 35, stone: 10 }, hp: 240, work: 14, blocks: true, attackable: true, buildable: true, icon: 'tower',
              desc: 'Plataforma de madeira para 1 defensor. Equipe uma besta para atacar os lobos.' },
   fence:   { name: 'Cerca básica', w: 1, h: 1, cost: { wood: 4 }, hp: 100, work: 2.5, blocks: true, attackable: true, buildable: true, icon: 'fence',
-             desc: 'Os lobos precisam derrubá-la para passar. Arraste para desenhar uma linha.' },
+             desc: 'Ninguém passa: os lobos precisam derrubá-la. Arraste para desenhar uma linha (deixe um portão).' },
+  gate:    { name: 'Portão', w: 1, h: 1, cost: { wood: 6 }, hp: 100, work: 3, blocks: true, attackable: true, buildable: true, icon: 'gate',
+             desc: 'Passagem na cerca: os porquinhos atravessam, os lobos precisam derrubá-lo.' },
   farm:    { name: 'Horta', w: 2, h: 2, cost: { wood: 10 }, hp: 80, work: 6, blocks: false, attackable: false, buildable: true, icon: 'farm',
              desc: 'Plantar, regar e colher gera comida para os porquinhos.' },
-  storage: { name: 'Armazém', w: 2, h: 2, cost: { wood: 30 }, hp: 220, work: 10, blocks: true, attackable: true, buildable: true, icon: 'storage',
-             desc: 'Guarda muito mais recursos que a fogueira. Os porquinhos entregam no ponto de entrega mais perto.' },
+  storage: { name: 'Armazém pequeno', w: 2, h: 2, cost: { wood: 15 }, hp: 120, work: 6, blocks: true, attackable: true, buildable: true, icon: 'storage',
+             desc: 'Barracão de tábuas: guarda mais que a fogueira. Melhore para médio e depois grande (de pedra).' },
   house:   { name: 'Casa', w: 3, h: 2, cost: {}, hp: 300, work: 0, blocks: true, attackable: true, buildable: false, icon: 'house' },
 };
 // Capacidade de estoque: a fogueira guarda pouco; cada armazém aumenta (o de pedra guarda o dobro).
 const CAMP_CAP = { wood: 40, stone: 30, food: 30 };
-const STORAGE_CAP = { wood: 150, stone: 150, food: 80 };
+// por tamanho: pequeno, médio, grande (de pedra)
+const STORAGE_CAPS = [{ wood: 60, stone: 60, food: 30 }, { wood: 150, stone: 150, food: 80 }, { wood: 300, stone: 300, food: 160 }];
 // Melhorias de madeira → pedra (custam recurso e trabalho de um porquinho com Construção).
 const UPGRADES = {
   fence:   { name: 'Muro de pedra',    cost: { stone: 4 },  work: 3,  hp: 260, desc: 'Quase 3× mais resistente.' },
   tower:   { name: 'Torre de pedra',   cost: { stone: 30 }, work: 16, hp: 600, range: 48, desc: 'Muito mais resistente e mais alta: alcance maior.' },
-  storage: { name: 'Armazém de pedra', cost: { stone: 30 }, work: 14, hp: 520, desc: 'Mais resistente e guarda o dobro.' },
+  storage:  { name: 'Armazém médio',  cost: { wood: 30 },  work: 10, hp: 220, desc: 'Galpão de madeira: guarda bem mais.' },
+  storage2: { name: 'Armazém grande', cost: { stone: 30 }, work: 14, hp: 520, desc: 'De pedra: mais resistente e guarda o dobro do médio.' },
   straw:   { name: 'Casa de madeira',  cost: { wood: 30 },  work: 10, to: 'wood',  desc: 'Troca a palha por troncos.' },
   wood:    { name: 'Casa de tijolos',  cost: { stone: 45, wood: 5 }, work: 18, to: 'brick', desc: 'Paredes de tijolo: o lobo sopra e nada.' },
 };
-function upgradeOf(b) { if (!b || b.kind !== 'building') return null; if (b.type === 'house') return UPGRADES[b.style] || null; return b.tier ? null : (UPGRADES[b.type] || null); }
+function upgradeOf(b) { if (!b || b.kind !== 'building') return null; if (b.type === 'house') return UPGRADES[b.style] || null;
+  if (b.type === 'storage') return [UPGRADES.storage, UPGRADES.storage2][b.slv || 0] || null; return b.tier ? null : (UPGRADES[b.type] || null); }
 const HOUSE_STYLES = {
   straw: { name: 'Casa de palha',   hp: 120, work: 8,  cost: { wood: 12 },            desc: 'Barata e rápida, mas frágil. Abriga e cura um porquinho.' },
   wood:  { name: 'Casa de madeira', hp: 300, work: 16, cost: { wood: 40 },            desc: 'Abrigo resistente de troncos.' },
@@ -95,7 +117,7 @@ const HOUSE_STYLES = {
 };
 for (const [k, s] of Object.entries(HOUSE_STYLES))
   BTYPES['h' + k] = { name: s.name, w: 3, h: 2, cost: s.cost, hp: s.hp, work: s.work, blocks: true, attackable: true, buildable: true, icon: 'house', style: k, desc: s.desc };
-const BUILD_MENU = ['hstraw', 'hwood', 'hbrick', 'storage', 'farm', 'fence', 'tower'];
+const BUILD_MENU = ['hstraw', 'hwood', 'hbrick', 'storage', 'farm', 'fence', 'gate', 'tower'];
 
 const PIG_DEFS = [
   { id: 'pratico', name: 'Prático', house: 'brick', speed: 68, hp: 100,
@@ -209,9 +231,12 @@ function drawSpr(g, s, x, y, flip = false, scale = ART) {
   else g.drawImage(s.cv, Math.round(x - s.ax * scale), Math.round(y - s.ay * scale), w, h);
 }
 
-// ---------- Porquinhos: pixel art 16×16 desenhada à mão ----------
-// Os três usam o MESMO corpo (padrão = Prático). Cada um só troca o chapéu (linhas 0–4),
-// os óculos (linhas 6–7) e a roupa (colunas 4–11 das linhas 11–14). O contorno já faz parte do desenho.
+// ---------- Porquinhos: folha de sprites 22×19 desenhada à mão ----------
+// PIG_SHEET guarda a folha editada no Aseprite (uma linha por porquinho, 12 quadros):
+//  0 parado · 1-3 passos · 4-6 de costas (parado, passo 1, passo 3) · 7 carregando · 8 carregando de costas (passo 1)
+//  9-11 machado (levantado, no meio, embaixo).
+// As outras poses são montadas por cima: a diferença entre um quadro e o quadro-base vira uma "camada"
+// (braços de carregar, braço + ferramenta) que pode ser aplicada em qualquer passo, subindo junto com o pulinho.
 const EYE = '#1d1020';
 const PIG_PAL = {
   a: '#1e0427', f: '#f7b2ab', g: '#8b3842', h: '#e18782', i: '#a8464d', j: '#d86361',
@@ -220,112 +245,129 @@ const PIG_PAL = {
   D: '#c59c52', E: '#dcb867', F: '#ad8340', G: '#1c2541', H: '#437cc3', I: '#6b666b', J: '#0d000d',
   R: '#efeac9', S: '#1d3f1d', T: '#6aae3c', V: '#255523',
   W: '#f4efe2', Y: '#d33333', X: '#5a1626',
+  // ferramentas: madeira, brilho, metal, ferro escuro, ferro claro, regador, regador escuro, porrete, porrete claro
+  1: '#8a5a2b', 2: '#eef2f6', 3: '#aab3bd', 4: '#5f6670', 5: '#8a929c', 6: '#4f8fd6', 7: '#2f6fb6', 8: '#7a4a22', 9: '#a8703a',
 };
-// Corpo de frente (linhas 5–10 e 15) e de costas.
-const PIG_FRONT = {
-  5: 'afghaaaaaaaahgfa', 6: '.aaffffffffffaa.', 7: '..affaffffaffa..', 8: '..afhfjjjjfhfa..',
-  9: '..afffijjifffa..', 10: '...ahffffffha...', 15: '.....aa..aa.....',
+const PIG_SHEET = {
+  pratico: [
+    '......................|......................|......aabbaa..........|.....abcddcba.........|...aaeeceeceeaa.......|..afaceceececafa......|.affaedddddeeaffa.....|.afghaaaaaaaahgfa.....|..aaffffffffffaa......|...affaffffaffa.......|...afhfjjjjfhfa.......|...afffijjifffa.......|....ahffffffha........|...aalahhhhalaa.......|..afflekkkkelffa......|..afhlmmmmmmlhfa......|...aaamnaanmaaa.......|......aa..aa..........|......................',
+    '......................|......aabbaa..........|.....abcddcba.........|...aaeeceeceeaa.......|..afaceceececafa......|.affaedddddeeaffa.....|.afghaaaaaaaahgfa.....|..aaffffffffffaa......|...affaffffaffa.......|...afhfjjjjfhfa.......|...afffijjifffa.......|....ahffffffha........|...aalahhhhalaa.......|..afflekkkkelffa......|..afhlmmmmmmlhfa......|...aaaaaaanmaaa.......|..........aa..........|......................|......................',
+    '......................|......................|......aabbaa..........|.....abcddcba.........|...aaeeceeceeaa.......|..afaceceececafa......|.affaedddddeeaffa.....|.afghaaaaaaaahgfa.....|..aaffffffffffaa......|...affaffffaffa.......|...afhfjjjjfhfa.......|...afffijjifffa.......|....ahffffffha........|...aalahhhhalaa.......|..afflekkkkelffa......|..afhlmmmmmmlhfa......|...aaamnaanmaaa.......|......aa..aa..........|......................',
+    '......................|......aabbaa..........|.....abcddcba.........|...aaeeceeceeaa.......|..afaceceececafa......|.affaedddddeeaffa.....|.afghaaaaaaaahgfa.....|..aaffffffffffaa......|...affaffffaffa.......|...afhfjjjjfhfa.......|...afffijjifffa.......|....ahffffffha........|...aalahhhhalaa.......|..afflekkkkelffa......|..afhlmmmmmmlhfa......|...aaamnaaaaaaa.......|......aa..............|......................|......................',
+    '......................|......................|......aabbaa..........|.....abcddcba.........|...aaeeceeceeaa.......|..afaceceececafa......|.affaedddddeeaffa.....|.affhaaaaaaaahffa.....|..aaffffffffffaa......|...affffffffffa.......|...affffffffffa.......|...ahffffffffha.......|....ahhhhhhhha........|...aalakkkkalaa.......|..afflkmmmmklffa......|..afhlmmfhmmlhfa......|...aaamnaanmaaa.......|......aa..aa..........|......................',
+    '......................|......aabbaa..........|.....abcddcba.........|...aaeeceeceeaa.......|..afaceceececafa......|.affaedddddeeaffa.....|.affhaaaaaaaahffa.....|..aaffffffffffaa......|...affffffffffa.......|...affffffffffa.......|...ahffffffffha.......|....ahhhhhhhha........|...aalakkkkalaa.......|..afflkmmmmklffa......|..afhlmmfhmmlhfa......|...aaaaaaanmaaa.......|..........aa..........|......................|......................',
+    '......................|......aabbaa..........|.....abcddcba.........|...aaeeceeceeaa.......|..afaceceececafa......|.affaedddddeeaffa.....|.affhaaaaaaaahffa.....|..aaffffffffffaa......|...affffffffffa.......|...affffffffffa.......|...ahffffffffha.......|....ahhhhhhhha........|...aalakkkkalaa.......|..afflkmmmmklffa......|..afhlmmfhmmlhfa......|...aaamnaaaaaaa.......|......aa..............|......................|......................',
+    '......................|......................|......aabbaa..........|.....abcddcba.........|...aaeeceeceeaa.......|..afaceceececafa......|.affaedddddeeaffa.....|.afghaaaaaaaahgfa.....|..aaffffffffffaa......|.aaaffaffffaffaaa.....|afhafhfjjjjfhfahfa....|affafffijjifffaffa....|.aaaahffffffhaaaa.....|....alahhhhala........|....alekkkkela........|....almmmmmmla........|.....amnaanma.........|......aa..aa..........|......................',
+    '......................|......aabbaa..........|.....abcddcba.........|...aaeeceeceeaa.......|..afaceceececafa......|.affaedddddeeaffa.....|.affhaaaaaaaahffa.....|..aaffffffffffaa......|...affffffffffa.......|.aaaffffffffffaaa.....|afhahffffffffhahfa....|affaahhhhhhhhaaffa....|.aaaalakkkkalaaaa.....|....alkmmmmkla........|....almmfhmmla........|.....aaaaanma.........|..........aa..........|......................|......................',
+    '......................|......................|......aabbaa..........|.....abcddcba.........|...aaeeceeceeaa.......|..afaceceececafaaa....|.affaedddddeeaff32a...|.afghaaaaaaaahgf32a...|..aaffffffffffaa1a....|...affaffffaffaa1a....|...afhfjjjjfhfafha....|...afffijjifffaffa....|....ahffffffha.aa.....|...aalahhhhala........|..afflekkkkela........|..afhlmmmmmmla........|...aaamnaanma.........|......aa..aa..........|......................',
+    '......................|......................|......aabbaa..........|.....abcddcba.........|...aaeeceeceeaa.......|..afaceceececafa......|.affaedddddeeaffa.....|.afghaaaaaaaahgfa.aa..|..aaffffffffffaa.a32a.|...affaffffaffa.a12a..|...afhfjjjjfhfaa1aa...|...afffijjifffafha....|....ahffffffhaaffa....|...aalahhhhala.aa.....|..afflekkkkela........|..afhlmmmmmmla........|...aaamnaanma.........|......aa..aa..........|......................',
+    '......................|......................|......aabbaa..........|.....abcddcba.........|...aaeeceeceeaa.......|..afaceceececafa......|.affaedddddeeaffa.....|.afghaaaaaaaahgfa.....|..aaffffffffffaa......|...affaffffaffa.......|...afhfjjjjfhfa.......|...afffijjifffa.......|....ahffffffhaaa......|...aalahhhhalaffa.....|..afflekkkkelafh1aa...|..afhlmmmmmmlaaaa33a..|...aaamnaanmaa..a22a..|......aa..aa.....aa...|......................',
+  ],
+  valente: [
+    '......................|......................|.......aoxa...........|......aqrqqa..........|...aaqrqqqqqtaa.......|..afaqqqqqqqtafa......|.affawttttttwaffa.....|.afghaaaaaaaahgfa.....|..aaffffffffffaa......|...affaffffaffa.......|...afhfjjjjfhfa.......|...afffijjifffa.......|....ahffffffha........|...aaxahhhhaxaa.......|..affBxxxxxxBffa......|..afhzzzAAzzzhfa......|...aaaBoaaoBaaa.......|......aa..aa..........|......................',
+    '......................|.......aoxa...........|......aqrqqa..........|...aaqrqqqqqtaa.......|..afaqqqqqqqtafa......|.affawttttttwaffa.....|.afghaaaaaaaahgfa.....|..aaffffffffffaa......|...affaffffaffa.......|...afhfjjjjfhfa.......|...afffijjifffa.......|....ahffffffha........|...aaxahhhhaxaa.......|..affBxxxxxxBffa......|..afhzzzAAzzzhfa......|...aaaaaaaoBaaa.......|..........aa..........|......................|......................',
+    '......................|......................|.......aoxa...........|......aqrqqa..........|...aaqrqqqqqtaa.......|..afaqqqqqqqtafa......|.affawttttttwaffa.....|.afghaaaaaaaahgfa.....|..aaffffffffffaa......|...affaffffaffa.......|...afhfjjjjfhfa.......|...afffijjifffa.......|....ahffffffha........|...aaxahhhhaxaa.......|..affBxxxxxxBffa......|..afhzzzAAzzzhfa......|...aaaBoaaoBaaa.......|......aa..aa..........|......................',
+    '......................|.......aoxa...........|......aqrqqa..........|...aaqrqqqqqtaa.......|..afaqqqqqqqtafa......|.affawttttttwaffa.....|.afghaaaaaaaahgfa.....|..aaffffffffffaa......|...affaffffaffa.......|...afhfjjjjfhfa.......|...afffijjifffa.......|....ahffffffha........|...aaxahhhhaxaa.......|..affBxxxxxxBffa......|..afhzzzAAzzzhfa......|...aaaBoaaaaaaa.......|......aa..............|......................|......................',
+    '......................|......................|.......aoxa...........|......aqrqqa..........|...aaqrqqqqqtaa.......|..afaqqqqqqqtafa......|.affawttttttwaffa.....|.affhaaaaaaaahffa.....|..aaffffffffffaa......|...affffffffffa.......|...affffffffffa.......|...ahffffffffha.......|....ahhhhhhhha........|...aaxaxxxxaxaa.......|..affBxxxxxxBffa......|..afhzzzfhzzzhfa......|...aaaBoaaoBaaa.......|......aa..aa..........|......................',
+    '......................|.......aoxa...........|......aqrqqa..........|...aaqrqqqqqtaa.......|..afaqqqqqqqtafa......|.affawttttttwaffa.....|.affhaaaaaaaahffa.....|..aaffffffffffaa......|...affffffffffa.......|...affffffffffa.......|...ahffffffffha.......|....ahhhhhhhha........|...aaxaxxxxaxaa.......|..affBxxxxxxBffa......|..afhzzzfhzzzhfa......|...aaaaaaaoBaaa.......|..........aa..........|......................|......................',
+    '......................|.......aoxa...........|......aqrqqa..........|...aaqrqqqqqtaa.......|..afaqqqqqqqtafa......|.affawttttttwaffa.....|.affhaaaaaaaahffa.....|..aaffffffffffaa......|...affffffffffa.......|...affffffffffa.......|...ahffffffffha.......|....ahhhhhhhha........|...aaxaxxxxaxaa.......|..affBxxxxxxBffa......|..afhzzzfhzzzhfa......|...aaaBoaaaaaaa.......|......aa..............|......................|......................',
+    '......................|......................|.......aoxa...........|......aqrqqa..........|...aaqrqqqqqtaa.......|..afaqqqqqqqtafa......|.affawttttttwaffa.....|.afghaaaaaaaahgfa.....|..aaffffffffffaa......|.aaaffaffffaffaaa.....|afhafhfjjjjfhfahfa....|affafffijjifffaffa....|.aaaahffffffhaaaa.....|....axahhhhaxa........|....aBxxxxxxBa........|....azzzAAzzza........|.....aBoaaoBa.........|......aa..aa..........|......................',
+    '......................|.......aoxa...........|......aqrqqa..........|...aaqrqqqqqtaa.......|..afaqqqqqqqtafa......|.affawttttttwaffa.....|.affhaaaaaaaahffa.....|..aaffffffffffaa......|...affffffffffa.......|.aaaffffffffffaaa.....|afhahffffffffhahfa....|affaahhhhhhhhaaffa....|.aaaaxaxxxxaxaaaa.....|....aBxxxxxxBa........|....azzzfhzzza........|.....aaaaaoBa.........|..........aa..........|......................|......................',
+    '......................|......................|.......aoxa...........|......aqrqqa..........|...aaqrqqqqqtaa.......|..afaqqqqqqqtafaaa....|.affawttttttwaff32a...|.afghaaaaaaaahgf32a...|..aaffffffffffaa1a....|...affaffffaffaa1a....|...afhfjjjjfhfafha....|...afffijjiffhaffa....|....ahffffffha.aa.....|...aaxahhhhaxa........|..affBxxxxxxBa........|..afhzzzAAzzza........|...aaaBoaaoBa.........|......aa..aa..........|......................',
+    '......................|......................|.......aoxa...........|......aqrqqa..........|...aaqrqqqqqtaa.......|..afaqqqqqqqtafa......|.affawttttttwaffa.....|.afghaaaaaaaahgfa.aa..|..aaffffffffffaa.a32a.|...affaffffaffa.a12a..|...afhfjjjjfhfaa1aa...|...afffijjifffafha....|....ahffffffhaaffa....|...aaxahhhhaxa.aa.....|..affBxxxxxxBa........|..afhzzzAAzzza........|...aaaBoaaoBa.........|......aa..aa..........|......................',
+    '......................|......................|.......aoxa...........|......aqrqqa..........|...aaqrqqqqqtaa.......|..afaqqqqqqqtafa......|.affawttttttwaffa.....|.afghaaaaaaaahgfa.....|..aaffffffffffaa......|...affaffffaffa.......|...afhfjjjjfhfa.......|...afffijjifffa.......|....ahffffffhaaa......|...aaxahhhhaxaffa.....|..affBxxxxxxBafh1aa...|..afhzzzAAzzzaaaa33a..|...aaaBoaaoBaa..a22a..|......aa..aa.....aa...|......................',
+  ],
+  esperto: [
+    '......................|......................|......aaaaaa..........|.....aEDEEDEa.........|...aaEFEEEFEEaa.......|..afaGHHHHHHGafa......|.affaDEFEEFEDaffa.....|.afghaaaaaaaahgfa.....|..aJJIIIJJIIIJJa......|...afIaIffIaIfa.......|...afhfjjjjfhfa.......|...afffijjifffa.......|....ahffffffha........|...aaTahhhhaTaa.......|..affTRRRRRRTffa......|..afhVTRRRRTVhfa......|...aaaSVaaVSaaa.......|......aa..aa..........|......................',
+    '......................|......aaaaaa..........|.....aEDEEDEa.........|...aaEFEEEFEEaa.......|..afaGHHHHHHGafa......|.affaDEFEEFEDaffa.....|.afghaaaaaaaahgfa.....|..aJJIIIJJIIIJJa......|...afIaIffIaIfa.......|...afhfjjjjfhfa.......|...afffijjifffa.......|....ahffffffha........|...aaTahhhhaTaa.......|..affTRRRRRRTffa......|..afhVTRRRRTVhfa......|...aaaaaaaVSaaa.......|..........aa..........|......................|......................',
+    '......................|......................|......aaaaaa..........|.....aEDEEDEa.........|...aaEFEEEFEEaa.......|..afaGHHHHHHGafa......|.affaDEFEEFEDaffa.....|.afghaaaaaaaahgfa.....|..aJJIIIJJIIIJJa......|...afIaIffIaIfa.......|...afhfjjjjfhfa.......|...afffijjifffa.......|....ahffffffha........|...aaTahhhhaTaa.......|..affTRRRRRRTffa......|..afhVTRRRRTVhfa......|...aaaSVaaVSaaa.......|......aa..aa..........|......................',
+    '......................|......aaaaaa..........|.....aEDEEDEa.........|...aaEFEEEFEEaa.......|..afaGHHHHHHGafa......|.affaDEFEEFEDaffa.....|.afghaaaaaaaahgfa.....|..aJJIIIJJIIIJJa......|...afIaIffIaIfa.......|...afhfjjjjfhfa.......|...afffijjifffa.......|....ahffffffha........|...aaTahhhhaTaa.......|..affTRRRRRRTffa......|..afhVTRRRRTVhfa......|...aaaSVaaaaaaa.......|......aa..............|......................|......................',
+    '......................|......................|......aaaaaa..........|.....aEDEEDEa.........|...aaEFEEEFEEaa.......|..afaGHHHHHHGafa......|.affaDEFEEFEDaffa.....|.affhaaaaaaaahffa.....|..aJJffffffffJJa......|...affffffffffa.......|...affffffffffa.......|...ahffffffffha.......|....ahhhhhhhha........|...aaTaTTTTaTaa.......|..affTTTTTTTTffa......|..afhVTTfhTTVhfa......|...aaaSVaaVSaaa.......|......aa..aa..........|......................',
+    '......................|......aaaaaa..........|.....aEDEEDEa.........|...aaEFEEEFEEaa.......|..afaGHHHHHHGafa......|.affaDEFEEFEDaffa.....|.affhaaaaaaaahffa.....|..aJJffffffffJJa......|...affffffffffa.......|...affffffffffa.......|...ahffffffffha.......|....ahhhhhhhha........|...aaTaTTTTaTaa.......|..affTTTTTTTTffa......|..afhVTTfhTTVhfa......|...aaaaaaaVSaaa.......|..........aa..........|......................|......................',
+    '......................|......aaaaaa..........|.....aEDEEDEa.........|...aaEFEEEFEEaa.......|..afaGHHHHHHGafa......|.affaDEFEEFEDaffa.....|.affhaaaaaaaahffa.....|..aJJffffffffJJa......|...affffffffffa.......|...affffffffffa.......|...ahffffffffha.......|....ahhhhhhhha........|...aaTaTTTTaTaa.......|..affTTTTTTTTffa......|..afhVTTfhTTVhfa......|...aaaSVaaaaaaa.......|......aa..............|......................|......................',
+    '......................|......................|......aaaaaa..........|.....aEDEEDEa.........|...aaEFEEEFEEaa.......|..afaGHHHHHHGafa......|.affaDEFEEFEDaffa.....|.afghaaaaaaaahgfa.....|..aJJIIIJJIIIJJa......|.aaafIaIffIaIfaaa.....|afhafhfjjjjfhfahfa....|affafffijjifffaffa....|.aaaahffffffhaaaa.....|....aTahhhhaTa........|....aTRRRRRRTa........|....aVTRRRRTVa........|.....aSVaaVSa.........|......aa..aa..........|......................',
+    '......................|......aaaaaa..........|.....aEDEEDEa.........|...aaEFEEEFEEaa.......|..afaGHHHHHHGafa......|.affaDEFEEFEDaffa.....|.affhaaaaaaaahffa.....|..aJJffffffffJJa......|..aaffffffffffaa......|.aaaffffffffffaaa.....|afhahffffffffhahfa....|affaahhhhhhhhaaffa....|.aaaaTaTTTTaTaaaa.....|....aTTTTTTTTa........|....aVTTfhTTVa........|.....aaaaaVSa.........|..........aa..........|......................|......................',
+    '......................|......................|......aaaaaa..........|.....aEDEEDEa.........|...aaEFEEEFEEaa.......|..afaGHHHHHHGafaaa....|.affaDEFEEFEDaff32a...|.afghaaaaaaaahgf32a...|..aJJIIIJJIIIJJa1a....|...afIaIffIaIfaa1a....|...afhfjjjjfhfafha....|...afffijjifffaffa....|....ahffffffha.aa.....|...aaTahhhhaTa........|..affTRRRRRRTa........|..afhVTRRRRTVa........|...aaaSVaaVSa.........|......aa..aa..........|......................',
+    '......................|......................|......aaaaaa..........|.....aEDEEDEa.........|...aaEFEEEFEEaa.......|..afaGHHHHHHGafa......|.affaDEFEEFEDaffa.....|.afghaaaaaaaahgfa.aa..|..aJJIIIJJIIIJJa.a32a.|...afIaIffIaIfa.a12a..|...afhfjjjjfhfaa1aa...|...afffijjifffafha....|....ahffffffhaaffa....|...aaTahhhhaTa.aa.....|..affTRRRRRRTa........|..afhVTRRRRTVa........|...aaaSVaaVSa.........|......aa..aa..........|......................',
+    '......................|......................|......aaaaaa..........|.....aEDEEDEa.........|...aaEFEEEFEEaa.......|..afaGHHHHHHGafa......|.affaDEFEEFEDaffa.....|.afghaaaaaaaahgfa.....|..aJJIIIJJIIIJJa......|...afIaIffIaIfa.......|...afhfjjjjfhfa.......|...afffijjifffa.......|....ahffffffhaaa......|...aaTahhhhaTaffa.....|..affTRRRRRRTafh1aa...|..afhVTRRRRTVaaaa33a..|...aaaSVaaVSaa..a22a..|......aa..aa.....aa...|......................',
+  ],
 };
-const PIG_BACK = {
-  5: 'affhaaaaaaaahffa', 6: '.aaffffffffffaa.', 7: '..affffffffffa..', 8: '..affffffffffa..',
-  9: '..ahffffffffha..', 10: '...ahhhhhhhha...', 15: '.....aa..aa.....',
+const PIG_FW = 22, PIG_FH = 19;
+// As outras ferramentas usam o braço e a mão do machado; só troca o que está na mão (x,y,cor por tempo do golpe).
+const PIG_TOOL_PATCH = {
+  pick:   ['16,7,1 16,8,1 16,9,1 16,6,2 15,6,3 17,6,3 14,7,3 18,7,3',
+           '16,10,1 17,9,1 18,8,1 19,7,2 18,6,3 20,8,3 17,6,3 20,9,3',
+           '16,14,1 17,15,1 18,16,2 19,15,3 17,17,3 19,14,3 16,17,3'],
+  hammer: ['16,7,1 16,8,1 16,9,1 15,5,5 16,5,5 17,5,5 15,6,4 16,6,4 17,6,4',
+           '16,10,1 17,9,1 18,7,5 19,7,5 18,8,4 19,8,4 20,8,4 18,9,4',
+           '16,14,1 17,14,5 18,14,5 17,15,4 18,15,4 17,16,4 18,16,4'],
+  hoe:    ['16,5,1 16,6,1 16,7,1 16,8,1 16,9,1 17,5,3 18,5,3 18,6,2',
+           '16,10,1 17,9,1 18,8,1 19,7,1 20,7,3 20,8,3 20,9,2',
+           '16,14,1 17,15,1 18,16,1 19,16,3 19,17,2 20,17,3'],
+  can:    ['17,9,6 18,9,6 17,10,7 18,10,7 16,9,6 19,9,6 20,8,6 17,8,7 18,8,7',
+           '17,10,6 18,10,6 17,11,7 18,11,7 16,10,6 19,10,6 20,9,6 17,9,7 18,9,7',
+           '17,14,6 18,14,6 17,15,7 18,15,7 16,14,6 19,14,6 20,13,6 17,13,7 18,13,7'],
+  club:   ['16,8,8 16,9,8 16,5,9 17,5,9 16,6,9 17,6,8 16,7,9 17,7,8',
+           '16,10,8 17,9,8 18,7,9 19,7,9 18,8,9 19,8,8 20,8,8',
+           '16,14,8 17,15,9 18,15,9 17,16,9 18,16,8 19,16,8'],
 };
-// Braços e laterais do corpo; a roupa ocupa as colunas 4–11.
-const PIG_SIDES = { 11: ['..aa', 'aa..'], 12: ['.aff', 'ffa.'], 13: ['.afh', 'hfa.'], 14: ['..aa', 'aa..'] };
-const PIG_LOOKS = {
-  pratico: {
-    hat: ['.....aabbaa.....', '....abcddcba....', '..aaeeceeceeaa..', '.afaceceececafa.', 'affaedddddeeaffa'],
-    face: {}, back: {},
-    body: ['lahhhhal', 'lekkkkel', 'lmmmmmml', 'amnaanma'],
-    bodyBack: ['lakkkkal', 'lkmkkmkl', 'lmmfhmml', 'amnaanma'],
-  },
-  valente: {
-    hat: ['......aoxa......', '.....aqrqqa.....', '..aaqrqqqqqtaa..', '.afaqqqqqqqtafa.', 'affawttttttwaffa'],
-    face: {}, back: {},
-    body: ['xahhhhax', 'BxxxxxxB', 'zzzAAzzz', 'aBoaaoBa'],
-    bodyBack: ['xaxxxxax', 'BxxxxxxB', 'zzzfhzzz', 'aBoaaoBa'],
-  },
-  esperto: {
-    hat: ['.....aaaaaa.....', '....aEDEEDEa....', '..aaEFEEEFEEaa..', '.afaGHHHHHHGafa.', 'affaDEFEEFEDaffa'],
-    face: { 6: '.aJJIIIJJIIIJJa.', 7: '..afIaIffIaIfa..' },
-    back: { 6: '.aJJffffffffJJa.' },
-    body: ['TahhhhaT', 'TRRRRRRT', 'VTRRRRTV', 'aSVaaVSa'],
-    bodyBack: ['TaTTTTaT', 'TTTTTTTT', 'VTTfhTTV', 'aSVaaVSa'],
-  },
-};
-// Mão da ferramenta nas 3 fases do golpe (levantada, no meio, embaixo).
-const PIG_TOOL_POSES = [{ hx: 15, hy: 8, a: -1.4 }, { hx: 15, hy: 9, a: -0.8 }, { hx: 14, hy: 12, a: 0.5 }];
-const PIG_W = 20, PIG_H = 16;   // 4 colunas de folga à direita para a ferramenta
-function pigRows(L, f) {
-  const back = !!f.back, base = back ? PIG_BACK : PIG_FRONT, R = [];
-  for (let y = 0; y < 16; y++) {
-    let r;
-    if (y <= 4) r = L.hat[y];
-    else if (y >= 11 && y <= 14) r = PIG_SIDES[y][0] + (back ? L.bodyBack : L.body)[y - 11] + PIG_SIDES[y][1];
-    else r = (back ? L.back : L.face)[y] || base[y];
-    R.push(r.split(''));
+const PIG_CACHE = {};
+function pigFrameGrid(id, i) {
+  const k = id + '#' + i;
+  return PIG_CACHE[k] || (PIG_CACHE[k] = PIG_SHEET[id][i].split('|').map(r => r.split('')));
+}
+function gridDiff(a, b) { const o = []; for (let y = 0; y < PIG_FH; y++) for (let x = 0; x < PIG_FW; x++) if (a[y][x] !== b[y][x]) o.push([x, y, a[y][x]]); return o; }
+// camada de ferramenta: a do machado vem direto da folha; as outras = braço do machado + desenho próprio
+function pigToolLayer(id, tool, tp) {
+  const k = `tool|${id}|${tool}|${tp}`; if (PIG_CACHE[k]) return PIG_CACHE[k];
+  const base = pigFrameGrid(id, 0), axe = pigFrameGrid(id, 9 + tp);
+  if (tool === 'axe') return (PIG_CACHE[k] = gridDiff(axe, base));
+  const G = axe.map(r => r.slice()), W = PIG_FW, H = PIG_FH, at = (x, y) => (x >= 0 && y >= 0 && x < W && y < H ? G[y][x] : '.');
+  // tira o machado e o contorno que só servia para ele
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ('123'.includes(G[y][x])) G[y][x] = base[y][x];
+  for (let y = 0; y < H; y++) for (let x = 14; x < W; x++) {
+    if (G[y][x] !== 'a' || base[y][x] === 'a') continue;
+    const solid = c => c !== '.' && c !== 'a';
+    if (!(solid(at(x - 1, y)) || solid(at(x + 1, y)) || solid(at(x, y - 1)) || solid(at(x, y + 1)))) G[y][x] = base[y][x];
   }
-  const set = (x, y, c) => { if (x >= 0 && x < 16 && y >= 0 && y < 16) R[y][x] = c; };
-  const both = (x, y, c) => { set(x, y, c); set(15 - x, y, c); };
-  // passos: a perna levantada sobe 1 px
-  if (f.leg === 1) { set(5, 15, '.'); set(6, 15, '.'); set(5, 14, 'a'); set(6, 14, 'a'); }
-  if (f.leg === 3) { set(9, 15, '.'); set(10, 15, '.'); set(9, 14, 'a'); set(10, 14, 'a'); }
-  // carregando: braços levantados dos dois lados da cabeça
-  if (f.pose === 'carry') {
-    both(1, 7, 'a');
-    for (const y of [8, 9, 10, 11]) { both(0, y, 'a'); both(1, y, 'f'); }
-    both(2, 10, 'a'); both(2, 11, 'a');
-    both(0, 12, '.'); both(1, 12, 'a'); both(2, 12, '.'); both(3, 12, 'a');
-    both(1, 13, '.'); both(2, 13, '.'); both(3, 13, 'a');
+  const P = PIG_TOOL_PATCH[tool][tp].split(' ').map(s => s.split(',')), mine = new Set();
+  for (const [x, y, c] of P) { G[+y][+x] = c; mine.add(+y * W + +x); }
+  for (const [sx, sy] of P) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const x = +sx + dx, y = +sy + dy; if (at(x, y) === '.' && !mine.has(y * W + x)) G[y][x] = 'a';
   }
-  // com ferramenta: o braço da frente sai do corpo e é desenhado à parte
-  if (f.tool && !back) {
-    set(13, 11, '.'); set(12, 12, 'a'); set(13, 12, '.'); set(14, 12, '.');
-    set(12, 13, 'a'); set(13, 13, '.'); set(14, 13, '.'); set(13, 14, '.');
-  }
+  return (PIG_CACHE[k] = gridDiff(G, base));
+}
+function pigLayer(id, name) {
+  const k = `ly|${id}|${name}`; if (PIG_CACHE[k]) return PIG_CACHE[k];
+  const L = name === 'carry' ? gridDiff(pigFrameGrid(id, 7), pigFrameGrid(id, 0)) : gridDiff(pigFrameGrid(id, 8), pigFrameGrid(id, 5));
+  return (PIG_CACHE[k] = L);
+}
+function pigRows(id, f) {
+  const back = !!f.back, leg = f.leg || 0, b = f.bob || 0;
+  const fi = back ? [4, 5, 4, 6][leg] : leg;
+  const R = pigFrameGrid(id, fi).map(r => r.slice());
+  const set = (x, y, c) => { if (x >= 0 && x < PIG_FW && y >= 0 && y < PIG_FH) R[y][x] = c; };
+  const put = (L, dy) => { for (const [x, y, c] of L) set(x, y + dy, c); };
+  if (f.pose === 'carry') put(pigLayer(id, back ? 'carryBack' : 'carry'), back ? b + 1 : b);
+  if (f.tool && !back) put(pigToolLayer(id, f.tool, f.tp || 0), b);
   if (!back) {
-    if (f.blink) { set(5, 7, 'g'); set(10, 7, 'g'); }
-    if (f.hurt) { set(7, 10, 'X'); set(8, 10, 'X'); }
-    if (f.inj) { set(11, 6, 'W'); set(12, 6, 'Y'); set(12, 7, 'W'); }          // curativo na testa
-  } else if (f.inj) for (let x = 3; x <= 12; x++) set(x, 7, 'W');             // atadura em volta da cabeça
+    if (f.blink) { set(6, 9 + b, 'g'); set(11, 9 + b, 'g'); }
+    if (f.hurt) { set(8, 12 + b, 'X'); set(9, 12 + b, 'X'); }
+    if (f.inj) { set(12, 8 + b, 'W'); set(13, 8 + b, 'Y'); set(13, 9 + b, 'W'); }      // curativo na testa
+  } else if (f.inj) for (let x = 4; x <= 13; x++) set(x, 9 + b, 'W');                 // atadura em volta da cabeça
   return R;
 }
-function artPig(L, f) {
-  // 1 linha de folga no topo para o pulinho da caminhada (bob = -1) não cortar o chapéu
-  const G0 = new PixelArt(PIG_W, PIG_H + 1), b = f.bob || 0, R = pigRows(L, f), fl = !!f.flash;
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+function artPig(id, f) {
+  const A = new PixelArt(PIG_FW, PIG_FH), R = pigRows(id, f), fl = !!f.flash;
+  for (let y = 0; y < PIG_FH; y++) for (let x = 0; x < PIG_FW; x++) {
     const c = R[y][x]; if (c === '.') continue;
-    G0.p(x, y + 1 + b, fl && c !== 'a' ? '#ffffff' : PIG_PAL[c]);
+    A.p(x, y, fl && c !== 'a' ? '#ffffff' : PIG_PAL[c]);
   }
-  if (f.tool && !f.back) {
-    const T = new PixelArt(PIG_W, PIG_H + 1), P = PIG_TOOL_POSES[f.tp || 0], hy = P.hy + 1 + b;
-    drawTool(T, f.tool, P.hx, hy, P.a);
-    T.line(12, 12 + 1 + b, P.hx, hy, PIG_PAL.f); T.p(P.hx, hy, PIG_PAL.h);
-    for (let i = 0; i < T.d.length; i++) if (T.d[i]) G0.d[i] = fl ? '#ffffff' : T.d[i];
-    // contorno só em volta do braço e da ferramenta (o corpo já tem o dele)
-    const W = T.w, H = T.h, tf = (x, y) => x >= 0 && y >= 0 && x < W && y < H && T.d[y * W + x] !== null;
-    const add = [];
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
-      if (G0.d[y * W + x] === null && (tf(x - 1, y) || tf(x + 1, y) || tf(x, y - 1) || tf(x, y + 1))) add.push(y * W + x);
-    for (const i of add) G0.d[i] = PIG_PAL.a;
-  }
-  return G0;
-}
-function drawTool(A, tool, hx, hy, a) {
-  const dx = Math.cos(a), dy = Math.sin(a), px = -dy, py = dx, W = '#8a5a2b';
-  if (tool === 'can') { A.rect(hx, hy - 1, 3, 2, '#4f8fd6'); A.p(hx + 3, hy - 2, '#4f8fd6'); return; }
-  const L = { axe: 4, pick: 4, hammer: 4, hoe: 5, club: 4 }[tool] || 4;
-  const ex = hx + dx * L, ey = hy + dy * L;
-  if (tool === 'club') { A.line(hx, hy, ex, ey, '#7a4a22'); A.rect(Math.round(ex) - 1, Math.round(ey) - 1, 2, 2, '#9a6232'); return; }
-  A.line(hx, hy, ex, ey, W);
-  if (tool === 'axe') { for (let i = 0; i < 2; i++) for (let j = 0; j <= 1; j++) A.p(ex - dx * j + px * i, ey - dy * j + py * i, i === 1 ? '#eef2f6' : '#aab3bd'); }
-  else if (tool === 'pick') { for (let i = -2; i <= 2; i++) A.p(ex + px * i - dx * Math.abs(i) * 0.4, ey + py * i - dy * Math.abs(i) * 0.4, '#9aa3ad'); }
-  else if (tool === 'hammer') { for (let i = -1; i <= 1; i++) A.p(ex + px * i, ey + py * i, '#5f6670'); }
-  else if (tool === 'hoe') { A.p(ex + px, ey + py, '#9aa3ad'); A.p(ex, ey, '#9aa3ad'); }
+  return A;
 }
 function pigSprite(id, f) {
   return sprite(`pig|${id}|${f.leg}|${f.bob}|${f.pose}|${f.tool}|${f.tp}|${f.blink}|${f.inj}|${f.flash}|${f.hurt}|${f.back ? 1 : 0}`,
-    () => mk(artPig(PIG_LOOKS[id], f), 8, 16, null, false));
+    () => mk(artPig(id, f), 9, 17, null, false));
 }
 
 // ---------- Lobos ----------
@@ -465,7 +507,24 @@ function artFence(mask, dmg) {
   if (dmg >= 2) { A.erase(1, 8, 3, 2); A.erase(12, 13, 3, 2); A.erase(6, 5, 2, 2); }
   return A;
 }
-// ---------- Horta ----------
+function artGate(mask, dmg) {
+  const A = new PixelArt(16, 22), W = '#a06a35', WL = '#c8904f', WD = '#6b4220', IR = '#4a4a55';
+  // liga nas cercas vizinhas como a cerca
+  if (mask & 1) { A.rect(1, 0, 2, 6, WD); A.rect(13, 0, 2, 6, WD); }
+  if (mask & 4) { A.rect(1, 18, 2, 4, WD); A.rect(13, 18, 2, 4, WD); }
+  if (mask & 8) { A.rect(0, 8, 2, 2, WL); A.rect(0, 13, 2, 2, WL); }
+  if (mask & 2) { A.rect(14, 8, 2, 2, WL); A.rect(14, 13, 2, 2, WL); }
+  // dois mourões e a folha do portão (tábuas + travessas + mão-francesa)
+  A.rect(1, 3, 2, 17, (x) => x === 1 ? WL : WD); A.rect(13, 3, 2, 17, (x) => x === 13 ? WL : WD);
+  A.rect(1, 2, 2, 1, W); A.rect(13, 2, 2, 1, W);
+  for (const x of [4, 7, 10]) A.rect(x, 7, 2, 10, (xx) => xx === x ? WL : W);
+  A.rect(3, 8, 10, 2, (x, y) => y === 8 ? WL : W); A.rect(3, 14, 10, 2, (x, y) => y === 14 ? WL : W);
+  A.line(3, 15, 12, 9, WD);
+  A.p(3, 9, IR); A.p(3, 15, IR); A.p(11, 12, IR);
+  if (dmg >= 1) { A.p(7, 11, '#3a2010'); A.p(8, 12, '#3a2010'); }
+  if (dmg >= 2) { A.erase(4, 7, 2, 3); A.erase(10, 14, 3, 2); }
+  return A;
+}// ---------- Horta ----------
 function artFarm(stage, dry) {
   const A = new PixelArt(32, 32);
   for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
@@ -498,6 +557,62 @@ function artStorage(stone, dmg = 0) {
   A.ell(18, 43, 3, 2.3, '#d8c08a');
   A.rect(1, 44, 34, 2, '#8d919c');
   A.rect(12, 7, 12, 6, '#e3c48a'); A.rect(14, 9, 8, 1, '#6b4220'); A.rect(14, 11, 6, 1, '#6b4220'); A.rect(17, 13, 2, 2, '#6b4220');
+  return A;
+}
+// Armazém pequeno: barracão aberto de tábuas (o médio é o galpão e o grande é o de pedra).
+function artStorageSmall(dmg = 0) {
+  const A = new PixelArt(32, 34), r = mulberry32(17 + dmg), WD = '#6b4220', W = '#8a5a2b', WL = '#c08a50';
+  for (let y = 3; y <= 11; y++) {                                   // telhado de duas águas
+    const hw = Math.round(5 + (y - 3) * 1.4);
+    A.rect(16 - hw, y, hw * 2, 1, (x) => ((x + y) % 6 === 0) ? '#7a2f22' : ((y - 3) % 3 === 0 ? '#c85a42' : '#a8432f'));
+  }
+  A.rect(1, 12, 30, 2, (x, y) => y === 12 ? '#6e2a1e' : '#5a2418');
+  A.rect(4, 14, 24, 17, (x, y) => y < 17 ? '#3e2412' : (x % 4 === 0 ? '#5a361a' : WD));   // fundo (sombra embaixo do telhado)
+  A.rect(2, 12, 2, 20, (x) => x === 2 ? WL : W); A.rect(28, 12, 2, 20, (x) => x === 28 ? WL : W);
+  // pilha de toras, caixote e pedras
+  for (const [x, y] of [[7, 28], [11, 28], [9, 25]]) { A.ell(x, y, 2.2, 2.2, '#c79a5f'); A.p(x - 0.5, y - 0.5, '#8a5a2b'); }
+  A.rect(15, 23, 7, 7, '#b07a43'); A.rect(15, 23, 7, 1, '#d09a5f'); A.line(15, 24, 21, 29, '#7a4a22'); A.line(21, 24, 15, 29, '#7a4a22');
+  A.ell(25, 28.5, 3, 2, '#9aa0aa'); A.ell(24.5, 26, 2, 1.6, '#b6bbc4'); A.p(23, 25, '#d6dae0');
+  A.ell(13, 30.5, 2.5, 1.5, '#d8c08a');                              // saco de grãos
+  A.rect(1, 31, 30, 2, (x, y) => y === 31 ? '#a06a35' : WD);         // piso de tábuas
+  if (dmg >= 1) for (let i = 0; i < 3; i++) { let x = 5 + Math.floor(r() * 22), y = 4 + Math.floor(r() * 8); for (let k = 0; k < 3; k++) { A.p(x, y, '#2a1a14'); x += r() < 0.5 ? 1 : -1; y++; } }
+  if (dmg >= 2) { A.erase(9, 4, 3, 2); A.erase(20, 7, 4, 2); A.erase(28, 20, 2, 3); }
+  return A;
+}
+// ---------- Acampamento: fogueira e pilhas de madeira/pedra ----------
+function artCampfire(fr, big) {
+  const A = new PixelArt(22, 24), cx = 11, cy = 19, base = 18, h = big ? 15 : 10, wob = [0, 1, -1][fr];
+  const stones = [];
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; stones.push([Math.round(cx + Math.cos(a) * 8) - 1, Math.round(cy + Math.sin(a) * 3) - 1, Math.sin(a), i]); }
+  const stone = ([x, y, , i]) => { A.rect(x, y, 3, 2, i % 2 ? '#8f949f' : '#a7adb7'); A.rect(x, y, 2, 1, '#c9ced6'); };
+  for (const s of stones) if (s[2] < 0) stone(s);
+  A.line(5, 20, 17, 17, '#7a4a24', 2); A.line(5, 17, 17, 20, '#5b331b', 2); A.p(5, 17, '#e0b77a'); A.p(17, 17, '#e0b77a');
+  for (let y = base - h; y <= base; y++) {                          // chama: laranja, amarelo e miolo claro
+    const t = (y - (base - h)) / h, hw = 0.6 + 4 * Math.pow(t, 0.7), sx = wob * (1 - t);
+    A.rect(Math.round(cx + sx - hw), y, Math.round(hw * 2), 1, '#ff7a1a');
+    if (t > 0.3) { const iw = hw * 0.55; A.rect(Math.round(cx + sx - iw), y, Math.max(1, Math.round(iw * 2)), 1, '#ffd23f'); }
+    if (t > 0.65) { const kw = hw * 0.25; A.rect(Math.round(cx + sx - kw), y, Math.max(1, Math.round(kw * 2)), 1, '#fff6c0'); }
+  }
+  A.p(cx + wob * 2 - 3, base - h + 4, '#ff7a1a'); A.p(cx - wob * 2 + 3, base - h + 3, '#ff7a1a');   // labaredas soltas
+  for (const s of stones) if (s[2] >= 0) stone(s);
+  return A;
+}
+const PILE_POS = [[0, 9], [8, 9], [16, 9], [4, 5], [12, 5], [8, 1]];
+function artLogPile(n) {
+  const A = new PixelArt(26, 14);
+  for (let i = 0; i < n; i++) {
+    const [x, y] = PILE_POS[i];
+    A.rect(x, y, 9, 4, (xx, yy) => yy === y ? '#a86a34' : (yy === y + 3 ? '#5b331b' : '#8a5426'));
+    A.rect(x + 6, y, 3, 4, '#e0b77a'); A.p(x + 7, y + 1, '#b88a55'); A.p(x + 7, y + 2, '#b88a55');
+  }
+  return A;
+}
+function artRockPile(n) {
+  const A = new PixelArt(26, 14);
+  for (let i = 0; i < n; i++) {
+    const [x, y] = PILE_POS[i];
+    A.ell(x + 4.5, y + 2.5, 4.2, 2.4, '#8f949f'); A.ell(x + 3.5, y + 1.6, 2.2, 1.1, '#b6bbc4'); A.p(x + 2, y + 1, '#d6dae0'); A.rect(x + 2, y + 4, 6, 1, '#6f747f');
+  }
   return A;
 }
 // ---------- Natureza ----------
@@ -551,6 +666,7 @@ function artIcon(name) {
     case 'wolf': A.tri(2, 6, 4, 0, 6, 5, '#8e93a6'); A.tri(8, 5, 10, 0, 12, 6, '#8e93a6'); A.ell(7, 8, 5.5, 4.5, '#8e93a6'); A.ell(7, 10.5, 3, 2, '#cdd0da'); A.p(4, 7, '#ffd23f'); A.p(9, 7, '#ffd23f'); A.rect(6, 9, 2, 1, '#1a1418'); break;
     case 'tower': A.rect(2, 4, 10, 3, '#b07a43'); for (const x of [2, 6, 10]) A.rect(x, 1, 2, 3, '#9a6232'); A.rect(3, 7, 2, 7, '#9a6232'); A.rect(9, 7, 2, 7, '#9a6232'); A.line(4, 8, 10, 13, '#6b4220'); A.line(10, 8, 4, 13, '#6b4220'); break;
     case 'fence': for (const x of [1, 6, 11]) { A.rect(x, 3, 2, 10, '#a06a35'); A.p(x, 2, '#a06a35'); } A.rect(0, 5, 14, 2, '#c8904f'); A.rect(0, 9, 14, 2, '#c8904f'); break;
+    case 'gate': A.rect(0, 2, 2, 11, '#6b4220'); A.rect(12, 2, 2, 11, '#6b4220'); A.rect(2, 4, 10, 2, '#c8904f'); A.rect(2, 10, 10, 2, '#c8904f'); for (const x of [3, 6, 9]) A.rect(x, 6, 2, 4, '#a06a35'); A.line(2, 10, 11, 5, '#6b4220'); break;
     case 'house': A.tri(0.5, 7, 7, 0.5, 13.5, 7, '#b8503b'); A.rect(2, 7, 10, 6, '#e3c48a'); A.rect(6, 9, 2, 4, '#6b4220'); A.rect(3, 8, 2, 2, '#9fd8ff'); A.rect(9, 8, 2, 2, '#9fd8ff'); break;
     case 'storage': A.rect(1, 4, 12, 2, '#a8432f'); A.rect(2, 6, 10, 7, '#8a5a2b'); A.ell(5, 11, 1.5, 1.5, '#c79a5f'); A.ell(9, 11, 2, 1.5, '#9aa0aa'); break;
     case 'list': for (let i = 0; i < 4; i++) { A.rect(1, 1 + i * 3, 2, 2, '#ffd23f'); A.rect(4, 1 + i * 3, 9, 2, '#f4f1ea'); } break;
@@ -562,7 +678,7 @@ function artIcon(name) {
 const ICON = {};
 function iconSpr(name) { return sprite('icon|' + name, () => mk(artIcon(name), 7, 7)); }
 function buildIcons() {
-  for (const n of ['wood', 'stone', 'food', 'pig', 'xbow', 'hammer', 'repair', 'shield', 'axe', 'pick', 'farm', 'sun', 'moon', 'wolf', 'tower', 'fence', 'house', 'storage', 'list', 'heart'])
+  for (const n of ['wood', 'stone', 'food', 'pig', 'xbow', 'hammer', 'repair', 'shield', 'axe', 'pick', 'farm', 'sun', 'moon', 'wolf', 'tower', 'fence', 'gate', 'house', 'storage', 'list', 'heart'])
     ICON[n] = iconSpr(n).cv.toDataURL();
 }
 const PORTRAIT = {};
@@ -570,7 +686,7 @@ function portraitOf(id) {
   if (PORTRAIT[id]) return PORTRAIT[id];
   const s = pigSprite(id, { leg: 0, bob: 0, pose: 'stand', tool: null, tp: 0, blink: 0, inj: 0, flash: 0, hurt: 0 });
   const c = document.createElement('canvas'); c.width = 20; c.height = 20; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
-  g.drawImage(s.cv, 1, 1);
+  g.drawImage(s.cv, 0, 0);
   return (PORTRAIT[id] = c.toDataURL());
 }
 
@@ -710,15 +826,16 @@ function nodeAt(x, y) { if (!World.inb(x, y)) return null; const n = World.ngrid
 function pigCost(x, y) {
   const i = y * MAP_W + x; if (World.tiles[i] === T_WATER) return Infinity;
   const n = World.ngrid[i]; if (n && G.nodes[n - 1].amount > 0) return Infinity;
-  // cercas têm portãozinho: porquinhos passam, lobos precisam derrubar
-  const id = World.bgrid[i]; if (id) { const b = G.bmap.get(id); if (b && b.blocksNow() && b.type !== 'fence') return Infinity; }
+  // construções (prontas ou em obra) são sólidas; só o portão deixa os porquinhos passarem
+  const id = World.bgrid[i]; if (id) { const b = G.bmap.get(id); if (b && b.bt.blocks && !b.ruined && !b.removed && b.type !== 'gate') return Infinity; }
+  const c = G.camp; if (c && x >= c.tx && x < c.tx + c.w && y >= c.ty && y < c.ty + c.h) return Infinity;   // fogueira
   return 1;
 }
 function wolfCost(x, y) {
   const i = y * MAP_W + x; if (World.tiles[i] === T_WATER) return Infinity;
   const n = World.ngrid[i]; if (n && G.nodes[n - 1].amount > 0) return Infinity;
   const id = World.bgrid[i];
-  if (id) { const b = G.bmap.get(id); if (b && b.blocksNow()) { if (!b.bt.attackable) return Infinity; return b.type === 'fence' ? 7 : (b.type === 'tower' ? 12 : 20); } }
+  if (id) { const b = G.bmap.get(id); if (b && b.blocksNow()) { if (!b.bt.attackable) return Infinity; return b.type === 'fence' || b.type === 'gate' ? 7 : (b.type === 'tower' ? 12 : 20); } }
   return 1;
 }
 // A* em grid com 8 direções (sem cortar cantos), arrays reaproveitados.
@@ -781,7 +898,7 @@ class Building {
     this.removed = false; this.ruined = false; this.reservedBy = null; this.urgent = false; this.shake = 0;
     this.crossbow = false; this.operator = null; this.cool = 0; this.target = null; this.aim = 0; this.firing = 0;
     this.occupants = []; this.owner = null;
-    this.tier = 0; this.upg = null;           // 0 = madeira, 1 = pedra; upg = melhoria em andamento
+    this.tier = 0; this.slv = 0; this.upg = null;   // slv: tamanho do armazém (0 pequeno, 1 médio, 2 grande);           // 0 = madeira, 1 = pedra; upg = melhoria em andamento
     this.stage = 'empty'; this.growth = 0; this.dry = false; this.dryT = 0;   // horta
     this.smokeT = Math.random();
   }
@@ -1324,7 +1441,7 @@ function destroyBuilding(b) {
 function restoreHouse(b) { b.ruined = false; pushEntitiesOff(b); UI.toast(`${b.name} reerguida!`, 'good'); SFX.play('build'); }
 function pushEntitiesOff(b) {
   const inside = (x, y) => { const t = { x: Math.floor(x / TILE), y: Math.floor(y / TILE) }; return t.x >= b.tx && t.x < b.tx + b.w && t.y >= b.ty && t.y < b.ty + b.h; };
-  for (const p of G.pigs) if (!p.dead && !p.inHouse && !p.onTower && inside(p.x, p.y)) { const s = nearestFree(Math.floor(p.x / TILE), Math.floor(p.y / TILE)); p.x = tc(s.x); p.y = tc(s.y); p.abortJob(); }
+  if (b.type !== 'gate') for (const p of G.pigs) if (!p.dead && !p.inHouse && !p.onTower && inside(p.x, p.y)) { const s = nearestFree(Math.floor(p.x / TILE), Math.floor(p.y / TILE)); p.x = tc(s.x); p.y = tc(s.y); p.abortJob(); }
   for (const w of G.wolves) if (!w.dead && inside(w.x, w.y)) { const t = w.tile(), s = nearestFree(t.x, t.y, wolfCost); w.x = tc(s.x); w.y = tc(s.y); w.path = []; }
 }
 // Recurso esgotado some do mapa (não rebrota): o terreno fica livre para andar e construir.
@@ -1341,7 +1458,7 @@ function farmNeed(f) { if (!f.complete || f.removed) return null; if (f.stage ==
 function towerRange(b) { return TOWER.range + (b.tier ? UPGRADES.tower.range : 0); }
 // ---------- armazenamento ----------
 function storagesOk() { return G.buildings.filter(b => b.type === 'storage' && b.complete && !b.removed); }
-function capOf(k) { let c = CAMP_CAP[k]; for (const s of storagesOk()) c += STORAGE_CAP[k] * (s.tier ? 2 : 1); return c; }
+function capOf(k) { let c = CAMP_CAP[k]; for (const s of storagesOk()) c += STORAGE_CAPS[s.slv || 0][k]; return c; }
 function dropPoints() { return [G.camp, ...storagesOk()]; }
 // Guarda o que couber; devolve quanto entrou.
 function storeRes(k, a, x, y) {
@@ -1363,6 +1480,7 @@ function startUpgrade(b) {
 function applyUpgrade(b) {
   const d = b.upg.def; b.upg = null;
   if (b.type === 'house') { b.style = d.to; b.name = HOUSE_STYLES[d.to].name; b.maxHp = HOUSE_STYLES[d.to].hp; b.cost = HOUSE_STYLES[d.to].cost; }
+  else if (b.type === 'storage') { b.slv = (b.slv || 0) + 1; if (b.slv >= 2) b.tier = 1; b.name = d.name; b.maxHp = d.hp; }
   else { b.tier = 1; b.name = d.name; b.maxHp = d.hp; }
   b.hp = b.maxHp; b.urgent = false;
   for (let i = 0; i < 12; i++) spark(b.cx + rnd(-b.w * 14, b.w * 14), b.bottom - rnd(0, 40), i % 2 ? '#c9ced6' : '#ffe08a');
@@ -1674,7 +1792,7 @@ const Actions = {
   },
   upgrade(b, all) {
     const d = upgradeOf(b); if (!d) return;
-    const list = all ? G.buildings.filter(o => o.type === b.type && o.complete && !o.ruined && !o.upg && upgradeOf(o)) : [b];
+    const list = all ? G.buildings.filter(o => o.type === b.type && (o.slv || 0) === (b.slv || 0) && o.complete && !o.ruined && !o.upg && upgradeOf(o)) : [b];
     let n = 0; for (const o of list) if (startUpgrade(o)) n++;
     if (!n) { UI.toast(b.upg ? 'Essa melhoria já está em andamento.' : `Recursos insuficientes: precisa de ${costText(d.cost)}.`, 'bad'); SFX.play('bad'); return; }
     SFX.play('build');
@@ -1757,7 +1875,7 @@ function pickAt(wx, wy) {
   if (best) return best;
   const c = G.camp; if (c && wx >= c.tx * TILE && wx < (c.tx + c.w) * TILE && wy >= c.ty * TILE - 16 && wy < (c.ty + c.h) * TILE) return c;
   if (best) return best;
-  const tall = { house: 56, tower: 64, storage: 28, fence: 12, farm: 0 };
+  const tall = { house: 56, tower: 64, storage: 28, fence: 12, gate: 12, farm: 0 };
   for (const b of G.buildings) {
     const x0 = b.tx * TILE, y0 = b.ty * TILE - (b.ruined ? 0 : tall[b.type] || 0), x1 = (b.tx + b.w) * TILE, y1 = (b.ty + b.h) * TILE;
     if (wx >= x0 && wx < x1 && wy >= y0 && wy < y1) consider(b, b.bottom);
@@ -1859,7 +1977,8 @@ const R = {
     if (b.type === 'house') return this.houseSprite(b);
     const dl = b.complete ? b.dmgLvl : 0, st = b.tier ? 1 : 0;
     if (b.type === 'tower') return sprite(`tower|${st}|${dl}`, () => mk(st ? artStoneTower(dl) : artTower(dl), 17, 64));
-    if (b.type === 'storage') return sprite(`storage|${st}|${dl}`, () => mk(artStorage(st, dl), 18, 46));
+    if (b.type === 'storage') { const lv = b.slv || 0; return lv === 0 ? sprite(`storage0|${dl}`, () => mk(artStorageSmall(dl), 16, 34)) : sprite(`storage|${lv - 1}|${dl}`, () => mk(artStorage(lv - 1, dl), 18, 46)); }
+    if (b.type === 'gate') { const m = b.complete ? fenceMask(b) : 0; return sprite(`gate|${m}|${dl}`, () => mk(artGate(m, dl), 8, 22)); }
     if (b.type === 'fence') { const m = b.complete ? fenceMask(b) : 0; return sprite(`fence|${st}|${m}|${dl}`, () => mk(st ? artStoneWall(m, dl) : artFence(m, dl), 8, 22)); }
     return null;
   },
@@ -1872,7 +1991,7 @@ const R = {
       g.save(); g.beginPath(); g.rect(sx - s.ax * ART, cut, s.cv.width * ART, sy - cut + 2); g.clip(); drawSpr(g, s, sx, sy); g.restore();
       this.drawSiteBits(b); return;
     }
-    if (b.type !== 'fence' && b.type !== 'house') { g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(b.tx * TILE + 4, b.bottom - 8, b.w * TILE - 8, 8); }
+    if (b.type !== 'fence' && b.type !== 'gate' && b.type !== 'house') { g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(b.tx * TILE + 4, b.bottom - 8, b.w * TILE - 8, 8); }
     drawSpr(g, s, sx, sy);
     if (b.type === 'house' && !b.ruined) {
       const d = Clock.darkness();
@@ -1901,18 +2020,13 @@ const R = {
   drawCamp(c) {
     const g = this.g, x = c.cx, y = c.cy + 6;
     g.fillStyle = 'rgba(60,40,20,.35)'; g.beginPath(); g.ellipse(x, y + 2, 30, 12, 0, 0, 7); g.fill();
-    // pilha de madeira (à esquerda) e de pedra (à direita), crescem com o estoque
+    // pilha de madeira (à esquerda) e de pedra (à direita), crescem com o estoque — pixel art
     const logs = Math.min(6, Math.ceil(G.res.wood / 10)), rocks = Math.min(6, Math.ceil(G.res.stone / 10));
-    for (let i = 0; i < logs; i++) { const r = Math.floor(i / 3), k = i % 3, lx = x - 52 + k * 8 + r * 4, ly = y + 6 - r * 6; g.fillStyle = '#24151c'; g.fillRect(lx - 1, ly - 1, 10, 7); g.fillStyle = '#8a5426'; g.fillRect(lx, ly, 8, 5); g.fillStyle = '#e0b77a'; g.fillRect(lx + 5, ly + 1, 3, 3); }
-    for (let i = 0; i < rocks; i++) { const r = Math.floor(i / 3), k = i % 3, lx = x + 30 + k * 8 + r * 4, ly = y + 6 - r * 6; g.fillStyle = '#24151c'; g.fillRect(lx - 1, ly - 1, 10, 8); g.fillStyle = '#8f949f'; g.fillRect(lx, ly, 8, 6); g.fillStyle = '#c9ced6'; g.fillRect(lx + 1, ly, 4, 2); }
-    // anel de pedras
-    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, sx = x + Math.cos(a) * 14, sy = y + Math.sin(a) * 6; g.fillStyle = '#24151c'; g.fillRect(sx - 4, sy - 3, 8, 6); g.fillStyle = i % 2 ? '#9aa0aa' : '#b9bdc6'; g.fillRect(sx - 3, sy - 2, 6, 4); }
-    // lenha cruzada
-    g.fillStyle = '#5b331b'; g.fillRect(x - 10, y - 3, 20, 4); g.fillStyle = '#7a4a24'; g.fillRect(x - 3, y - 7, 6, 10);
-    // chama (maior à noite)
-    const big = 0.7 + Clock.darkness() * 0.8, f = Math.sin(this.t * 13) * 1.5, h = Math.round(16 * big);
-    g.fillStyle = '#ff7a1a'; g.fillRect(x - 6, y - 4 - h + f, 12, h); g.fillStyle = '#ffd23f'; g.fillRect(x - 3, y - 4 - h * 0.7 + f, 6, h * 0.7); g.fillStyle = '#fff6c0'; g.fillRect(x - 1, y - 6 - h * 0.3, 2, h * 0.3);
-    if (chance(0.15)) G.particles.push({ x: x + rnd(-4, 4), y: y - h, vx: rnd(-6, 6), vy: -30, life: 0.8, max: 0.8, c: '#ffb43f', s: 2, g: -5 });
+    if (logs) drawSpr(g, sprite('logpile|' + logs, () => mk(artLogPile(logs), 13, 13)), x - 44, y + 14);
+    if (rocks) drawSpr(g, sprite('rockpile|' + rocks, () => mk(artRockPile(rocks), 13, 13)), x + 44, y + 14);
+    const big = Clock.darkness() > 0.35 ? 1 : 0, fr = Math.floor(this.t * 8) % 3;
+    drawSpr(g, sprite(`fire|${fr}|${big}`, () => mk(artCampfire(fr, big), 11, 23)), x, y + 10);
+    if (chance(0.15)) G.particles.push({ x: x + rnd(-4, 4), y: y + 6 - (big ? 34 : 24), vx: rnd(-6, 6), vy: -30, life: 0.8, max: 0.8, c: '#ffb43f', s: 2, g: -5 });
   },
   drawTorch(t) {
     const g = this.g; if (t.house && t.house.ruined) return;
@@ -2005,9 +2119,9 @@ const R = {
     else if (sel && sel.kind === 'camp') { g.strokeStyle = '#ffd55a'; g.lineWidth = 2; g.beginPath(); g.ellipse(sel.cx, sel.cy + 8, 34, 14, 0, 0, 7); g.stroke(); }
     else if (sel && (sel.kind === 'tree' || sel.kind === 'rock')) { g.strokeStyle = '#ffd55a'; g.lineWidth = 2; g.strokeRect(sel.tx * TILE + 1, sel.ty * TILE + 1, TILE - 2, TILE - 2); }
     // barras de vida
-    for (const b of G.buildings) if (b.complete && b.bt.attackable && (b.hp < b.maxHp || b === sel)) { const top = b.ty * TILE - ({ house: 60, tower: 70, fence: 16 }[b.type] || 0); this.bar(b.cx, top, Math.min(60, b.w * 26), b.hp / b.maxHp); if (b.urgent) this.bubble(b.cx + 36, top + 8, '!', '#ff8a5a'); }
+    for (const b of G.buildings) if (b.complete && b.bt.attackable && (b.hp < b.maxHp || b === sel)) { const top = b.ty * TILE - ({ house: 60, tower: 70, fence: 16, gate: 16 }[b.type] || 0); this.bar(b.cx, top, Math.min(60, b.w * 26), b.hp / b.maxHp); if (b.urgent) this.bubble(b.cx + 36, top + 8, '!', '#ff8a5a'); }
     for (const b of G.buildings) if (b.upg) {
-      const top = b.ty * TILE - ({ house: 60, tower: 70, fence: 16, storage: 30 }[b.type] || 0) - 10;
+      const top = b.ty * TILE - ({ house: 60, tower: 70, fence: 16, gate: 16, storage: 30 }[b.type] || 0) - 10;
       g.strokeStyle = '#c9ced6'; g.setLineDash([4, 3]); g.lineWidth = 1.5; g.strokeRect(b.tx * TILE + 1, b.ty * TILE + 1, b.w * TILE - 2, b.h * TILE - 2); g.setLineDash([]);
       this.bar(b.cx, top, Math.min(60, Math.max(26, b.w * 26)), b.upg.progress / b.upg.def.work, '#9aa3ad');
     }
@@ -2043,7 +2157,7 @@ const R = {
   },
 };
 function fenceMask(b) {
-  const f = (x, y) => { const o = buildingAt(x, y); return o && o.type === 'fence' && o.complete ? 1 : 0; };
+  const f = (x, y) => { const o = buildingAt(x, y); return o && (o.type === 'fence' || o.type === 'gate') && o.complete ? 1 : 0; };
   return f(b.tx, b.ty - 1) | (f(b.tx + 1, b.ty) << 1) | (f(b.tx, b.ty + 1) << 2) | (f(b.tx - 1, b.ty) << 3);
 }
 
@@ -2265,7 +2379,7 @@ const UI = {
           ${b.crossbow && !op ? '<p class="muted">O defensor sobe ao anoitecer ou quando houver lobos. Sem defensor a torre não dispara.</p>' : ''}
           <div class="btnrow">${b.crossbow ? `<button class="btn sm" data-act="unequip">Remover besta</button>` : `<button class="btn sm green" data-act="equip" ${b.complete ? '' : 'disabled'}>Equipar besta ${G.crossbows > 0 ? `(guardadas: ${G.crossbows})` : `(${costText(CROSSBOW_COST)})`}</button>`}</div></div>`;
       } else if (b.type === 'storage') {
-        extra = `<div class="inset"><div class="kv"><span>Guarda</span><b>+${STORAGE_CAP.wood * (b.tier ? 2 : 1)} madeira · +${STORAGE_CAP.stone * (b.tier ? 2 : 1)} pedra · +${STORAGE_CAP.food * (b.tier ? 2 : 1)} comida</b></div>
+        extra = `<div class="inset"><div class="kv"><span>Guarda</span><b>+${STORAGE_CAPS[b.slv || 0].wood} madeira · +${STORAGE_CAPS[b.slv || 0].stone} pedra · +${STORAGE_CAPS[b.slv || 0].food} comida</b></div>
           <div class="kv"><span>Estoque total</span><b>${G.res.wood}/${capOf('wood')} mad · ${G.res.stone}/${capOf('stone')} ped · ${G.res.food}/${capOf('food')} com</b></div>
           <p class="muted">Os porquinhos entregam no ponto de entrega mais perto (fogueira ou armazém).</p></div>`;
       } else if (b.type === 'farm') {
@@ -2280,7 +2394,7 @@ const UI = {
       let upHtml = '';
       if (b.upg) upHtml = `<div class="inset"><div class="kv"><span>Melhoria em andamento</span><b>→ ${b.upg.def.name}</b></div>${this.hpBar(b.upg.progress / b.upg.def.work, 'prog')}<p class="muted">Um porquinho com Construção está trabalhando nisso (só de dia).</p></div>`;
       else if (up && b.complete && !b.ruined) {
-        const same = b.type === 'house' ? [] : G.buildings.filter(o => o !== b && o.type === b.type && o.complete && !o.ruined && !o.upg && upgradeOf(o));
+        const same = b.type === 'house' ? [] : G.buildings.filter(o => o !== b && o.type === b.type && (o.slv || 0) === (b.slv || 0) && o.complete && !o.ruined && !o.upg && upgradeOf(o));
         upHtml = `<div class="inset"><div class="kv"><span>Melhoria</span><b>→ ${up.name}</b></div><p class="muted">${up.desc} Custo: ${this.costHtml(up.cost)}</p>
           <div class="btnrow"><button class="btn sm green" data-act="upgrade" ${Build.affordable(up.cost) ? '' : 'disabled'}>Melhorar</button>${same.length ? `<button class="btn sm" data-act="upgrade" data-all="1">Melhorar todas (${same.length + 1})</button>` : ''}</div></div>`;
       } else if (b.complete && b.tier) upHtml = `<p class="muted">Já é de pedra.</p>`;
@@ -2323,7 +2437,13 @@ const UI = {
 /* =================================== 14. BOOT =================================== */
 const ERRORS = [];
 addEventListener('error', e => ERRORS.push(String(e.message || e)));
+function showVersion() {
+  const v = document.getElementById('game-version'); if (v) { v.textContent = GAME_VERSION; v.title = 'Novidades: ' + CHANGELOG[0].items.join(' · '); }
+  const c = document.getElementById('changelog'); if (!c) return;
+  c.innerHTML = `<b>Novidades da ${CHANGELOG[0].v}</b><ul>${CHANGELOG[0].items.map(t => `<li>${t}</li>`).join('')}</ul>`;
+}
 function boot() {
+  showVersion();
   buildIcons();
   R.init(); UI.init(); Input.init();
   Game.newGame();
@@ -2357,7 +2477,7 @@ function runAutotest(secs, shot) {
     const spot = (type, cx, cy) => { for (let r = 0; r < 8; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.max(Math.abs(i), Math.abs(j)) === r && Build.canPlace(type, cx + i, cy + j)) return { tx: cx + i, ty: cy + j }; return null; };
     const place = (type, cx, cy) => { if (!Build.affordable(BTYPES[type].cost)) return false; const s = spot(type, cx, cy); if (!s) return false; Build.begin(type); Build.pending = [s]; Build.confirm(); Build.cancel(); return true; };
     const equipAll = () => { let ok = false; for (const t of G.buildings) if (t.type === 'tower' && t.complete && !t.crossbow) { Actions.equip(t); ok = true; } return ok; };
-    const fenceRing = h => { const x0 = h.tx - 1, y0 = h.ty - 1, x1 = h.tx + h.w, y1 = h.ty + h.h + 1; let n = 0; for (let x = x0; x <= x1; x++) for (const y of [y0, y1]) if (Build.canPlace('fence', x, y)) { Build.begin('fence'); Build.pending = [{ tx: x, ty: y }]; if (Build.affordable(Build.cost())) { Build.confirm(); n++; } Build.cancel(); } for (let y = y0 + 1; y < y1; y++) for (const x of [x0, x1]) if (Build.canPlace('fence', x, y)) { Build.begin('fence'); Build.pending = [{ tx: x, ty: y }]; if (Build.affordable(Build.cost())) { Build.confirm(); n++; } Build.cancel(); } return n > 0; };
+    const fenceRing = h => { const x0 = h.tx - 1, y0 = h.ty - 1, x1 = h.tx + h.w, y1 = h.ty + h.h + 1; let n = 0; if (Build.canPlace('gate', h.door.x, y1)) { Build.begin('gate'); Build.pending = [{ tx: h.door.x, ty: y1 }]; if (Build.affordable(Build.cost())) { Build.confirm(); n++; } Build.cancel(); } for (let x = x0; x <= x1; x++) for (const y of [y0, y1]) if (Build.canPlace('fence', x, y)) { Build.begin('fence'); Build.pending = [{ tx: x, ty: y }]; if (Build.affordable(Build.cost())) { Build.confirm(); n++; } Build.cancel(); } for (let y = y0 + 1; y < y1; y++) for (const x of [x0, x1]) if (Build.canPlace('fence', x, y)) { Build.begin('fence'); Build.pending = [{ tx: x, ty: y }]; if (Build.affordable(Build.cost())) { Build.confirm(); n++; } Build.cancel(); } return n > 0; };
     const plan = [
       { at: 5,   f: () => place('hstraw', 26, 17) },
       { at: 20,  f: () => place('farm', 27, 25) },

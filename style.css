@@ -182,3 +182,9 @@ table.matrix td.name { text-align: left; white-space: nowrap; }
 @media (max-height: 560px) {
   #panel-select { max-height: 55%; }
 }
+
+/* versão do jogo + novidades */
+#game-version { position: absolute; right: 8px; bottom: 6px; z-index: 30; font: 700 12px 'Trebuchet MS', sans-serif; color: #fff6dc; background: rgba(36,21,12,.6); border: 1px solid #4a2c14; border-radius: 4px; padding: 2px 7px; pointer-events: auto; cursor: help; }
+#changelog { text-align: left; font-size: 12px; font-weight: 600; margin-top: 10px; background: rgba(36,21,12,.35); border: 2px solid #4a2c14; border-radius: 6px; padding: 6px 10px; }
+#changelog ul { margin: 4px 0 0 16px; padding: 0; }
+#changelog li { margin: 1px 0; }
