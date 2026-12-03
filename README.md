@@ -8,11 +8,15 @@ Feito só com HTML5, CSS3, JavaScript puro e Canvas 2D, sem bibliotecas nem buil
 
 ## Como jogar
 
+- O jogo começa só com uma **fogueira numa clareira da floresta**: nenhuma construção. Os porquinhos entregam na fogueira o que coletam.
 - Você não controla os porquinhos diretamente: dá **tarefas** e **prioridades** (Alta / Normal / Baixa / desligada) e eles decidem sozinhos o que fazer.
-- **Dia:** coletam madeira e pedra, constroem, cuidam das hortas e reparam.
-- **Anoitecer (18:00):** quem não tem Defesa nem Reparação volta para casa e fica protegido.
-- **Noite (20:00):** os lobos chegam pelas estradas. Defensores sobem nas torres com besta, e quem tem Reparação conserta o que os lobos estragam.
-- Sobreviva a **5 ondas**. Você perde se todas as casas caírem ou se todos os porquinhos forem pegos.
+- **Recursos acabam:** a árvore cortada e a pedra quebrada somem do mapa (não rebrotam).
+- **Dia:** coletam madeira e pedra, constroem casas (palha, madeira, tijolos), hortas, cercas e torres, cuidam das hortas e reparam.
+- **Anoitecer (18:00):** quem não tem Defesa nem Reparação se abriga em casa. Quem não tem casa dorme ao relento na fogueira, exposto.
+- **Noites 1 e 2 são tranquilas.** A partir da **noite 3** os lobos chegam pelas trilhas.
+- **Lobos:** caçam o porquinho mais próximo e atacam a primeira coisa que entra no alcance. Se o porquinho estiver protegido por cercas (ou dentro de casa/torre), o lobo derruba o que estiver no caminho, uma peça por vez. Porquinhos passam pelas cercas; lobos não.
+- Defensores sobem nas torres com besta, e quem tem Reparação conserta o que os lobos estragam.
+- Sobreviva a **5 ondas**. Você perde se todos os porquinhos forem pegos.
 
 | Controle | Ação |
 |---|---|
@@ -30,4 +34,4 @@ Feito só com HTML5, CSS3, JavaScript puro e Canvas 2D, sem bibliotecas nem buil
 - `style.css`: visual de madeira e placas
 - `game.js`: o jogo, em módulos (dados, arte em pixel procedural, áudio, mundo e A*, entidades, tarefas, relógio e ondas, construção, câmera e entrada, renderização, interface)
 
-Teste automático: abra `index.html?autotest=1500` para simular cerca de 25 minutos de jogo e ver o registro na página.
+Testes automáticos: `index.html?autotest=1600` simula uma partida inteira (cerca de 27 minutos de jogo) e mostra o registro na página; `index.html?wolftest` testa a IA dos lobos contra uma casa cercada.
