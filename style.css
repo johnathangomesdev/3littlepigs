@@ -44,6 +44,7 @@ img { image-rendering: pixelated; }
   display: flex; align-items: center; gap: 10px; padding: 5px 10px; flex-wrap: wrap;
 }
 .res { display: flex; align-items: center; gap: 4px; font-size: 17px; min-width: 52px; }
+.res span.full { color: #ff9a7a; }
 .res img { width: 26px; height: 26px; }
 .sep { width: 3px; align-self: stretch; background: #4a2c14; border-radius: 2px; box-shadow: 1px 0 0 #c4904f; }
 .grow { flex: 1; }

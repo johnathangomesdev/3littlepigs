@@ -10,6 +10,8 @@ Feito só com HTML5, CSS3, JavaScript puro e Canvas 2D, sem bibliotecas nem buil
 
 - O jogo começa só com uma **fogueira numa clareira da floresta**: nenhuma construção. Os porquinhos entregam na fogueira o que coletam.
 - Você não controla os porquinhos diretamente: dá **tarefas** e **prioridades** (Alta / Normal / Baixa / desligada) e eles decidem sozinhos o que fazer.
+- **Armazém:** a fogueira guarda pouco (40 madeira, 30 pedra, 30 comida). Cada armazém guarda mais, e os porquinhos entregam no ponto de entrega mais perto. Com o estoque cheio, ninguém coleta aquele recurso.
+- **Melhorias (madeira → pedra):** selecione uma construção pronta e clique em **Melhorar**. Cerca vira muro de pedra, torre de madeira vira torre de pedra (com mais alcance), armazém vira de pedra (guarda o dobro), casa de palha vira de madeira e casa de madeira vira de tijolos. Quem faz a obra é um porquinho com Construção.
 - **Recursos acabam:** a árvore cortada e a pedra quebrada somem do mapa (não rebrotam).
 - **Dia:** coletam madeira e pedra, constroem casas (palha, madeira, tijolos), hortas, cercas e torres, cuidam das hortas e reparam.
 - **Anoitecer (18:00):** quem não tem Defesa nem Reparação se abriga em casa. Quem não tem casa dorme ao relento na fogueira, exposto.

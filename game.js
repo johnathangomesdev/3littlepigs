@@ -72,8 +72,22 @@ const BTYPES = {
              desc: 'Os lobos precisam derrubá-la para passar. Arraste para desenhar uma linha.' },
   farm:    { name: 'Horta', w: 2, h: 2, cost: { wood: 10 }, hp: 80, work: 6, blocks: false, attackable: false, buildable: true, icon: 'farm',
              desc: 'Plantar, regar e colher gera comida para os porquinhos.' },
+  storage: { name: 'Armazém', w: 2, h: 2, cost: { wood: 30 }, hp: 220, work: 10, blocks: true, attackable: true, buildable: true, icon: 'storage',
+             desc: 'Guarda muito mais recursos que a fogueira. Os porquinhos entregam no ponto de entrega mais perto.' },
   house:   { name: 'Casa', w: 3, h: 2, cost: {}, hp: 300, work: 0, blocks: true, attackable: true, buildable: false, icon: 'house' },
 };
+// Capacidade de estoque: a fogueira guarda pouco; cada armazém aumenta (o de pedra guarda o dobro).
+const CAMP_CAP = { wood: 40, stone: 30, food: 30 };
+const STORAGE_CAP = { wood: 150, stone: 150, food: 80 };
+// Melhorias de madeira → pedra (custam recurso e trabalho de um porquinho com Construção).
+const UPGRADES = {
+  fence:   { name: 'Muro de pedra',    cost: { stone: 4 },  work: 3,  hp: 260, desc: 'Quase 3× mais resistente.' },
+  tower:   { name: 'Torre de pedra',   cost: { stone: 30 }, work: 16, hp: 600, range: 48, desc: 'Muito mais resistente e mais alta: alcance maior.' },
+  storage: { name: 'Armazém de pedra', cost: { stone: 30 }, work: 14, hp: 520, desc: 'Mais resistente e guarda o dobro.' },
+  straw:   { name: 'Casa de madeira',  cost: { wood: 30 },  work: 10, to: 'wood',  desc: 'Troca a palha por troncos.' },
+  wood:    { name: 'Casa de tijolos',  cost: { stone: 45, wood: 5 }, work: 18, to: 'brick', desc: 'Paredes de tijolo: o lobo sopra e nada.' },
+};
+function upgradeOf(b) { if (!b || b.kind !== 'building') return null; if (b.type === 'house') return UPGRADES[b.style] || null; return b.tier ? null : (UPGRADES[b.type] || null); }
 const HOUSE_STYLES = {
   straw: { name: 'Casa de palha',   hp: 120, work: 8,  cost: { wood: 12 },            desc: 'Barata e rápida, mas frágil. Abriga e cura um porquinho.' },
   wood:  { name: 'Casa de madeira', hp: 300, work: 16, cost: { wood: 40 },            desc: 'Abrigo resistente de troncos.' },
@@ -81,7 +95,7 @@ const HOUSE_STYLES = {
 };
 for (const [k, s] of Object.entries(HOUSE_STYLES))
   BTYPES['h' + k] = { name: s.name, w: 3, h: 2, cost: s.cost, hp: s.hp, work: s.work, blocks: true, attackable: true, buildable: true, icon: 'house', style: k, desc: s.desc };
-const BUILD_MENU = ['hstraw', 'hwood', 'hbrick', 'farm', 'fence', 'tower'];
+const BUILD_MENU = ['hstraw', 'hwood', 'hbrick', 'storage', 'farm', 'fence', 'tower'];
 
 const PIG_DEFS = [
   { id: 'pratico', name: 'Prático', house: 'brick', speed: 68, hp: 100,
@@ -217,7 +231,41 @@ function artPig(L, f) {
   artPigBody(A, L, f, S, b);
   return G0;
 }
+// Porquinho de costas (andando para cima): nuca, orelhas por trás, chapéu por trás, rabinho enrolado.
+function artPigBack(A, L, f, S, b) {
+  const l1 = f.leg === 1 ? 1 : 0, l2 = f.leg === 3 ? 1 : 0;
+  A.rect(5, 14 - l1, 2, 1, S.shade); A.rect(5, 15 - l1, 2, 1, S.hoof);
+  A.rect(9, 14 - l2, 2, 1, S.shade); A.rect(9, 15 - l2, 2, 1, S.hoof);
+  // roupa vista de trás
+  for (let y = 10; y <= 14; y++) {
+    const w = y === 10 || y === 14 ? 3 : 4;
+    for (let x = 8 - w; x < 8 + w; x++) {
+      let c = y >= 13 ? L.outS : L.out;
+      if (L.kind === 'overalls' && y <= 11) c = (x === 6 || x === 9) ? L.out : L.shirt;        // alças do macacão
+      if (L.kind === 'tunic' && y === 12) c = '#5b3a1e';                                         // cinto
+      if (L.kind === 'vest' && y === 10) c = L.shirt;                                            // gola
+      A.p(x, y + b, c);
+    }
+  }
+  A.p(9, 12 + b, S.base); A.p(10, 11 + b, S.base); A.p(9, 11 + b, S.dark);                       // rabinho enrolado
+  // braços balançando ao contrário das pernas
+  if (f.pose === 'carry') { A.rect(3, 7 + b, 1, 4, S.base); A.rect(12, 7 + b, 1, 4, S.base); }
+  else { A.rect(3, 11 + b - l2, 1, 2, S.base); A.rect(12, 11 + b - l1, 1, 2, S.base); }
+  // cabeça por trás (sem rosto), orelhas inteiras rosadas
+  for (let y = 2; y <= 10; y++) {
+    const w = y === 2 ? 4 : (y === 3 || y === 10) ? 5 : 6;
+    for (let x = 8 - w; x < 8 + w; x++) A.p(x, y + b, y >= 9 ? S.shade : S.base);
+  }
+  A.rect(4, 3 + b, 2, 1, S.light); A.rect(6, 9 + b, 4, 1, S.dark);                              // brilho + nuca
+  A.p(2, 1 + b, S.base); A.rect(2, 2 + b, 2, 1, S.base); A.p(13, 1 + b, S.base); A.rect(12, 2 + b, 2, 1, S.base);
+  if (L.glasses) { const F = '#2b2b3a'; A.p(2, 5 + b, F); A.p(13, 5 + b, F); }                  // hastes dos óculos
+  if (L.hat === 'hardhat') { A.rect(5, 0 + b, 6, 1, L.hatC); A.rect(4, 1 + b, 8, 2, L.hatC); A.rect(2, 3 + b, 12, 1, L.hatS); A.p(8, 1 + b, L.hatS); A.p(8, 2 + b, L.hatS); }
+  else if (L.hat === 'helmet') { A.rect(5, 1 + b, 6, 1, L.hatC); A.rect(4, 2 + b, 8, 1, L.hatC); A.rect(3, 3 + b, 10, 2, L.hatS); A.rect(7, 0 + b, 2, 1, L.plume); A.p(6, -1 + b, L.plume); }
+  else if (L.hat === 'straw') { A.rect(5, 0 + b, 6, 2, (x, y) => (x + y) % 3 === 0 ? L.hatS : L.hatC); A.rect(5, 2 + b, 6, 1, L.band); A.rect(1, 3 + b, 14, 1, (x) => x % 3 === 0 ? L.hatS : L.hatC); }
+  if (f.inj) A.rect(4, 5 + b, 8, 1, '#f4efe2');                                                  // atadura em volta da cabeça
+}
 function artPigBody(A, L, f, S, b) {
+  if (f.back) return artPigBack(A, L, f, S, b);
   const l1 = f.leg === 1 ? 1 : 0, l2 = f.leg === 3 ? 1 : 0;
   // perninhas (2 px cada)
   A.rect(5, 14 - l1, 2, 1, S.shade); A.rect(5, 15 - l1, 2, 1, S.hoof);
@@ -288,7 +336,7 @@ function drawTool(A, tool, hx, hy, a) {
   else if (tool === 'hoe') { A.p(ex + px, ey + py, '#9aa3ad'); A.p(ex, ey, '#9aa3ad'); }
 }
 function pigSprite(id, f) {
-  return sprite(`pig|${id}|${f.leg}|${f.bob}|${f.pose}|${f.tool}|${f.tp}|${f.blink}|${f.inj}|${f.flash}|${f.hurt}`,
+  return sprite(`pig|${id}|${f.leg}|${f.bob}|${f.pose}|${f.tool}|${f.tp}|${f.blink}|${f.inj}|${f.flash}|${f.hurt}|${f.back ? 1 : 0}`,
     () => mk(artPig(PIG_LOOKS[id], f), 8, 16, '#2a1520', !!f.flash));
 }
 
@@ -371,6 +419,36 @@ function artRuins(style) {
   return A;
 }
 
+// ---------- Pedra (melhorias) ----------
+const STONE = { mortar: '#5d616c', d: '#7d828e', m: '#959aa6', l: '#b3b8c2', top: '#c9ced6' };
+// alvenaria: blocos desencontrados com argamassa
+const masonry = (oy = 0) => (x, y) => { const yy = y - oy, row = Math.floor(yy / 4); if (yy % 4 === 3 || (x + (row % 2) * 3) % 6 === 5) return STONE.mortar; return hash2(Math.floor((x + (row % 2) * 3) / 6), row, 3) < 0.35 ? STONE.d : (yy % 4 === 0 ? STONE.l : STONE.m); };
+function artStoneTower(dmg) {
+  const A = new PixelArt(34, 64), r = mulberry32(77 + dmg * 13);
+  A.rect(4, 18, 26, 46, masonry(18)); A.rect(4, 18, 1, 46, STONE.l); A.rect(29, 18, 1, 46, STONE.d);   // corpo
+  A.rect(1, 13, 32, 6, (x, y) => y === 18 ? STONE.mortar : (y === 13 ? STONE.top : STONE.l));             // plataforma
+  for (const px of [1, 8, 15, 22, 29]) A.rect(px, 6, 4, 7, masonry(6));                                    // ameias
+  A.rect(1, 6, 32, 1, STONE.top);
+  A.rect(15, 28, 4, 8, '#2b2b36'); A.rect(16, 29, 2, 6, '#151520');                                       // seteira
+  A.rect(13, 52, 8, 12, '#4a2c14'); A.rect(14, 51, 6, 1, '#4a2c14'); A.rect(16, 52, 1, 12, '#3a2010');    // porta
+  A.rect(32, 0, 1, 6, '#4a3020'); A.tri(26, 0, 32, 0, 32, 4, '#d8443a');
+  if (dmg >= 1) for (let i = 0; i < 5; i++) { let x = 5 + Math.floor(r() * 24), y = 20 + Math.floor(r() * 40); for (let k = 0; k < 5; k++) { A.p(x, y, '#2a2a33'); x += r() < 0.5 ? 1 : -1; y++; } }
+  if (dmg >= 2) { A.erase(8, 6, 4, 4); A.erase(22, 6, 4, 3); A.erase(4, 30, 2, 5); }
+  return A;
+}
+function artStoneWall(mask, dmg) {
+  const A = new PixelArt(16, 22);
+  if (mask & 1) A.rect(4, 0, 8, 12, masonry(0));
+  if (mask & 4) A.rect(4, 10, 8, 12, masonry(0));
+  if (mask & 8) A.rect(0, 8, 6, 13, masonry(8));
+  if (mask & 2) A.rect(10, 8, 6, 13, masonry(8));
+  A.rect(3, 5, 10, 16, masonry(5)); A.rect(3, 5, 10, 2, STONE.top);
+  if (mask & 8) A.rect(0, 8, 3, 1, STONE.top); if (mask & 2) A.rect(13, 8, 3, 1, STONE.top);
+  if (dmg >= 1) { A.p(6, 10, '#2a2a33'); A.p(7, 11, '#2a2a33'); A.p(6, 12, '#2a2a33'); A.p(10, 14, '#2a2a33'); }
+  if (dmg >= 2) { A.erase(3, 5, 3, 3); A.erase(11, 6, 2, 2); }
+  return A;
+}
+
 // ---------- Torre ----------
 function artTower(dmg) {
   const A = new PixelArt(34, 64), r = mulberry32(55 + dmg * 13), W = '#9a6232', WD = '#6b4220', WL = '#c08a50', PL = '#b07a43';
@@ -418,12 +496,14 @@ function artFarm(stage, dry) {
   return A;
 }
 // ---------- Armazém ----------
-function artStorage() {
-  const A = new PixelArt(36, 46);
-  A.rect(3, 14, 30, 28, (x, y) => y % 5 === 4 ? '#6b4220' : '#8a5a2b');
-  for (let y = 4; y < 16; y++) A.rect(1, y, 34, 1, (x) => ((x + y) % 6 === 0) ? '#7a2f22' : (y < 6 ? '#c85a42' : '#a8432f'));
-  A.rect(0, 15, 36, 2, '#6e2a1e');
-  A.rect(2, 15, 3, 30, '#9a6232'); A.rect(31, 15, 3, 30, '#9a6232');
+function artStorage(stone, dmg = 0) {
+  const A = new PixelArt(36, 46), r = mulberry32(31 + dmg);
+  if (stone) A.rect(3, 14, 30, 28, masonry(14));
+  else A.rect(3, 14, 30, 28, (x, y) => y % 5 === 4 ? '#6b4220' : '#8a5a2b');
+  for (let y = 4; y < 16; y++) A.rect(1, y, 34, 1, (x) => stone ? (((x + y) % 6 === 0) ? '#444b5c' : (y < 6 ? '#6f788c' : '#5a6275')) : (((x + y) % 6 === 0) ? '#7a2f22' : (y < 6 ? '#c85a42' : '#a8432f')));
+  A.rect(0, 15, 36, 2, stone ? '#3a3f4c' : '#6e2a1e');
+  A.rect(2, 15, 3, 30, stone ? STONE.l : '#9a6232'); A.rect(31, 15, 3, 30, stone ? STONE.d : '#9a6232');
+  if (dmg >= 1) for (let i = 0; i < 4; i++) { let x = 5 + Math.floor(r() * 26), y = 16 + Math.floor(r() * 20); for (let k = 0; k < 5; k++) { A.p(x, y, '#2a1a14'); x += r() < 0.5 ? 1 : -1; y++; } }
   for (let row = 0; row < 3; row++) for (let i = 0; i < 3 - row; i++) { const x = 8 + i * 4 + row * 2, y = 39 - row * 4; A.ell(x, y, 2.2, 2.2, '#c79a5f'); A.p(x - 0.5, y - 0.5, '#8a5a2b'); }
   A.ell(25, 40, 5, 3, '#9aa0aa'); A.ell(27, 36.5, 3, 2.5, '#b6bbc4'); A.ell(22, 36, 2.5, 2, '#858b96');
   A.rect(15, 34, 7, 7, '#b07a43'); A.line(15, 34, 21, 40, '#7a4a22'); A.line(21, 34, 15, 40, '#7a4a22');
@@ -713,6 +793,7 @@ class Building {
     this.removed = false; this.ruined = false; this.reservedBy = null; this.urgent = false; this.shake = 0;
     this.crossbow = false; this.operator = null; this.cool = 0; this.target = null; this.aim = 0; this.firing = 0;
     this.occupants = []; this.owner = null;
+    this.tier = 0; this.upg = null;           // 0 = madeira, 1 = pedra; upg = melhoria em andamento
     this.stage = 'empty'; this.growth = 0; this.dry = false; this.dryT = 0;   // horta
     this.smokeT = Math.random();
   }
@@ -746,8 +827,9 @@ class Building {
     this.cool -= dt; this.firing = Math.max(0, this.firing - dt);
     const op = this.operator;
     if (!this.complete || !this.crossbow || !op || op.onTower !== this) { this.target = null; return; }
-    if (this.target && (this.target.dead || dist(this.cx, this.cy, this.target.x, this.target.y) > TOWER.range)) this.target = null;
-    if (!this.target) { let bd = TOWER.range; for (const w of G.wolves) { if (w.dead || w.flee) continue; const d = dist(this.cx, this.cy, w.x, w.y); if (d <= bd) { bd = d; this.target = w; } } }
+    const range = towerRange(this);
+    if (this.target && (this.target.dead || dist(this.cx, this.cy, this.target.x, this.target.y) > range)) this.target = null;
+    if (!this.target) { let bd = range; for (const w of G.wolves) { if (w.dead || w.flee) continue; const d = dist(this.cx, this.cy, w.x, w.y); if (d <= bd) { bd = d; this.target = w; } } }
     if (!this.target) return;
     const ox = this.cx + op.dir * 12, oy = this.bottom - TOWER.platform - 18;
     this.aim = Math.atan2(this.target.y - 12 - oy, this.target.x - ox); op.dir = this.target.x < this.cx ? -1 : 1;
@@ -799,6 +881,7 @@ class Pig {
     const [nx, ny] = this.path[0], wx = tc(nx), wy = tc(ny), dx = wx - this.x, dy = wy - this.y, d = Math.hypot(dx, dy);
     const sp = this.speed * dt * (this.hp < this.maxHp * 0.35 ? 0.7 : 1) * (this.carry.amount ? 0.9 : 1);
     if (Math.abs(dx) > 0.5) this.dir = dx > 0 ? 1 : -1;
+    if (d > 0.5) this.back = dy < -Math.abs(dx) * 0.6;        // indo para cima → de costas
     this.movingT = 0.08; this.walkT += dt;
     if (d <= sp) { this.x = wx; this.y = wy; this.path.shift(); } else { this.x += dx / d * sp; this.y += dy / d * sp; }
     return this.path.length ? 'moving' : 'arrived';
@@ -860,9 +943,15 @@ class Pig {
   }
   tick(dt, every) { this.fxT += dt; if (this.fxT >= every) { this.fxT = 0; return true; } return false; }
   jobBuild(dt, j) {
-    const b = j.target; if (b.removed || b.complete) return this.finishJob();
+    const b = j.target; if (b.removed || (b.complete && !b.upg) || b.ruined) return this.finishJob();
     if (!this.walk(dt, j)) return;
     this.state = 'BUILDING'; this.face(b.cx);
+    if (b.upg) {                                              // melhoria madeira → pedra
+      b.upg.progress += dt * this.tr('build');
+      if (this.tick(dt, 0.45)) { SFX.play('pick', b.cx, b.cy); spark(this.x + this.dir * 14, this.y - 4, '#b9bdc6'); }
+      if (b.upg.progress >= b.upg.def.work) { applyUpgrade(b); this.stats.built++; this.finishJob(); }
+      return;
+    }
     b.progress += dt * this.tr('build');
     if (this.tick(dt, 0.45)) { SFX.play('hammer', b.cx, b.cy); dust(this.x + this.dir * 14, this.y + 4); }
     if (b.progress >= b.work) { completeBuilding(b); this.stats.built++; this.finishJob(); }
@@ -959,14 +1048,16 @@ class Pig {
     else { f.stage = 'empty'; f.growth = 0; this.carry = { type: 'food', amount: FOOD_HARVEST }; this.release(); this.job = null; this.startDeliver(); }
   }
   startDeliver() {
-    this.job = { type: 'deliver', step: 'go' };
-    if (!this.pathTo({ rect: G.camp.rect })) { this.job = null; }
+    // leva ao ponto de entrega mais perto (fogueira ou armazém)
+    const pts = dropPoints().sort((a, b) => dist(this.x, this.y, a.cx, a.cy) - dist(this.x, this.y, b.cx, b.cy));
+    for (const d of pts) if (this.pathTo({ rect: d.rect })) { this.job = { type: 'deliver', step: 'go', target: d }; return; }
+    this.job = null;
   }
   jobDeliver(dt, j) {
     if (Clock.isNight()) return this.abortJob();
     if (!this.walk(dt, j)) return;
-    const t = this.carry.type, a = this.carry.amount;
-    if (t && a) { G.res[t] += a; this.stats.gathered += a; floatText(G.camp.cx, G.camp.ty * TILE - 4, `+${a} ${RES_NAMES[t]}`, '#d8ffb0', 12); SFX.play('coin', this.x, this.y); }
+    const t = this.carry.type, a = this.carry.amount, d = j.target && !j.target.removed ? j.target : G.camp;
+    if (t && a) { const put = storeRes(t, a, d.cx, d.ty * TILE); this.stats.gathered += put; if (put) floatText(d.cx, d.ty * TILE - 4, `+${put} ${RES_NAMES[t]}`, '#d8ffb0', 12); SFX.play('coin', this.x, this.y); }
     this.carry = { type: null, amount: 0 }; this.finishJob();
   }
   goHome(injured) {
@@ -1071,7 +1162,7 @@ class Pig {
     const j = this.job; if (!j) return 'Procurando trabalho…';
     const t = j.target;
     switch (j.type) {
-      case 'build': return `Construir ${t.name} (${Math.floor(t.progress / t.work * 100)}%)`;
+      case 'build': return t.upg ? `Melhorar ${t.name} → ${t.upg.def.name} (${Math.floor(t.upg.progress / t.upg.def.work * 100)}%)` : `Construir ${t.name} (${Math.floor(t.progress / t.work * 100)}%)`;
       case 'repair': return `Reparar ${t.name} (${Math.floor(t.hp / t.maxHp * 100)}%)`;
       case 'defend': return j.step === 'go' ? 'Indo para a torre' : 'Subindo na torre';
       case 'guard': return j.enemy ? 'Combatendo um lobo' : 'Guardando a praça';
@@ -1259,6 +1350,36 @@ function depleteNode(n) {
 }
 function reindexNodes(list) { G.nodes = list; World.ngrid.fill(0); list.forEach((nd, i) => { World.ngrid[World.idx(nd.tx, nd.ty)] = i + 1; }); }
 function farmNeed(f) { if (!f.complete || f.removed) return null; if (f.stage === 'empty') return 'plant'; if (f.stage === 'growing' && f.dry) return 'water'; if (f.stage === 'ripe') return 'harvest'; return null; }
+function towerRange(b) { return TOWER.range + (b.tier ? UPGRADES.tower.range : 0); }
+// ---------- armazenamento ----------
+function storagesOk() { return G.buildings.filter(b => b.type === 'storage' && b.complete && !b.removed); }
+function capOf(k) { let c = CAMP_CAP[k]; for (const s of storagesOk()) c += STORAGE_CAP[k] * (s.tier ? 2 : 1); return c; }
+function dropPoints() { return [G.camp, ...storagesOk()]; }
+// Guarda o que couber; devolve quanto entrou.
+function storeRes(k, a, x, y) {
+  const room = Math.max(0, capOf(k) - G.res[k]), put = Math.min(room, a);
+  G.res[k] += put;
+  if (put < a) { floatText(x, y - 14, `Cheio! (−${a - put})`, '#ffb0a0', 11); G.msgOnce('full' + k, `Não cabe mais ${RES_NAMES[k]}: construa ou melhore um armazém.`, 'bad'); }
+  return put;
+}
+// ---------- melhorias madeira → pedra ----------
+function startUpgrade(b) {
+  const d = upgradeOf(b);
+  if (!d || !b.complete || b.ruined || b.upg) return false;
+  if (!Build.affordable(d.cost)) return false;
+  for (const k in d.cost) G.res[k] -= d.cost[k];
+  b.upg = { def: d, progress: 0 }; b.reservedBy = null;
+  for (const p of G.pigs) if (p.job && p.job.type === 'idle') p.abortJob();
+  return true;
+}
+function applyUpgrade(b) {
+  const d = b.upg.def; b.upg = null;
+  if (b.type === 'house') { b.style = d.to; b.name = HOUSE_STYLES[d.to].name; b.maxHp = HOUSE_STYLES[d.to].hp; b.cost = HOUSE_STYLES[d.to].cost; }
+  else { b.tier = 1; b.name = d.name; b.maxHp = d.hp; }
+  b.hp = b.maxHp; b.urgent = false;
+  for (let i = 0; i < 12; i++) spark(b.cx + rnd(-b.w * 14, b.w * 14), b.bottom - rnd(0, 40), i % 2 ? '#c9ced6' : '#ffe08a');
+  SFX.play('build'); UI.toast(`Melhoria pronta: ${b.name}!`, 'good');
+}
 function homeText(p) { return !p.home ? 'Sem casa (dorme na fogueira)' : p.home.name + (p.home.ruined ? ' (em ruínas)' : ''); }
 function houseOk(h) { return !!h && h.type === 'house' && h.complete && !h.ruined && !h.removed; }
 // Casa nova vai para um porquinho sem casa (de preferência o que gosta daquele estilo).
@@ -1277,11 +1398,12 @@ function nearestWolf(x, y, r) { let best = null, bd = r; for (const w of G.wolve
 const Tasks = {
   targets(type, pig) {
     switch (type) {
-      case 'build': return G.buildings.filter(b => !b.complete);
+      case 'build': return G.buildings.filter(b => !b.complete || (b.upg && !b.ruined));
       case 'repair': return G.res.wood > 0 ? G.buildings.filter(b => b.complete && b.bt.attackable && b.hp < b.maxHp - 0.5) : [];
       case 'defend': return G.buildings.filter(b => b.type === 'tower' && b.complete && b.crossbow && (!b.operator || b.operator === pig));
-      case 'wood': return G.nodes.filter(n => n.kind === 'tree' && n.amount > 0);
-      case 'stone': return G.nodes.filter(n => n.kind === 'rock' && n.amount > 0);
+      // estoque cheio → ninguém coleta (até construírem/melhorarem um armazém ou gastarem)
+      case 'wood': return G.res.wood >= capOf('wood') ? [] : G.nodes.filter(n => n.kind === 'tree' && n.amount > 0);
+      case 'stone': return G.res.stone >= capOf('stone') ? [] : G.nodes.filter(n => n.kind === 'rock' && n.amount > 0);
       case 'farm': return G.buildings.filter(b => b.type === 'farm' && farmNeed(b));
     }
     return [];
@@ -1562,6 +1684,16 @@ const Actions = {
     if (t.operator && t.operator.onTower === t) t.operator.dismount();
     UI.toast('Besta removida e guardada no armazém.'); UI.dirty();
   },
+  upgrade(b, all) {
+    const d = upgradeOf(b); if (!d) return;
+    const list = all ? G.buildings.filter(o => o.type === b.type && o.complete && !o.ruined && !o.upg && upgradeOf(o)) : [b];
+    let n = 0; for (const o of list) if (startUpgrade(o)) n++;
+    if (!n) { UI.toast(b.upg ? 'Essa melhoria já está em andamento.' : `Recursos insuficientes: precisa de ${costText(d.cost)}.`, 'bad'); SFX.play('bad'); return; }
+    SFX.play('build');
+    const builders = G.pigs.filter(p => !p.dead && p.prio.build > 0).length;
+    UI.toast(`${n} melhoria(s) marcada(s) → ${d.name}. ${builders ? 'Porquinhos com Construção vão fazer.' : 'Ninguém tem a tarefa Construção ligada!'}`, builders ? 'good' : 'bad');
+    UI.dirty();
+  },
   urgent(b) { b.urgent = !b.urgent; if (b.urgent) UI.toast(`Reparo de ${b.name} marcado como urgente.`, 'good'); UI.dirty(); },
   demolish(b) {
     if (b.occupants.length) { UI.toast('Tem porquinho dentro da casa!', 'bad'); return; }
@@ -1737,9 +1869,10 @@ const R = {
   houseSprite(b) { const dl = b.complete ? b.dmgLvl : 0; return b.ruined ? sprite('ruins' + b.style, () => mk(artRuins(b.style), 24, 30)) : sprite(`house|${b.style}|${dl}`, () => mk(artHouse(b.style, dl), 24, 60)); },
   buildingSprite(b) {
     if (b.type === 'house') return this.houseSprite(b);
-    if (b.type === 'tower') return sprite('tower' + (b.complete ? b.dmgLvl : 0), () => mk(artTower(b.complete ? b.dmgLvl : 0), 17, 64));
-    if (b.type === 'storage') return sprite('storage', () => mk(artStorage(), 18, 46));
-    if (b.type === 'fence') { const m = b.complete ? fenceMask(b) : 0, dl = b.complete ? b.dmgLvl : 0; return sprite(`fence|${m}|${dl}`, () => mk(artFence(m, dl), 8, 22)); }
+    const dl = b.complete ? b.dmgLvl : 0, st = b.tier ? 1 : 0;
+    if (b.type === 'tower') return sprite(`tower|${st}|${dl}`, () => mk(st ? artStoneTower(dl) : artTower(dl), 17, 64));
+    if (b.type === 'storage') return sprite(`storage|${st}|${dl}`, () => mk(artStorage(st, dl), 18, 46));
+    if (b.type === 'fence') { const m = b.complete ? fenceMask(b) : 0; return sprite(`fence|${st}|${m}|${dl}`, () => mk(st ? artStoneWall(m, dl) : artFence(m, dl), 8, 22)); }
     return null;
   },
   drawBuilding(b) {
@@ -1801,7 +1934,7 @@ const R = {
   },
   pigFrame(p) {
     const moving = p.movingT > 0, f = { leg: 0, bob: 0, pose: 'stand', tool: null, tp: 0, blink: p.blinkT < 0 ? 1 : 0, inj: p.hp < p.maxHp * 0.5 ? 1 : 0, flash: p.hurtT > 0.18 ? 1 : 0, hurt: p.hurtT > 0 ? 1 : 0 };
-    if (moving) { f.leg = Math.floor(p.walkT * 9) % 4; f.bob = (f.leg % 2) ? -1 : 0; if (p.carry.amount > 0) f.pose = 'carry'; }
+    if (moving) { f.leg = Math.floor(p.walkT * 9) % 4; f.bob = (f.leg % 2) ? -1 : 0; if (p.carry.amount > 0) f.pose = 'carry'; if (p.back) f.back = 1; }
     const SW = [0, 0, 1, 2, 2, 1], swing = SW[Math.floor(p.animT * 8) % 6];
     const j = p.job;
     if (!moving) {
@@ -1879,12 +2012,17 @@ const R = {
       if (sel.path.length) { g.strokeStyle = 'rgba(255,213,90,.7)'; g.setLineDash([4, 6]); g.beginPath(); g.moveTo(sel.x, sel.y + 6); for (const [tx, ty] of sel.path) g.lineTo(tc(tx), tc(ty) + 6); g.stroke(); g.setLineDash([]); const [lx, ly] = sel.path[sel.path.length - 1]; g.strokeRect(lx * TILE + 6, ly * TILE + 6, 20, 20); }
     } else if (sel && sel.kind === 'building') {
       g.strokeStyle = '#ffd55a'; g.lineWidth = 2; g.strokeRect(sel.tx * TILE + 1, sel.ty * TILE + 1, sel.w * TILE - 2, sel.h * TILE - 2);
-      if (sel.type === 'tower') { g.strokeStyle = 'rgba(255,213,90,.5)'; g.setLineDash([6, 6]); g.beginPath(); g.arc(sel.cx, sel.cy, TOWER.range, 0, 7); g.stroke(); g.setLineDash([]); }
+      if (sel.type === 'tower') { g.strokeStyle = 'rgba(255,213,90,.5)'; g.setLineDash([6, 6]); g.beginPath(); g.arc(sel.cx, sel.cy, towerRange(sel), 0, 7); g.stroke(); g.setLineDash([]); }
     } else if (sel && sel.kind === 'wolf' && !sel.dead) { g.strokeStyle = '#ff6b6b'; g.lineWidth = 2; g.beginPath(); g.ellipse(sel.x, sel.y + 9, 22, 7, 0, 0, 7); g.stroke(); }
     else if (sel && sel.kind === 'camp') { g.strokeStyle = '#ffd55a'; g.lineWidth = 2; g.beginPath(); g.ellipse(sel.cx, sel.cy + 8, 34, 14, 0, 0, 7); g.stroke(); }
     else if (sel && (sel.kind === 'tree' || sel.kind === 'rock')) { g.strokeStyle = '#ffd55a'; g.lineWidth = 2; g.strokeRect(sel.tx * TILE + 1, sel.ty * TILE + 1, TILE - 2, TILE - 2); }
     // barras de vida
     for (const b of G.buildings) if (b.complete && b.bt.attackable && (b.hp < b.maxHp || b === sel)) { const top = b.ty * TILE - ({ house: 60, tower: 70, fence: 16 }[b.type] || 0); this.bar(b.cx, top, Math.min(60, b.w * 26), b.hp / b.maxHp); if (b.urgent) this.bubble(b.cx + 36, top + 8, '!', '#ff8a5a'); }
+    for (const b of G.buildings) if (b.upg) {
+      const top = b.ty * TILE - ({ house: 60, tower: 70, fence: 16, storage: 30 }[b.type] || 0) - 10;
+      g.strokeStyle = '#c9ced6'; g.setLineDash([4, 3]); g.lineWidth = 1.5; g.strokeRect(b.tx * TILE + 1, b.ty * TILE + 1, b.w * TILE - 2, b.h * TILE - 2); g.setLineDash([]);
+      this.bar(b.cx, top, Math.min(60, Math.max(26, b.w * 26)), b.upg.progress / b.upg.def.work, '#9aa3ad');
+    }
     for (const w of G.wolves) if (!w.dead && (w.hp < w.maxHp || w === sel)) this.bar(w.x, w.y - 26, 30, w.hp / w.maxHp, '#e0473a');
     // nomes
     g.font = 'bold 11px Trebuchet MS'; g.textAlign = 'center';
@@ -1955,6 +2093,7 @@ const UI = {
       case 'equip': if (G.selected) Actions.equip(G.selected); break;
       case 'unequip': if (G.selected) Actions.unequip(G.selected); break;
       case 'urgent': if (G.selected) Actions.urgent(G.selected); break;
+      case 'upgrade': if (G.selected) Actions.upgrade(G.selected, d.all === '1'); break;
       case 'demolish': if (G.selected) Actions.demolish(G.selected); break;
       case 'move': this.moveMode = !this.moveMode; if (this.moveMode) this.toast('Clique no terreno para escolher o destino.'); this.dirty(); break;
       case 'center': { const s = G.selected; if (s) { Cam.x = s.onTower ? s.onTower.cx : (s.inHouse ? s.inHouse.cx : (s.cx !== undefined ? s.cx : s.x)); Cam.y = s.onTower ? s.onTower.cy : (s.inHouse ? s.inHouse.cy : (s.cy !== undefined ? s.cy : s.y)); Cam.clampPos(); } break; }
@@ -2032,7 +2171,7 @@ const UI = {
   render(id, html, key) { const el = this.el(id); if (!html) { el.classList.add('hidden'); this[key] = ''; return; } el.classList.remove('hidden'); if (html !== this[key]) { el.innerHTML = html; this[key] = html; } },
   updateTop() {
     const s = (id, v) => { const e = this.el(id); if (e.textContent !== String(v)) e.textContent = v; };
-    s('r-wood', Math.floor(G.res.wood)); s('r-stone', Math.floor(G.res.stone)); s('r-food', Math.floor(G.res.food));
+    for (const k of ['wood', 'stone', 'food']) { const c = capOf(k), v = Math.floor(G.res[k]); s('r-' + k, `${v}/${c}`); this.el('r-' + k).classList.toggle('full', v >= c); }
     s('r-pigs', `${G.pigs.filter(p => !p.dead).length}/3`); s('r-xbow', G.crossbows);
     s('c-time', fmtClock(Clock.min)); s('c-period', Clock.period()); s('c-day', Clock.day);
     s('w-num', Math.min(G.wave, TOTAL_WAVES));
@@ -2071,7 +2210,8 @@ const UI = {
       return head('Construções', 'hammer') + BUILD_MENU.map(t => {
         const bt = BTYPES[t];
         return `<div class="build-card ${Build.type === t ? 'on' : ''}" data-act="build" data-type="${t}"><img src="${ICON[bt.icon]}" alt=""><div class="info"><b>${bt.name}</b><small>${bt.desc}</small>${this.costHtml(bt.cost)} <span class="muted">· vida ${bt.hp}</span></div></div>`;
-      }).join('') + `<div class="inset"><b>Besta</b> <span class="muted">(equipamento da torre)</span><p class="muted">Selecione uma torre pronta e clique em “Equipar besta”. Guardadas: <b>${G.crossbows}</b>. Fabricar outra: ${costText(CROSSBOW_COST)}.</p></div>
+      }).join('') + `<div class="inset"><b>Melhorias</b> <span class="muted">(madeira → pedra)</span><p class="muted">Selecione uma cerca, torre, armazém ou casa pronta e clique em “Melhorar”: cerca vira muro de pedra, torre de madeira vira torre de pedra, palha vira madeira e madeira vira tijolos.</p></div>
+      <div class="inset"><b>Besta</b> <span class="muted">(equipamento da torre)</span><p class="muted">Selecione uma torre pronta e clique em “Equipar besta”. Guardadas: <b>${G.crossbows}</b>. Fabricar outra: ${costText(CROSSBOW_COST)}.</p></div>
       <p class="muted">Clique no mapa para marcar o local (verde = válido, vermelho = inválido). Cercas: arraste para fazer linhas. <b>Enter</b> ou “Confirmar” cria a obra · <b>Esc</b> cancela. Porquinhos com a tarefa <b>Construção</b> vão até lá e constroem.</p>`;
     }
     if (this.panel === 'pigs') {
@@ -2099,6 +2239,8 @@ const UI = {
         <div class="kv"><span>Consumo diário de comida</span><b>${alive * FOOD_PER_PIG} (ao amanhecer)</b></div></div>
         <h3>Construções</h3><div class="inset">
         <div class="kv"><span>Casas de pé</span><b>${G.buildings.filter(houseOk).length}</b></div>
+        <div class="kv"><span>Armazéns</span><b>${storagesOk().length}</b></div>
+        <div class="kv"><span>Capacidade (mad / ped / com)</span><b>${capOf('wood')} / ${capOf('stone')} / ${capOf('food')}</b></div>
         <div class="kv"><span>Árvores / pedras restantes</span><b>${G.nodes.filter(n => n.kind === 'tree').length} / ${G.nodes.filter(n => n.kind === 'rock').length}</b></div>
         <div class="kv"><span>Torres (com besta)</span><b>${cnt('tower')} (${G.buildings.filter(b => b.type === 'tower' && b.crossbow).length})</b></div>
         <div class="kv"><span>Cercas</span><b>${cnt('fence')}</b></div><div class="kv"><span>Hortas</span><b>${cnt('farm')}</b></div>
@@ -2130,10 +2272,14 @@ const UI = {
         const op = b.operator && b.operator.onTower === b ? b.operator : null;
         extra = `<div class="inset"><div class="kv"><span>Besta</span><b class="${b.crossbow ? 'ok' : 'warn'}">${b.crossbow ? 'Equipada' : 'Não equipada'}</b></div>
           <div class="kv"><span>Defensor</span><b>${op ? op.name : (b.operator ? b.operator.name + ' (a caminho)' : '—')}</b></div>
-          <div class="kv"><span>Alcance / dano</span><b>${Math.round(TOWER.range / TILE)} quadros · ${TOWER.dmg}</b></div>
+          <div class="kv"><span>Alcance / dano</span><b>${Math.round(towerRange(b) / TILE)} quadros · ${TOWER.dmg}</b></div>
           ${b.crossbow && !G.pigs.some(p => !p.dead && p.prio.defend > 0) ? '<p class="warn">Ninguém tem a tarefa Defesa ligada.</p>' : ''}
           ${b.crossbow && !op ? '<p class="muted">O defensor sobe ao anoitecer ou quando houver lobos. Sem defensor a torre não dispara.</p>' : ''}
-          <div class="btnrow">${b.crossbow ? `<button class="btn sm" data-act="unequip">Remover besta</button>` : `<button class="btn sm green" data-act="equip" ${b.complete ? '' : 'disabled'}>Equipar besta ${G.crossbows > 0 ? `(armazém: ${G.crossbows})` : `(${costText(CROSSBOW_COST)})`}</button>`}</div></div>`;
+          <div class="btnrow">${b.crossbow ? `<button class="btn sm" data-act="unequip">Remover besta</button>` : `<button class="btn sm green" data-act="equip" ${b.complete ? '' : 'disabled'}>Equipar besta ${G.crossbows > 0 ? `(guardadas: ${G.crossbows})` : `(${costText(CROSSBOW_COST)})`}</button>`}</div></div>`;
+      } else if (b.type === 'storage') {
+        extra = `<div class="inset"><div class="kv"><span>Guarda</span><b>+${STORAGE_CAP.wood * (b.tier ? 2 : 1)} madeira · +${STORAGE_CAP.stone * (b.tier ? 2 : 1)} pedra · +${STORAGE_CAP.food * (b.tier ? 2 : 1)} comida</b></div>
+          <div class="kv"><span>Estoque total</span><b>${G.res.wood}/${capOf('wood')} mad · ${G.res.stone}/${capOf('stone')} ped · ${G.res.food}/${capOf('food')} com</b></div>
+          <p class="muted">Os porquinhos entregam no ponto de entrega mais perto (fogueira ou armazém).</p></div>`;
       } else if (b.type === 'farm') {
         const st = { empty: 'Vazia — precisa plantar', growing: b.dry ? 'Seca — precisa regar!' : `Crescendo (${Math.floor(b.growth * 100)}%)`, ripe: 'Pronta para colher!' }[b.stage];
         extra = `<div class="inset"><div class="kv"><span>Plantação</span><b>${st}</b></div>${b.stage === 'growing' ? this.hpBar(b.growth, 'prog') : ''}<p class="muted">Porquinhos com Agricultura plantam, regam e colhem (${FOOD_HARVEST} de comida por colheita).</p></div>`;
@@ -2141,9 +2287,18 @@ const UI = {
         extra = `<div class="inset"><div class="kv"><span>Dono</span><b>${b.owner ? b.owner.name : '—'}</b></div><div class="kv"><span>Dentro agora</span><b>${b.occupants.map(p => p.name).join(', ') || 'ninguém'}</b></div><p class="muted">Porquinhos dentro de casa ficam protegidos e se curam.</p></div>`;
       }
       const canRepair = b.complete && b.bt.attackable && b.hp < b.maxHp;
+      // melhoria madeira → pedra
+      const up = upgradeOf(b);
+      let upHtml = '';
+      if (b.upg) upHtml = `<div class="inset"><div class="kv"><span>Melhoria em andamento</span><b>→ ${b.upg.def.name}</b></div>${this.hpBar(b.upg.progress / b.upg.def.work, 'prog')}<p class="muted">Um porquinho com Construção está trabalhando nisso (só de dia).</p></div>`;
+      else if (up && b.complete && !b.ruined) {
+        const same = b.type === 'house' ? [] : G.buildings.filter(o => o !== b && o.type === b.type && o.complete && !o.ruined && !o.upg && upgradeOf(o));
+        upHtml = `<div class="inset"><div class="kv"><span>Melhoria</span><b>→ ${up.name}</b></div><p class="muted">${up.desc} Custo: ${this.costHtml(up.cost)}</p>
+          <div class="btnrow"><button class="btn sm green" data-act="upgrade" ${Build.affordable(up.cost) ? '' : 'disabled'}>Melhorar</button>${same.length ? `<button class="btn sm" data-act="upgrade" data-all="1">Melhorar todas (${same.length + 1})</button>` : ''}</div></div>`;
+      } else if (b.complete && b.tier) upHtml = `<p class="muted">Já é de pedra.</p>`;
       return `<h2><img src="${ICON[b.bt.icon]}" width="26" height="26" alt="">${b.name} ${close}</h2>
         ${b.complete && b.bt.attackable ? this.hpBar(frac) + `<div class="muted">Vida ${Math.ceil(b.hp)}/${b.maxHp}</div>` : (!b.complete ? this.hpBar(frac, 'prog') : '')}
-        <div class="kv"><span>Estado</span><b>${state}</b></div>${extra}
+        <div class="kv"><span>Estado</span><b>${state}</b></div>${extra}${upHtml}
         <div class="btnrow">${canRepair ? `<button class="btn sm ${b.urgent ? 'on' : ''}" data-act="urgent">${b.urgent ? 'Reparo urgente ✓' : 'Reparar (prioridade)'}</button>` : ''}
         <button class="btn sm red" data-act="demolish">${b.complete ? 'Demolir' : 'Cancelar obra'}</button></div>
         ${canRepair ? `<p class="muted">Reparar gasta 1 madeira a cada ${HP_PER_WOOD} de vida. Porquinhos com <b>Reparação</b> cuidam disso, inclusive à noite.</p>` : ''}`;
@@ -2162,8 +2317,8 @@ const UI = {
     }
     if (s.kind === 'camp') {
       return `<h2><img src="${ICON.storage}" width="26" height="26" alt="">${s.name} ${close}</h2>
-        <div class="inset"><div class="kv"><span>Madeira</span><b>${G.res.wood}</b></div><div class="kv"><span>Pedra</span><b>${G.res.stone}</b></div><div class="kv"><span>Comida</span><b>${G.res.food}</b></div><div class="kv"><span>Bestas</span><b>${G.crossbows}</b></div></div>
-        <p class="muted">Os porquinhos trazem aqui tudo o que coletam. Quem não tem casa dorme ao relento perto do fogo — e fica exposto aos lobos.</p>`;
+        <div class="inset"><div class="kv"><span>Madeira</span><b>${G.res.wood}/${capOf('wood')}</b></div><div class="kv"><span>Pedra</span><b>${G.res.stone}/${capOf('stone')}</b></div><div class="kv"><span>Comida</span><b>${G.res.food}/${capOf('food')}</b></div><div class="kv"><span>Bestas</span><b>${G.crossbows}</b></div></div>
+        <p class="muted">A fogueira guarda pouco (${CAMP_CAP.wood} madeira, ${CAMP_CAP.stone} pedra, ${CAMP_CAP.food} comida). Construa um <b>Armazém</b> para guardar mais. Quem não tem casa dorme ao relento perto do fogo — e fica exposto aos lobos.</p>`;
     }
     return '';
   },
@@ -2206,7 +2361,7 @@ function runAutotest(secs, shot) {
     const houses = G.buildings.filter(b => b.type === 'house').map(h => `${h.style}:${Math.round(h.hp)}${h.ruined ? 'R' : ''}`).join(' ');
     const pigs = G.pigs.map(p => `${p.name}:${p.state}/${p.job ? p.job.type : '-'}${p.inHouse ? '@casa' : ''}${p.onTower ? '@torre' : ''} hp${Math.round(p.hp)}`).join(' | ');
     const locks = {}; for (const w of G.wolves) if (!w.dead && !w.flee) { const k = w.target ? (w.target.kind === 'pig' ? 'porco' : w.target.type) : 'andando'; locks[k] = (locks[k] || 0) + 1; }
-    log.push(`[${tag} t=${G.time.toFixed(0)}s] dia ${Clock.day} ${fmtClock(Clock.min)} ${Clock.phase} onda ${G.wave} lobos ${Waves.alive()}/${Waves.remaining()} ${JSON.stringify(locks)} kills ${G.kills} | mad ${G.res.wood} ped ${G.res.stone} com ${G.res.food} | árvores ${G.nodes.filter(n => n.kind === 'tree').length} pedras ${G.nodes.filter(n => n.kind === 'rock').length} | ${houses} | obras ${G.buildings.map(b => b.type[0] + (b.complete ? '' : '*')).join('')}\n    ${pigs}`);
+    log.push(`[${tag} t=${G.time.toFixed(0)}s] dia ${Clock.day} ${fmtClock(Clock.min)} ${Clock.phase} onda ${G.wave} lobos ${Waves.alive()}/${Waves.remaining()} ${JSON.stringify(locks)} kills ${G.kills} | mad ${G.res.wood} ped ${G.res.stone} com ${G.res.food} | árvores ${G.nodes.filter(n => n.kind === 'tree').length} pedras ${G.nodes.filter(n => n.kind === 'rock').length} | ${houses} | cap ${capOf('wood')}/${capOf('stone')} | obras ${G.buildings.map(b => (b.tier ? b.type[0].toUpperCase() : b.type[0]) + (b.complete ? '' : '*') + (b.upg ? '^' : '')).join('')}\n    ${pigs}`);
   };
   try {
     UI.act('play', {});
@@ -2220,6 +2375,11 @@ function runAutotest(secs, shot) {
       { at: 20,  f: () => place('farm', 27, 25) },
       { at: 40,  f: () => place('hwood', 36, 17) },
       { at: 60,  f: () => place('hstraw', 35, 25) },
+      { at: 90,  f: () => place('storage', 35, 20) },
+      { at: 450, f: () => { const t = G.buildings.find(b => b.type === 'tower' && b.complete && !b.tier); return t ? startUpgrade(t) : false; } },
+      { at: 560, f: () => { let n = 0; for (const b of G.buildings) if (b.type === 'fence' && b.complete && !b.tier && !b.upg && startUpgrade(b)) n++; return n > 0; } },
+      { at: 600, f: () => { const h = G.buildings.find(b => b.type === 'house' && b.style === 'straw' && b.complete); return h ? startUpgrade(h) : false; } },
+      { at: 700, f: () => { const s = G.buildings.find(b => b.type === 'storage' && b.complete && !b.tier); return s ? startUpgrade(s) : false; } },
       { at: 200, f: () => place('farm', 37, 21) },
       { at: 260, f: () => place('tower', 31, 17) },
       { at: 300, f: () => equipAll() },
@@ -2229,16 +2389,18 @@ function runAutotest(secs, shot) {
       { at: 620, f: () => place('tower', 38, 21) },
       { at: 700, f: () => { if (!equipAll()) return false; Actions.setPrio(G.pigs[0], 'defend', 1); return true; } },
     ];
-    const dt = 0.05; let lastPhase = '', nextLog = 0, frames = 0;
+    const dt = 0.05; let lastPhase = '', nextLog = 0, frames = 0, backFrames = 0;
     for (let i = 0; i < secs / dt && !G.over; i++) {
       Game.update(dt);
+      for (const p of G.pigs) if (!p.dead && p.movingT > 0 && R.pigFrame(p).back) backFrames++;
       for (const p of plan) if (!p.done && G.time >= p.at && G.time >= (p.next || 0)) { p.next = G.time + 3; p.done = p.f() !== false; }
       if (Clock.phase !== lastPhase) { snap('fase'); lastPhase = Clock.phase; }
       if (G.time >= nextLog) { snap('log'); nextLog += 60; }
       if (++frames % 200 === 0) { R.draw(0.05); UI.dirty(); UI.tick(0.2); }
     }
     snap('fim');
-    log.push(`mordidas por alvo: ${JSON.stringify(G.bites)}`);
+    log.push(`mordidas por alvo: ${JSON.stringify(G.bites)} | quadros de porquinho andando de costas: ${backFrames}`);
+    log.push(`casas: ${G.buildings.filter(b => b.type === 'house').map(b => b.name).join(', ')} | pedra: ${G.buildings.filter(b => b.tier).map(b => b.name).join(', ')}`);
     log.push(`plano pendente: ${plan.filter(p => !p.done).map(p => p.at).join(',') || 'nenhum'}`);
     log.push(`over=${G.over} wave=${G.wave} day=${Clock.day} kills=${G.kills} buildings=${G.buildings.length} nodes=${G.nodes.length} errors=${ERRORS.length}`);
   } catch (e) { log.push('EXCEPTION: ' + e.message + '\n' + e.stack); }
