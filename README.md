@@ -20,6 +20,7 @@ Feito só com HTML5, CSS3, JavaScript puro e Canvas 2D, sem bibliotecas nem buil
 - **Roguelike:** depois de cada onda vencida, escolha 1 de 3 cartas aleatórias de melhoria (ex.: +20% velocidade do Valente, +20% coleta do Esperto). Comuns dão +20% a um porquinho, raras +35% e épicas +15% para todos.
 - **Lobos:** caçam o porquinho mais próximo e atacam a primeira coisa que entra no alcance. Se o porquinho estiver protegido por cercas (ou dentro de casa/torre), o lobo derruba o que estiver no caminho, uma peça por vez. Ninguém atravessa construções: os porquinhos só passam por uma cerca pelo **Portão**; os lobos precisam derrubá-lo.
 - Defensores sobem nas torres com besta, e quem tem Reparação conserta o que os lobos estragam.
+- **Trocar quem fica na torre:** selecione o porquinho, clique em **Mover para…** e depois na torre. Quem estava lá desce e vai procurar outra tarefa; o escolhido fica na torre até amanhecer.
 - Sobreviva a **5 ondas**. Você perde se todos os porquinhos forem pegos.
 
 | Controle | Ação |

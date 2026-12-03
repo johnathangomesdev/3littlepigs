@@ -23,8 +23,13 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.7 · 03/12/2026';
+const GAME_VERSION = 'v0.8 · 03/12/2026';
 const CHANGELOG = [
+  { v: 'v0.8', d: '03/12/2026', items: [
+    'Trocar porquinhos de torre: selecione o porquinho, clique em "Mover para…" e depois na torre',
+    'Quem já estava na torre desce e vai procurar outra tarefa; o escolhido fica lá até amanhecer',
+    'Dá para tirar um porquinho da torre com "Mover para…" e mandar para outro lugar (de dia)',
+  ] },
   { v: 'v0.7', d: '03/12/2026', items: [
     'Cada porquinho come 1 comida por dia (3 no total)',
     'O ataque começa assim que anoitece (18:00), sem espera',
@@ -1087,7 +1092,7 @@ class Pig {
   jobDefend(dt, j) {
     const t = j.target;
     if (t.removed || !t.crossbow || !t.complete || (t.operator && t.operator !== this)) return this.abortJob();
-    if (!(Clock.isNight() || Waves.alive() > 0)) return this.finishJob();
+    if (!j.forced && !(Clock.isNight() || Waves.alive() > 0)) return this.finishJob();
     if (j.step === 'go') { if (!this.walk(dt, j)) return; j.step = 'climb'; j.climb = 0.6; t.operator = this; }
     this.state = 'DEFENDING'; this.face(t.cx);
     j.climb -= dt; if (j.climb <= 0) this.mount(t);
@@ -1097,11 +1102,12 @@ class Pig {
     const t = this.onTower;
     this.x = t.cx; this.y = t.cy;
     this.state = t.firing > 0 ? 'ATTACKING' : 'DEFENDING';
-    if (!t.crossbow || this.prio.defend === 0 || (!Clock.isNight() && Waves.alive() === 0)) this.dismount();
+    // mandado para a torre pelo jogador: fica até amanhecer (ou até a besta sair)
+    if (!t.crossbow || (this.forcedTower !== t && (this.prio.defend === 0 || (!Clock.isNight() && Waves.alive() === 0)))) this.dismount();
   }
   dismount(fall = false) {
     const t = this.onTower; if (!t) return;
-    if (t.operator === this) t.operator = null; if (t.reservedBy === this) t.reservedBy = null;
+    if (t.operator === this) t.operator = null; if (t.reservedBy === this) t.reservedBy = null; this.forcedTower = null;
     this.onTower = null; this.job = null; this.path = []; this.thinkT = 0.1;
     const goal = makeGoal({ rect: t.rect }, pigCost); let spot = null;
     for (let j = -1; j <= t.h && !spot; j++) for (let i = -1; i <= t.w && !spot; i++) { const x = t.tx + i, y = t.ty + j; if (World.inb(x, y) && goal.isGoal(x, y)) spot = { x, y }; }
@@ -1239,8 +1245,28 @@ class Pig {
     if (j.step === 'go') { this.state = 'WALKING'; const r = this.moveStep(dt); if (r === 'fail' || r === 'arrived') { j.step = 'work'; } return; }
     this.state = 'IDLE'; j.wait -= dt; if (j.wait <= 0) this.finishJob();
   }
+  // jogador manda o porquinho para uma torre: quem estava lá desce e vai procurar outra tarefa
+  orderTower(t) {
+    if (this.dead) return false;
+    if (!t.complete || t.removed) { UI.toast('A torre ainda não está pronta.', 'bad'); return false; }
+    if (!t.crossbow) { UI.toast('Essa torre não tem besta. Equipe uma besta primeiro.', 'bad'); return false; }
+    if (this.onTower === t) { UI.toast(`${this.name} já está nessa torre.`); return false; }
+    if (this.inHouse) this.leaveHouse();
+    if (this.onTower) this.dismount();
+    this.abortJob();
+    if (!this.pathTo({ rect: t.rect })) { UI.toast('Não há caminho até a torre.', 'bad'); return false; }
+    for (const o of [t.operator, t.reservedBy]) {
+      if (!o || o === this) continue;
+      if (o.onTower === t) o.dismount(); else o.abortJob();
+      o.thinkT = 0.3; UI.toast(`${o.name} desceu da torre para dar lugar a ${this.name}.`);
+    }
+    t.operator = null; t.reservedBy = this; this.forcedTower = t;
+    this.job = { type: 'defend', target: t, step: 'go', hitT: 0, prog: 0, rethink: 2, forced: true, chaseT: 0 };
+    return true;
+  }
   orderMove(tx, ty) {
     if (this.dead) return false;
+    if (this.onTower && !Clock.isNight()) this.dismount();
     if (this.inHouse || this.onTower) { UI.toast(`${this.name} está ${this.inHouse ? 'em casa' : 'na torre'} agora.`, 'bad'); return false; }
     if (Clock.isNight()) { UI.toast('À noite os porquinhos só se abrigam, reparam ou defendem.', 'bad'); return false; }
     this.abortJob();
@@ -1754,6 +1780,7 @@ const Game = {
       Waves.start(G.wave);
     } else if (np === 'day') {
       Clock.day++;
+      for (const p of G.pigs) p.forcedTower = null;           // amanheceu: quem foi mandado para a torre está liberado
       if (G.waveCleared) { G.wave++; G.waveCleared = false; }
       if (G.wave > TOTAL_WAVES) return this.end(true);
       const need = G.pigs.filter(p => !p.dead).length * FOOD_PER_PIG;
@@ -2271,7 +2298,7 @@ const UI = {
       case 'urgent': if (G.selected) Actions.urgent(G.selected); break;
       case 'upgrade': if (G.selected) Actions.upgrade(G.selected, d.all === '1'); break;
       case 'demolish': if (G.selected) Actions.demolish(G.selected); break;
-      case 'move': this.moveMode = !this.moveMode; if (this.moveMode) this.toast('Clique no terreno para escolher o destino.'); this.dirty(); break;
+      case 'move': this.moveMode = !this.moveMode; if (this.moveMode) this.toast('Clique no terreno ou numa torre para escolher o destino.'); this.dirty(); break;
       case 'center': { const s = G.selected; if (s) { Cam.x = s.onTower ? s.onTower.cx : (s.inHouse ? s.inHouse.cx : (s.cx !== undefined ? s.cx : s.x)); Cam.y = s.onTower ? s.onTower.cy : (s.inHouse ? s.inHouse.cy : (s.cy !== undefined ? s.cy : s.y)); Cam.clampPos(); } break; }
       case 'speed': this.setSpeed(+d.v); break;
       case 'sound': SFX.on = !SFX.on; this.el('btn-sound').classList.toggle('on', !SFX.on); this.el('btn-sound').textContent = SFX.on ? 'Som' : 'Mudo'; break;
@@ -2316,6 +2343,9 @@ const UI = {
   clickWorld(wx, wy) {
     const s = G.selected;
     if (this.moveMode && s && s.kind === 'pig') {
+      // clicou numa torre (ou no porquinho que está em cima dela) → vai para a torre
+      const e = pickAt(wx, wy), tw = e && e.kind === 'building' && e.type === 'tower' ? e : (e && e.kind === 'pig' && e.onTower ? e.onTower : null);
+      if (tw) { if (s.orderTower(tw)) { this.toast(`${s.name} está indo para a torre.`, 'good'); SFX.play('click'); } this.moveMode = false; this.dirty(); return; }
       const tx = Math.floor(wx / TILE), ty = Math.floor(wy / TILE);
       if (World.inb(tx, ty) && pigCost(tx, ty) === 1) { if (s.orderMove(tx, ty)) this.toast(`${s.name} está indo até lá.`); this.moveMode = false; this.dirty(); return; }
       this.toast('Destino bloqueado.', 'bad'); return;
