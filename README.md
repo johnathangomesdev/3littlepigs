@@ -22,6 +22,7 @@ Feito só com HTML5, CSS3, JavaScript puro e Canvas 2D, sem bibliotecas nem buil
 - Defensores sobem nas torres com besta, e quem tem Reparação conserta o que os lobos estragam.
 - **Trocar quem fica na torre:** selecione o porquinho, clique em **Mover para…** e depois na torre. Quem estava lá desce e vai procurar outra tarefa; o escolhido fica na torre até amanhecer.
 - **Moradia:** porquinho sem casa (ou com a casa em ruínas) fica **Sem teto**: −10% em todas as atividades e na velocidade. Casa de palha tira o efeito, casa de madeira dá +5% e casa de tijolos +10%.
+- **Modo DEV** (botão DEV no canto inferior esquerdo ou **F2**): spawna lobos de qualquer tipo (comum, veloz, forte, Alfa, arqueiro), em quantidade e entrada escolhidas ou com um clique no mapa; atalhos (+100 recursos, pular para a noite, matar lobos, 5x/10x) e o **Robô**, que joga sozinho: ajusta prioridades por papel (Prático constrói, Valente defende, Esperto cultiva), constrói casas → horta → torre → armazém → mais torres, equipa bestas, cerca as torres com portão, melhora casas/torres/armazém, abre caminho na floresta até as pedras, manda ferido para casa à noite e escolhe a melhor carta. Em teste sem ajuda venceu 3 de 4 partidas.
 - Sobreviva a **10 ondas**. Da onda 6 em diante chegam os **lobos arqueiros**: param a distância (alcance ~150), atiram flechas em arco e acertam até o porquinho em cima da torre (flecha em construção causa metade do dano). Você perde se todos os porquinhos forem pegos.
 
 | Controle | Ação |

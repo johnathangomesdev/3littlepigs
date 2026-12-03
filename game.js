@@ -23,8 +23,14 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.12 · 03/12/2026';
+const GAME_VERSION = 'v0.13 · 03/12/2026';
 const CHANGELOG = [
+  { v: 'v0.13', d: '03/12/2026', items: [
+    'Modo DEV (botão DEV no canto inferior esquerdo ou F2)',
+    'Spawnar lobos: escolha o tipo (comum, veloz, forte, Alfa, arqueiro), quantos e de onde, ou solte com um clique no mapa',
+    'Robô que joga sozinho: prioridades, casas, hortas, armazém, torres com besta, melhorias, reparo urgente e escolha de cartas',
+    'Atalhos de teste: +100 recursos, pular para a noite, matar lobos, velocidade 5x/10x',
+  ] },
   { v: 'v0.12', d: '03/12/2026', items: [
     'Todo porquinho precisa de casa: sem casa (ou com a casa em ruínas) fica Sem teto, −10% em todas as atividades e na velocidade',
     'Casa de palha tira o Sem teto; casa de madeira dá +5% e casa de tijolos +10% em tudo (coleta, obra, reparo, agricultura, dano e velocidade)',
@@ -1730,6 +1736,7 @@ const Tasks = {
         let score = pr * 100000 - dist(pig.x, pig.y, t.cx, t.cy);
         if (type === 'repair') score += (t.urgent ? 50000 : 0) + (1 - t.hp / t.maxHp) * 400;
         if (type === 'wood' || type === 'stone') score -= G.res[type] * 5 * (type === 'stone' ? 2 : 1);   // prefere o recurso mais escasso
+        if (type === 'wood' && t.cut) score += 60000;                       // árvore marcada para abrir caminho
         cands.push({ type, target: t, score });
       }
       if (type === 'defend') {
@@ -1862,7 +1869,8 @@ const Cards = {
   offer(n) {
     if (G.over || !G.pigs.some(p => !p.dead)) return;
     this.hand = this.roll();
-    if (this.auto) return this.pick(Math.floor(Math.random() * this.hand.length));
+    if (this.auto) return this.pick(Bot.on ? Bot.bestCard(this.hand) : Math.floor(Math.random() * this.hand.length));
+    if (Bot.on) return this.pick(Bot.bestCard(this.hand));                    // robô escolhe sozinho
     UI.el('cards-title').textContent = `Onda ${n} vencida! Escolha uma carta`;
     UI.el('cards-row').innerHTML = this.hand.map((c, i) => `<button class="rcard ${c.rar.r}" data-act="card" data-i="${i}">
       <div class="rc-rar">${c.rar.name}</div>
@@ -1950,6 +1958,7 @@ const Game = {
     G.particles = G.particles.filter(p => p.life > 0);
     for (const t of G.texts) { t.life -= dt; t.y -= 26 * dt; }
     G.texts = G.texts.filter(t => t.life > 0);
+    if (Bot.on) Bot.update(dt);
     if (Clock.darkness() > 0.3 && G.particles.length < 400 && chance(dt * 3)) {
       const x = Cam.x + rnd(-500, 500), y = Cam.y + rnd(-300, 300); G.particles.push({ x, y, vx: rnd(-10, 10), vy: rnd(-10, 10), life: rnd(2, 4), max: 4, c: '#dfff7a', s: 2, g: 0, fly: true });
     }
@@ -2130,6 +2139,7 @@ const Input = {
       else if (k === 'm') UI.act('sound', {});
       else if (k === '1' || k === '2' || k === '3') UI.setSpeed(+k);
       else if (k === 'h') Cam.reset();
+      else if (k === 'f2') { e.preventDefault(); DEV.act('dev'); }
     });
     addEventListener('keyup', e => { this.keys[e.key.toLowerCase()] = false; });
     addEventListener('blur', () => { this.keys = {}; });
@@ -2139,6 +2149,7 @@ const Input = {
       const w = R.s2w(e.offsetX, e.offsetY); this.mouse.wx = w.x; this.mouse.wy = w.y;
       if (e.button === 1 || e.button === 2) { this.mouse.pan = true; this.mouse.lx = e.offsetX; this.mouse.ly = e.offsetY; if (e.button === 2 && Build.type && !Build.pending.length) Build.cancel(); return; }
       if (!G.started || UI.screen) return;
+      if (DEV.clickSpawn) { DEV.spawnAt(w.x, w.y); return; }
       if (Build.type) { Build.pointerDown(w.x, w.y); return; }
       UI.clickWorld(w.x, w.y);
     });
@@ -2505,6 +2516,7 @@ const UI = {
       case 'resume': this.showScreen(null); G.paused = false; break;
       case 'card': Cards.pick(+d.i); break;
       case 'tomenu': this.showScreen('start'); G.paused = true; break;
+      default: if (a.startsWith('dev')) DEV.act(a);
     }
     this.dirty();
   },
@@ -2515,6 +2527,7 @@ const UI = {
   setSpeed(v) { if (v === 0) { G.paused = !G.paused; } else { G.speed = v; G.paused = false; } this.dirty(); },
   togglePause() { G.paused = !G.paused; this.dirty(); },
   escape() {
+    if (DEV.clickSpawn) { DEV.clickSpawn = false; return DEV.render(); }
     if (this.screen === 'pause') return this.act('resume', {});
     if (this.screen) return;
     if (Build.type) return Build.cancel();
@@ -2735,6 +2748,234 @@ const UI = {
       <button class="btn sm green" data-act="build-confirm" ${ok ? '' : 'disabled'}>Confirmar (Enter)</button><button class="btn sm red" data-act="build-cancel">Cancelar (Esc)</button>
       <div class="hint">${Build.type === 'fence' ? 'Arraste para desenhar uma linha de cercas.' : 'Clique em outro ponto para mudar o local.'} Botão direito arrasta o mapa.</div>`;
   },
+};
+
+/* ============================ 13b. MODO DEV + ROBÔ ============================== */
+// Modo DEV (botão "DEV" no canto ou tecla F2): spawnar lobos de qualquer tipo, atalhos de teste e o Robô,
+// que joga sozinho: define prioridades, constrói na ordem certa, equipa torres, melhora casas e escolhe cartas.
+const DEV = {
+  open: false, clickSpawn: false,
+  wolfType: 'wolf', count: 1, from: 'W',
+  mult() { const w = WAVES[Math.min(G.wave, TOTAL_WAVES) - 1] || WAVES[0]; return { hp: w.hp, dmg: w.dmg }; },
+  spawnAt(x, y, type, n) {
+    type = type || this.wolfType; n = n || this.count;
+    for (let i = 0; i < n; i++) G.wolves.push(new Wolf(type, x + rnd(-14, 14), y + rnd(-14, 14), this.mult()));
+    if (Waves.active) Waves.total += n;
+    UI.toast(`DEV: ${n}× ${ENEMY_TYPES[type].name}`, 'bad');
+  },
+  spawn() {
+    const keys = Object.keys(World.entrances);
+    for (let i = 0; i < this.count; i++) {
+      const f = this.from === 'R' ? keys[Math.floor(Math.random() * keys.length)] : this.from, e = World.entrances[f];
+      G.wolves.push(new Wolf(this.wolfType, tc(e.x) + rnd(-8, 8) + (f === 'N' ? 16 : 0), tc(e.y) + rnd(-8, 8) + (f !== 'N' ? 16 : 0), this.mult()));
+    }
+    if (Waves.active) Waves.total += this.count;
+    UI.toast(`DEV: ${this.count}× ${ENEMY_TYPES[this.wolfType].name} (${{ W: 'oeste', E: 'leste', N: 'norte', R: 'entradas aleatórias' }[this.from]})`, 'bad');
+  },
+  resources() { for (const k of ['wood', 'stone', 'food']) G.res[k] = Math.max(G.res[k], Math.min(capOf(k), G.res[k] + 100)); UI.toast('DEV: +100 de cada recurso (até o limite do estoque)', 'good'); },
+  toNight() { if (Clock.phase === 'attack') return UI.toast('Já é noite.'); Clock.abs = Math.floor(Clock.abs / 1440) * 1440 + ATTACK_START - 0.5; },
+  killAll() { let n = 0; for (const w of G.wolves) if (!w.dead && !w.flee) { w.damage(99999, null); n++; } UI.toast(`DEV: ${n} lobo(s) eliminados`); },
+  render() {
+    const el = UI.el('dev-panel'); if (!el) return;
+    el.classList.toggle('hidden', !this.open); UI.el('dev-btn').classList.toggle('on', this.open);
+    if (!this.open) return;
+    const opt = (v, t, cur) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${t}</option>`;
+    el.innerHTML = `<div class="dev-title">Modo DEV</div>
+      <div class="dev-sec"><b>Spawnar lobos</b>
+        <label>Tipo <select id="dev-type">${Object.entries(ENEMY_TYPES).map(([k, d]) => opt(k, d.name, this.wolfType)).join('')}</select></label>
+        <label>Quantos <select id="dev-count">${[1, 3, 5, 10, 20].map(n => opt(String(n), n, String(this.count))).join('')}</select></label>
+        <label>De onde <select id="dev-from">${opt('W', 'Oeste', this.from)}${opt('E', 'Leste', this.from)}${opt('N', 'Norte', this.from)}${opt('R', 'Aleatório', this.from)}</select></label>
+        <div class="dev-row"><button class="btn sm red" data-act="dev-spawn">Spawnar</button>
+        <button class="btn sm ${this.clickSpawn ? 'green' : ''}" data-act="dev-click">${this.clickSpawn ? 'Clique no mapa…' : 'No clique do mapa'}</button></div>
+        <div class="muted">Força dos lobos = onda atual (${Math.min(G.wave, TOTAL_WAVES)}).</div></div>
+      <div class="dev-sec"><b>Robô</b>
+        <button class="btn sm ${Bot.on ? 'green' : ''}" data-act="dev-bot">${Bot.on ? 'Robô LIGADO' : 'Ligar robô'}</button>
+        <div id="dev-bot-status" class="muted">${esc(Bot.status)}</div></div>
+      <div class="dev-sec"><b>Atalhos</b><div class="dev-row">
+        <button class="btn sm" data-act="dev-res">+100 recursos</button>
+        <button class="btn sm" data-act="dev-night">Pular p/ noite</button>
+        <button class="btn sm" data-act="dev-kill">Matar lobos</button></div>
+        <div class="dev-row"><button class="btn sm" data-act="speed" data-v="5">5x</button><button class="btn sm" data-act="speed" data-v="10">10x</button><button class="btn sm" data-act="speed" data-v="1">1x</button></div></div>`;
+    UI.el('dev-type').onchange = e => { this.wolfType = e.target.value; };
+    UI.el('dev-count').onchange = e => { this.count = +e.target.value; };
+    UI.el('dev-from').onchange = e => { this.from = e.target.value; };
+  },
+  act(a) {
+    if (a === 'dev') { this.open = !this.open; if (!this.open) this.clickSpawn = false; }
+    else if (!G.started) return;
+    else if (a === 'dev-spawn') this.spawn();
+    else if (a === 'dev-click') { this.clickSpawn = !this.clickSpawn; if (this.clickSpawn) UI.toast('Clique no mapa para soltar os lobos (Esc cancela).'); }
+    else if (a === 'dev-bot') Bot.toggle();
+    else if (a === 'dev-res') this.resources();
+    else if (a === 'dev-night') this.toNight();
+    else if (a === 'dev-kill') this.killAll();
+    this.render();
+  },
+};
+
+const Bot = {
+  on: false, t: 0, status: 'Desligado.', prioSet: {},
+  toggle() {
+    this.on = !this.on; this.t = 0; this.prioSet = {};
+    this.status = this.on ? 'Pensando…' : 'Desligado.';
+    UI.toast(this.on ? 'Robô ligado: ele joga sozinho (você ainda pode mexer).' : 'Robô desligado.', this.on ? 'good' : '');
+  },
+  setStatus(s) { if (s === this.status) return; this.status = s; const e = document.getElementById('dev-bot-status'); if (e) e.textContent = s; },
+  update(dt) {
+    if (!this.on || G.over) return;
+    this.t -= dt; if (this.t > 0) return; this.t = 1;
+    try { this.think(); } catch (e) { this.setStatus('Erro: ' + e.message); ERRORS.push('Bot: ' + e.message); }
+  },
+  alive() { return G.pigs.filter(p => !p.dead); },
+  role(p) { return { pratico: 'builder', valente: 'fighter', esperto: 'farmer' }[p.def.id] || 'builder'; },
+  list(type) { return G.buildings.filter(b => b.type === type && !b.removed); },
+  // ---------- prioridades ----------
+  prio(p, task, v) { if (p.prio[task] !== v) Actions.setPrio(p, task, v); },
+  setPrios() {
+    const pigs = this.alive(), armed = this.list('tower').filter(t => t.complete && t.crossbow).length;
+    const hungry = G.res.food < foodNeed() * 2 + 2, farms = this.list('farm').filter(f => f.complete).length;
+    const wantStone = this.wantRes() === 'stone';
+    // quantos defensores: um por torre armada (pelo menos o Valente)
+    const defenders = Math.max(1, Math.min(pigs.length, armed));
+    const order = [...pigs].sort((a, b) => ({ fighter: 0, builder: 1, farmer: 2 }[this.role(a)] - { fighter: 0, builder: 1, farmer: 2 }[this.role(b)]));
+    order.forEach((p, i) => {
+      const r = this.role(p), def = i < defenders ? (i === 0 ? 3 : 2) : 0;
+      const P = r === 'builder' ? { build: 3, repair: 3, wood: 2, stone: 2, farm: 1 }
+              : r === 'fighter' ? { build: 1, repair: 2, wood: 2, stone: 2, farm: 0 }
+              : { build: 1, repair: 1, wood: 2, stone: 2, farm: farms ? 3 : 0 };
+      if (wantStone) { P.stone = 3; P.wood = 1; } else if (!wantStone && r !== 'farmer') { P.wood = 3; }
+      if (hungry && farms) { P.farm = r === 'farmer' ? 3 : 2; }
+      if (pigs.length === 1) Object.assign(P, { build: 3, repair: 3, wood: 2, stone: 2, farm: farms ? 2 : 0 });
+      P.defend = def;
+      if (this.cutting && r !== 'farmer') P.wood = 3;                                   // abrindo caminho até as pedras
+      if (Clock.phase !== 'day') {                                                     // à noite: só repara quem está inteiro e não está numa torre
+        if (p.hp < p.maxHp * 0.7 || def) P.repair = 0; else P.repair = Math.min(P.repair, 2);
+        if (p.hp < p.maxHp * 0.4) P.defend = 0;                                        // ferido: vai se curar em casa
+      }
+      for (const k of TASK_ORDER) this.prio(p, k, P[k] ?? 0);
+    });
+  },
+  // recurso que falta para o próximo objetivo
+  wantRes() { const g = this.nextGoal(); if (!g) return 'wood'; const c = g.cost || {}; const lw = (c.wood || 0) - G.res.wood, ls = (c.stone || 0) - G.res.stone; return ls > lw ? 'stone' : 'wood'; },
+  // ---------- lugar para construir ----------
+  free(x, y) { if (x < 1 || y < 1 || x >= MAP_W - 1 || y >= MAP_H - 1) return false; const k = World.idx(x, y); return !World.bgrid[k] && !World.noBuild[k] && World.tiles[k] !== T_WATER; },
+  spot(type, cx, cy, gap = 1) {
+    const bt = BTYPES[type];
+    for (let r = 0; r < 14; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+      if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
+      const tx = cx + i, ty = cy + j; if (!Build.canPlace(type, tx, ty, true)) continue;
+      let ok = true;
+      for (let y = ty - gap; y < ty + bt.h + gap && ok; y++) for (let x = tx - gap; x < tx + bt.w + gap; x++) {
+        if (x >= tx && x < tx + bt.w && y >= ty && y < ty + bt.h) continue;
+        if (!this.free(x, y)) { ok = false; break; }
+      }
+      if (type === 'hstraw' && ok && !this.free(tx + 1, ty + 2)) ok = false;   // porta livre
+      if (ok) return { tx, ty };
+    }
+    return null;
+  },
+  place(type, cx, cy) {
+    const s = this.spot(type, cx, cy); if (!s) return false;
+    const sel = G.selected, pan = UI.panel;
+    Build.begin(type); Build.pending = [s]; Build.confirm(); Build.cancel();
+    if (sel && !sel.dead && !sel.removed) G.selected = sel; UI.panel = pan; UI.dirty();
+    return true;
+  },
+  towerSpot(i) {
+    const keys = ['W', 'E', 'N', 'W', 'E'], e = World.entrances[keys[i % keys.length]];
+    const cx = CAMP.tx + 1, cy = CAMP.ty + 1, dx = e.x - cx, dy = e.y - cy, d = Math.hypot(dx, dy) || 1, k = i < 3 ? 6 : 9;
+    return [Math.round(cx + dx / d * k), Math.round(cy + dy / d * k)];
+  },
+  // ---------- objetivos, em ordem de importância ----------
+  goals() {
+    const pigs = this.alive(), day = Clock.day, houses = this.list('house'), farms = this.list('farm'), towers = this.list('tower'), stor = this.list('storage');
+    const cx = CAMP.tx, cy = CAMP.ty, G0 = [];
+    const nearCap = k => G.res[k] >= capOf(k) - 6;
+    if (houses.length < pigs.length) G0.push({ name: 'casa de palha', cost: BTYPES.hstraw.cost, run: () => this.place('hstraw', cx - 1 + (houses.length % 3 - 1) * 4, cy + 4 + Math.floor(houses.length / 3) * 3) });
+    if (!farms.length) G0.push({ name: 'horta', cost: BTYPES.farm.cost, run: () => this.place('farm', cx + 5, cy + 3) });
+    if (!towers.length) G0.push({ name: 'torre 1', cost: BTYPES.tower.cost, run: () => this.place('tower', ...this.towerSpot(0)) });
+    if (!stor.length && (day >= 2 || nearCap('wood') || nearCap('stone'))) G0.push({ name: 'armazém', cost: BTYPES.storage.cost, run: () => this.place('storage', cx + 4, cy - 3) });
+    if (farms.length < 2 && day >= 2) G0.push({ name: 'horta 2', cost: BTYPES.farm.cost, run: () => this.place('farm', cx + 7, cy + 3) });
+    const wantTowers = Math.min(5, 1 + Math.floor(day / 2));
+    for (const tw of towers) if (tw.complete && !tw.botRing && day >= 3 && G.res.wood >= 60) G0.push({ name: 'cerca em volta da torre', cost: { wood: 50 }, run: () => this.ring(tw) });
+    if (towers.length < wantTowers) G0.push({ name: `torre ${towers.length + 1}`, cost: BTYPES.tower.cost, run: () => this.place('tower', ...this.towerSpot(towers.length)) });
+    // melhorias: casa de palha → madeira tira o "sem bônus" e dá +5%
+    for (const h of houses) if (h.complete && !h.ruined && !h.upg && h.style === 'straw') G0.push({ name: 'casa de madeira', cost: UPGRADES.straw.cost, run: () => startUpgrade(h) });
+    for (const s of stor) if (s.complete && !s.upg && upgradeOf(s) && (nearCap('wood') || nearCap('stone') || day >= 4)) G0.push({ name: upgradeOf(s).name, cost: upgradeOf(s).cost, run: () => startUpgrade(s) });
+    if (farms.length < 3 && day >= 5) G0.push({ name: 'horta 3', cost: BTYPES.farm.cost, run: () => this.place('farm', cx + 5, cy + 6) });
+    for (const t of towers) if (t.complete && !t.tier && !t.upg && day >= 4) G0.push({ name: 'torre de pedra', cost: UPGRADES.tower.cost, run: () => startUpgrade(t) });
+    for (const h of houses) if (h.complete && !h.ruined && !h.upg && h.style === 'wood') G0.push({ name: 'casa de tijolos', cost: UPGRADES.wood.cost, run: () => startUpgrade(h) });
+    return G0;
+  },
+  nextGoal() { return this.goals()[0] || null; },
+  // anel de cercas em volta da torre, com portão do lado da fogueira (o defensor entra pelo portão)
+  ring(tw) {
+    tw.botRing = true;
+    const tiles = []; for (let y = tw.ty - 1; y <= tw.ty + tw.h; y++) for (let x = tw.tx - 1; x <= tw.tx + tw.w; x++) if (x < tw.tx || x >= tw.tx + tw.w || y < tw.ty || y >= tw.ty + tw.h) tiles.push({ tx: x, ty: y });
+    const cx = CAMP.tx + 1, cy = CAMP.ty + 1; tiles.sort((a, b) => Math.hypot(a.tx - cx, a.ty - cy) - Math.hypot(b.tx - cx, b.ty - cy));
+    const sel = G.selected, pan = UI.panel;
+    const gate = tiles.find(p => Build.canPlace('gate', p.tx, p.ty, true)); if (!gate) return false;
+    Build.begin('gate'); Build.pending = [gate]; Build.confirm(); Build.cancel();
+    Build.begin('fence'); Build.pending = tiles.filter(p => p !== gate && Build.canPlace('fence', p.tx, p.ty, true)); if (Build.pending.length) Build.confirm(); Build.cancel();
+    if (sel && !sel.dead && !sel.removed) G.selected = sel; UI.panel = pan; UI.dirty();
+    return true;
+  },
+  busy() {   // obras em andamento (o robô não empilha obra nova enquanto há muita coisa por fazer)
+    return G.buildings.filter(b => !b.removed && ((!b.complete && b.type !== 'fence') || b.upg)).length;
+  },
+  // pedras todas cercadas de árvores? marca as árvores no caminho mais curto até a pedra mais perto
+  rocksReachable() {
+    const s = nearestFree(CAMP.tx, CAMP.ty + CAMP.h), near = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const n = nodeAt(x + i, y + j); if (n && n.kind === 'rock' && n.amount > 0) return true; } return false; };
+    return !!PF.find(s.x, s.y, (x, y) => pigCost(x, y) !== Infinity && near(x, y), () => 0, pigCost, 4000);
+  },
+  markPath() {
+    const s = nearestFree(CAMP.tx, CAMP.ty + CAMP.h);
+    const cost = (x, y) => { const c = pigCost(x, y); if (c !== Infinity) return c; const n = nodeAt(x, y); return n && n.kind === 'tree' && n.amount > 0 ? 6 : Infinity; };
+    const near = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const n = nodeAt(x + i, y + j); if (n && n.kind === 'rock' && n.amount > 0) return true; } return false; };
+    const path = PF.find(s.x, s.y, (x, y) => cost(x, y) !== Infinity && near(x, y), () => 0, cost, 4000); if (!path) return 0;
+    let k = 0; for (const [x, y] of path) { const n = nodeAt(x, y); if (n && n.kind === 'tree' && n.amount > 0 && !n.cut) { n.cut = true; k++; } }
+    return k;
+  },
+  think() {
+    if (!this.alive().length) return this.setStatus('Todos os porquinhos caíram.');
+    this.cutT = (this.cutT || 0) - 1;
+    if (this.cutT <= 0 && Clock.phase === 'day') {
+      this.cutT = 10;
+      const marked = G.nodes.some(n => n.cut && n.amount > 0);
+      this.cutting = !marked && !this.rocksReachable() ? this.markPath() > 0 : marked;
+    }
+    this.setPrios();
+    // bestas: toda torre pronta recebe uma besta
+    for (const t of this.list('tower')) if (t.complete && !t.crossbow && (G.crossbows > 0 || Build.affordable(CROSSBOW_COST))) Actions.equip(t);
+    // à noite: reparo urgente no que está apanhando
+    for (const b of G.buildings) if (b.complete && !b.removed && b.bt.attackable && !b.ruined) { const low = b.hp < b.maxHp * 0.5; if (low !== !!b.urgent && (low || Clock.phase === 'day')) b.urgent = low; }
+    if (Clock.phase !== 'day') return this.setStatus(`Noite: defendendo (${Waves.alive()} lobo(s) vivos).`);
+    const goals = this.goals();
+    if (!goals.length) return this.setStatus('Tudo construído; juntando recursos.');
+    let g = goals[0];
+    if (!Build.affordable(g.cost)) { this.waitT = (this.waitT || 0) + 1; if (this.waitT > 40) { const alt = goals.find(o => Build.affordable(o.cost)); if (alt) g = alt; } } else this.waitT = 0;
+    if (this.busy() >= (G.res.wood > 60 ? 2 : 1)) return this.setStatus(`Esperando a obra terminar. Próximo: ${g.name}.`);
+    if (!Build.affordable(g.cost)) return this.setStatus(`Juntando ${costText(g.cost)} para: ${g.name}.`);
+    if (g.run()) { this.waitT = 0; this.setStatus(`Mandou fazer: ${g.name}.`); }
+    else this.setStatus(`Sem lugar para: ${g.name}.`);
+  },
+  // ---------- cartas: escolhe a que mais ajuda o papel do porquinho ----------
+  W: {
+    builder: { build: 3, repair: 2, gather: 1.6, speed: 1.6, carry: 1.2, hp: 1, combat: 0.6, farm: 0.6 },
+    fighter: { combat: 3, hp: 2.6, speed: 1.6, repair: 1, gather: 1.2, carry: 0.8, build: 0.6, farm: 0.2 },
+    farmer:  { farm: 3, gather: 2, speed: 1.6, carry: 1.2, hp: 1, build: 0.6, repair: 0.6, combat: 0.3 },
+  },
+  effVal(p, e) {
+    const w = this.W[this.role(p)];
+    if (e.k === 'food') return e.v * (G.res.food > foodNeed() * 4 ? 8 : 25);
+    if (e.k === 'carry') return e.v * 8 * w.carry;
+    return e.v * 100 * (w[e.k] || 1);
+  },
+  cardScore(c) {
+    const pigs = c.pig ? [c.pig] : this.alive();
+    return pigs.reduce((s, p) => s + this.effVal(p, c.up) - this.effVal(p, c.down), 0);
+  },
+  bestCard(hand) { let bi = 0, bs = -Infinity; hand.forEach((c, i) => { const s = this.cardScore(c); if (s > bs) { bs = s; bi = i; } }); return bi; },
 };
 
 /* =================================== 14. BOOT =================================== */

@@ -210,3 +210,15 @@ table.matrix td.name { text-align: left; white-space: nowrap; }
 .hbuff { display: inline-block; font-size: 11px; padding: 0 5px; border-radius: 4px; border: 1px solid #c9c2b0; background: #4a2c14; color: #fff4dc; }
 .hbuff.bad { background: #7a2a22; border-color: #ff8a7a; }
 .hbuff.good { background: #2f5a24; border-color: #8fe36b; }
+
+/* Modo DEV */
+#dev-btn { position: absolute; left: 8px; bottom: 8px; z-index: 30; opacity: .75; }
+#dev-btn.on { opacity: 1; background: #c0392b; }
+#dev-panel { position: absolute; left: 8px; bottom: 44px; z-index: 30; width: 270px; padding: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+#dev-panel.hidden { display: none; }
+.dev-title { font-size: 16px; color: #ffd966; text-shadow: 0 2px 0 #24150c; }
+.dev-sec { display: flex; flex-direction: column; gap: 4px; padding: 6px; background: rgba(0,0,0,.18); border-radius: 4px; }
+.dev-sec label { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.dev-sec select { font: inherit; font-size: 12px; background: #fff4dc; color: #24150c; border: 2px solid #24150c; border-radius: 3px; padding: 1px 2px; max-width: 150px; }
+.dev-row { display: flex; gap: 4px; flex-wrap: wrap; }
+#dev-bot-status { min-height: 2.4em; }
