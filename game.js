@@ -23,8 +23,14 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.10 · 03/12/2026';
+const GAME_VERSION = 'v0.11 · 03/12/2026';
 const CHANGELOG = [
+  { v: 'v0.11', d: '03/12/2026', items: [
+    'Mais 5 ondas: agora são 10 noites para sobreviver',
+    'Novo inimigo: Lobo arqueiro (ondas 6-10), com arco, aljava e bandana verde',
+    'Ele para de longe (alcance ~150) e atira flechas em arco; acerta até o porquinho em cima da torre',
+    'Flecha em construção causa só metade do dano',
+  ] },
   { v: 'v0.10', d: '03/12/2026', items: [
     'Cartas com nome e trade-off: cada uma dá um bônus e cobra um custo ligado a ele',
     'Ex.: Velocista faminto (+20% velocidade, come +1 comida por dia), Treinamento militar (+25% dano, −10% coleta)',
@@ -80,7 +86,7 @@ const TOWER = { range: 260, rate: 1.0, dmg: 15, platform: 94 };
 const HOLD_LIMIT = 45;            // segundos presos às 05:30 antes dos lobos restantes fugirem
 const CROSSBOW_COST = { wood: 15, stone: 10 };
 const START_RES = { wood: 0, stone: 0, food: 12 };   // começo humilde: só uma clareira na floresta
-const TOTAL_WAVES = 5;
+const TOTAL_WAVES = 10;
 const FIRST_WAVE_NIGHT = 1;       // a onda 1 (1 lobo) já vem na primeira noite
 const NODE_AMOUNT = { tree: 10, rock: 20 };   // recursos acabam: árvore/pedra esgotada some do mapa
 const CAMP = { tx: 31, ty: 21, w: 2, h: 2 };  // fogueira do acampamento (ponto de entrega e abrigo improvisado)
@@ -164,6 +170,8 @@ const ENEMY_TYPES = {
   fast:   { name: 'Lobo veloz', hp: 30, dmg: 4, speed: 80, range: 24, atkInterval: 1.0, detect: 160, look: 'brown', future: true },
   strong: { name: 'Lobo forte', hp: 110, dmg: 10, speed: 40, range: 26, atkInterval: 1.6, detect: 130, look: 'black', future: true },
   alpha:  { name: 'Lobo Alfa',  hp: 400, dmg: 18, speed: 46, range: 30, atkInterval: 1.4, detect: 170, look: 'white', boss: true, future: true },
+  // arqueiro: atira flechas de longe; acerta até o porquinho que está na torre (flecha em construção causa só 50%)
+  archer: { name: 'Lobo arqueiro', hp: 32, dmg: 7, speed: 44, range: 150, atkInterval: 2.2, detect: 200, look: 'archer', ranged: true },
 };
 const WAVES = [
   { hp: 1.00, dmg: 1.0, groups: [{ t: 0, from: 'W', type: 'wolf', n: 1 }] },
@@ -171,6 +179,12 @@ const WAVES = [
   { hp: 1.15, dmg: 1.05, groups: [{ t: 0, from: 'W', type: 'wolf', n: 2 }, { t: 6, from: 'E', type: 'wolf', n: 2 }, { t: 14, from: 'N', type: 'wolf', n: 1 }] },
   { hp: 1.35, dmg: 1.15, groups: [{ t: 0, from: 'E', type: 'wolf', n: 3 }, { t: 7, from: 'W', type: 'wolf', n: 2 }, { t: 14, from: 'N', type: 'wolf', n: 2 }] },
   { hp: 1.60, dmg: 1.3, groups: [{ t: 0, from: 'W', type: 'wolf', n: 4 }, { t: 5, from: 'E', type: 'wolf', n: 4 }, { t: 10, from: 'N', type: 'wolf', n: 2 }, { t: 16, from: 'N', type: 'wolf', n: 2 }] },
+  // ondas 6-10: chegam os lobos arqueiros
+  { hp: 1.75, dmg: 1.35, groups: [{ t: 0, from: 'W', type: 'wolf', n: 4 }, { t: 6, from: 'E', type: 'archer', n: 2 }, { t: 12, from: 'N', type: 'wolf', n: 3 }] },
+  { hp: 1.95, dmg: 1.4, groups: [{ t: 0, from: 'E', type: 'wolf', n: 4 }, { t: 5, from: 'N', type: 'archer', n: 3 }, { t: 12, from: 'W', type: 'wolf', n: 4 }, { t: 16, from: 'W', type: 'archer', n: 1 }] },
+  { hp: 2.15, dmg: 1.5, groups: [{ t: 0, from: 'W', type: 'wolf', n: 5 }, { t: 6, from: 'W', type: 'archer', n: 3 }, { t: 12, from: 'N', type: 'wolf', n: 4 }, { t: 18, from: 'E', type: 'archer', n: 2 }] },
+  { hp: 2.35, dmg: 1.6, groups: [{ t: 0, from: 'W', type: 'wolf', n: 5 }, { t: 4, from: 'E', type: 'wolf', n: 5 }, { t: 10, from: 'N', type: 'archer', n: 4 }, { t: 18, from: 'W', type: 'archer', n: 2 }] },
+  { hp: 2.6, dmg: 1.75, groups: [{ t: 0, from: 'W', type: 'wolf', n: 6 }, { t: 5, from: 'E', type: 'archer', n: 4 }, { t: 10, from: 'N', type: 'wolf', n: 5 }, { t: 16, from: 'W', type: 'archer', n: 4 }, { t: 22, from: 'E', type: 'wolf', n: 4 }] },
 ];
 
 /* =================================== 2. UTIL =================================== */
@@ -403,6 +417,7 @@ const WOLF_LOOKS = {
   brown: { body: '#9a6a44', dark: '#6b4428', light: '#d8b48a', inner: '#e7a0a8', paw: '#3d2a1c' },
   black: { body: '#4a4d5c', dark: '#2c2e38', light: '#8a8ea0', inner: '#c07080', paw: '#15161c' },
   white: { body: '#dfe3ea', dark: '#a6adbb', light: '#ffffff', inner: '#f0a8b0', paw: '#6b7080' },
+  archer: { body: '#a3845c', dark: '#6e5536', light: '#dcc8a0', inner: '#e7a0a8', paw: '#3d2a1c', bow: true },
 };
 // Tiny pixel art: lobo em 22×14 (um pouco maior que o porquinho).
 function artWolf(P, f) {
@@ -420,6 +435,14 @@ function artWolf(P, f) {
   A.p(H + 1, 3, '#ffd23f'); A.p(H, 2, P.dark);                                             // olho bravo
   if (f.atk) { A.rect(H + 3, 6, 3, 1, '#7a1020'); A.p(H + 4, 6, '#ffffff'); }
   else A.p(H + 4, 6, P.dark);
+  if (P.bow) {
+    A.rect(5, 2, 3, 4, '#6b4220'); A.p(5, 1, '#e04a3a'); A.p(7, 1, '#f4efe2'); A.p(6, 0, '#e04a3a');   // aljava nas costas
+    for (let x = 4; x <= 13; x++) A.p(x, 6, '#4f7a3a');                                                // faixa verde no peito
+    A.rect(H - 2, 1, 4, 1, '#4f7a3a'); A.p(H - 3, 2, '#4f7a3a');                                       // bandana verde
+    const bx = 19 + (f.atk ? 1 : 0);                                                                   // arco na frente
+    A.p(bx, 5, '#8a5a2b'); A.p(bx + 1, 6, '#8a5a2b'); A.p(bx + 1, 7, '#8a5a2b'); A.p(bx + 1, 8, '#8a5a2b'); A.p(bx + 1, 9, '#8a5a2b'); A.p(bx, 10, '#8a5a2b');
+    for (let y = 6; y <= 9; y++) A.p(bx - (f.atk ? 0 : 1), y, '#efe6cc');                               // corda
+  }
   return A;
 }
 function wolfSprite(look, f) { return sprite(`wolf|${look}|${f.leg}|${f.atk}|${f.flash}`, () => mk(artWolf(WOLF_LOOKS[look], f), 10, 13, '#1d1a24', !!f.flash)); }
@@ -816,7 +839,8 @@ const SFX = {
       case 'farm': this.noise(0.12, 0.18 * v, 900, 'lowpass'); break;
       case 'shoot': this.tone(820, 0.13, 'sawtooth', 0.08 * v, 180); this.noise(0.05, 0.15 * v, 2500); break;
       case 'hit': this.noise(0.08, 0.3 * v, 500, 'lowpass'); this.tone(140, 0.07, 'square', 0.08 * v, 90); break;
-      case 'bite': this.tone(320, 0.09, 'square', 0.09 * v, 140); this.noise(0.06, 0.2 * v, 1200); break;
+      case 'twang': this.tone(380, 0.12, 'triangle', 0.09 * v, 240); this.noise(0.04, 0.12 * v, 3000, 'highpass'); break;
+      case 'bite':this.tone(320, 0.09, 'square', 0.09 * v, 140); this.noise(0.06, 0.2 * v, 1200); break;
       case 'oink': this.tone(520, 0.08, 'square', 0.1 * v, 340); this.tone(480, 0.1, 'square', 0.08 * v, 300, 0.09); break;
       case 'yelp': this.tone(900, 0.22, 'triangle', 0.12 * v, 260); break;
       case 'crumble': this.noise(0.5, 0.4 * v, 400, 'lowpass'); this.tone(90, 0.4, 'sawtooth', 0.08 * v, 40); break;
@@ -1359,9 +1383,10 @@ class Pig {
   }
   damage(a, src) {
     if (this.dead || this.inHouse) return;
-    if (this.onTower && src) return;
-    this.hp -= a; this.hurtT = 0.3; floatText(this.x, this.y - 34, '-' + Math.round(a), '#ff6b6b', 12); SFX.play('oink', this.x, this.y);
-    for (let i = 0; i < 3; i++) spark(this.x + rnd(-6, 6), this.y - rnd(4, 20), '#ff8fa6');
+    if (this.onTower && src && !(src.def && src.def.ranged)) return;      // na torre só a flecha do lobo arqueiro alcança
+    const [hx, hy] = pigPos(this);
+    this.hp -= a; this.hurtT = 0.3; floatText(hx, hy - 34, '-' + Math.round(a), '#ff6b6b', 12); SFX.play('oink', hx, hy);
+    for (let i = 0; i < 3; i++) spark(hx + rnd(-6, 6), hy - rnd(4, 20), '#ff8fa6');
     if (this.hp <= 0) return this.die();
     if (this.job && this.job.type === 'guard' && src instanceof Wolf) this.job.enemy = src;
   }
@@ -1407,20 +1432,24 @@ class Wolf {
     this.atkT = 0.6; this.dir = 1; this.walkT = 0; this.movingT = 0; this.atkAnim = 0; this.hurtT = 0; this.dead = false; this.deadT = 0; this.state = 'ADVANCING';
   }
   tile() { return { x: clamp(Math.floor(this.x / TILE), 0, MAP_W - 1), y: clamp(Math.floor(this.y / TILE), 0, MAP_H - 1) }; }
-  distTo(t) { return t instanceof Building ? t.distFrom(this.x, this.y) : dist(this.x, this.y, t.x, t.y); }
+  distTo(t) { return t instanceof Building ? t.distFrom(this.x, this.y) : dist(this.x, this.y, ...pigPos(t)); }
   // IA do lobo:
   //  1. Sempre caça o porquinho mais próximo (presa). Se ele estiver dentro de casa ou na torre, o alvo vira essa construção.
   //  2. Ataca a PRIMEIRA coisa que entrar no alcance (porquinho ou construção) e fica travado nela até destruí-la.
   //  3. Cercas e construções no caminho até a presa bloqueiam a passagem: o lobo trava nelas e derruba uma por uma.
   //  Um porquinho que entra no alcance tem preferência sobre uma construção travada.
+  //  O lobo arqueiro (def.ranged) para no alcance e atira; consegue mirar o porquinho que está em cima da torre.
   targetValid(t) {
-    if (t instanceof Pig) return !t.dead && !t.inHouse && !t.onTower;
+    if (t instanceof Pig) return !t.dead && !t.inHouse && (!t.onTower || this.def.ranged);
     return !t.removed && t.complete && !t.ruined && t.bt.attackable;
   }
   firstInRange() {
     const r = this.range + 4;
-    for (const p of G.pigs) if (!p.dead && !p.inHouse && !p.onTower && dist(this.x, this.y, p.x, p.y) <= r) return p;
-    for (const b of G.buildings) if (b.complete && !b.ruined && b.bt.attackable && b.distFrom(this.x, this.y) <= r) return b;
+    for (const p of G.pigs) if (this.targetValid(p) && dist(this.x, this.y, ...pigPos(p)) <= r) return p;
+    for (const b of G.buildings) if (b.complete && !b.ruined && b.bt.attackable && b.distFrom(this.x, this.y) <= r) {
+      if (this.def.ranged && b.operator && !b.operator.dead) continue;   // arqueiro não gasta flecha na torre: mira o porquinho lá em cima
+      return b;
+    }
     return null;
   }
   prey() {                                          // porquinho vivo mais próximo (onde quer que esteja)
@@ -1451,13 +1480,19 @@ class Wolf {
       const t = this.target;
       if (this.distTo(t) <= this.range) {
         this.state = 'ATTACKING'; const tx = t instanceof Building ? clamp(this.x, t.tx * TILE, (t.tx + t.w) * TILE) : t.x; if (Math.abs(tx - this.x) > 2) this.dir = tx < this.x ? -1 : 1;
-        if (this.atkT <= 0) { this.atkT = this.atkInterval; this.atkAnim = 0.3; t.damage(this.dmg, this); SFX.play('bite', this.x, this.y); const k = t.kind === 'pig' ? 'porco' : t.type; G.bites[k] = (G.bites[k] || 0) + 1; }
+        if (this.atkT <= 0) {
+          this.atkT = this.atkInterval * (this.def.ranged ? rnd(0.9, 1.1) : 1); this.atkAnim = 0.3;
+          if (this.def.ranged) { G.projectiles.push(new WolfArrow(this, t)); SFX.play('twang', this.x, this.y); }
+          else { t.damage(this.dmg, this); SFX.play('bite', this.x, this.y); }
+          const k = t.kind === 'pig' ? 'porco' : t.type; G.bites[k] = (G.bites[k] || 0) + 1;
+        }
         return;
       }
       this.state = 'HUNTING'; this.repathT -= dt;
       if (!this.path.length || this.repathT <= 0) {
         this.repathT = t instanceof Pig ? 0.5 : 2;
-        const ok = t instanceof Pig ? this.pathTo({ tx: t.tile().x, ty: t.tile().y }) : this.pathTo({ rect: t.rect });
+        const ts = t instanceof Pig && t.onTower;
+        const ok = t instanceof Pig ? (ts ? this.pathTo({ rect: ts.rect }) : this.pathTo({ tx: t.tile().x, ty: t.tile().y })) : this.pathTo({ rect: t.rect });
         if (!ok) { this.target = null; return; }
       }
       this.step(dt); return;
@@ -1514,6 +1549,35 @@ class Bolt {
       return;
     }
     this.x += dx / d * s; this.y += dy / d * s; this.life -= dt; if (this.life <= 0) this.dead = true;
+  }
+}
+
+// posição de um porquinho no mundo (em cima da torre fica na plataforma)
+function pigPos(p) { return p.onTower ? [p.onTower.cx, p.onTower.bottom - TOWER.platform] : [p.x, p.y]; }
+// Flecha do lobo arqueiro: voa em arco até o alvo; em construção causa metade do dano.
+class WolfArrow {
+  constructor(w, t) {
+    this.owner = w; this.target = t; this.dmg = w.dmg; this.wolf = true;
+    this.x = w.x + w.dir * 10; this.y = w.y - 10; this.px = this.x; this.py = this.y;
+    const [tx, ty] = this.aim(); this.sx = this.x; this.sy = this.y; this.tx = tx; this.ty = ty;
+    this.T = Math.max(0.25, dist(this.x, this.y, tx, ty) / 300); this.t = 0; this.ang = 0; this.dead = false;
+  }
+  aim() {
+    const t = this.target;
+    if (t instanceof Building) return [clamp(this.x, t.tx * TILE + 6, (t.tx + t.w) * TILE - 6), t.bottom - 14];
+    const [x, y] = pigPos(t); return [x, y - 12];
+  }
+  update(dt) {
+    this.px = this.x; this.py = this.y; this.t += dt;
+    if (this.target instanceof Pig && !this.target.dead && !this.target.inHouse) [this.tx, this.ty] = this.aim();
+    const k = Math.min(1, this.t / this.T), arc = Math.sin(k * Math.PI) * Math.min(40, this.T * 60);
+    this.x = lerp(this.sx, this.tx, k); this.y = lerp(this.sy, this.ty, k) - arc;
+    this.ang = Math.atan2(this.y - this.py, this.x - this.px);
+    if (k < 1) return;
+    this.dead = true; const t = this.target;
+    const ok = t instanceof Pig ? !t.dead && !t.inHouse : !t.removed && !t.ruined && t.complete;
+    if (ok) { t.damage(t instanceof Pig ? this.dmg : this.dmg * 0.5, this.owner); SFX.play('hit', this.x, this.y); for (let i = 0; i < 4; i++) spark(this.x, this.y, '#d8c08a'); }
+    else G.particles.push({ x: this.x, y: this.y + 12, vx: 0, vy: 0, life: 3, max: 3, c: '#5a3a1e', s: 3, g: 0, bolt: this.ang });
   }
 }
 
@@ -2143,6 +2207,10 @@ const R = {
     }
     // projéteis
     for (const pr of G.projectiles) {
+      if (pr.wolf) {   // flecha do lobo: madeira escura, ponta de pedra, penas verdes
+        g.save(); g.translate(pr.x, pr.y); g.rotate(pr.ang); g.fillStyle = '#5a3a1e'; g.fillRect(-11, -1, 11, 2); g.fillStyle = '#9aa0aa'; g.fillRect(0, -2, 3, 4); g.fillStyle = '#4f7a3a'; g.fillRect(-12, -3, 3, 2); g.fillRect(-12, 1, 3, 2); g.restore();
+        continue;
+      }
       g.strokeStyle = 'rgba(255,240,200,.45)'; g.lineWidth = 2; g.beginPath(); g.moveTo(pr.px - Math.cos(pr.ang) * 10, pr.py - Math.sin(pr.ang) * 10); g.lineTo(pr.x, pr.y); g.stroke();
       g.save(); g.translate(pr.x, pr.y); g.rotate(pr.ang); g.fillStyle = '#6b4220'; g.fillRect(-12, -1, 12, 2); g.fillStyle = '#e8ecf0'; g.fillRect(0, -2, 4, 4); g.fillStyle = '#e04a3a'; g.fillRect(-13, -3, 3, 2); g.fillRect(-13, 1, 3, 2); g.restore();
     }
