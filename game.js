@@ -23,8 +23,14 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.9 · 03/12/2026';
+const GAME_VERSION = 'v0.10 · 03/12/2026';
 const CHANGELOG = [
+  { v: 'v0.10', d: '03/12/2026', items: [
+    'Cartas com nome e trade-off: cada uma dá um bônus e cobra um custo ligado a ele',
+    'Ex.: Velocista faminto (+20% velocidade, come +1 comida por dia), Treinamento militar (+25% dano, −10% coleta)',
+    '15 cartas: Fúria cega, Pele grossa, Mula de carga, Jardineiro paciente, Mestre de obras…',
+    'Consumo de comida agora é por porquinho (aparece no painel do porquinho e na Vila)',
+  ] },
   { v: 'v0.9', d: '03/12/2026', items: [
     'Árvores, pedras e construções redesenhadas em perspectiva 3/4 (telhados vistos de cima + parede da frente)',
     'Torres com plataforma de tábuas/ameias vistas de cima; cercas, muros e portão com topo visível',
@@ -1051,7 +1057,7 @@ class Pig {
     this.id = NEXT_ID++; this.kind = 'pig'; this.def = def; this.name = def.name; this.home = null;   // casa vem quando for construída
     this.x = tc(tx); this.y = tc(ty);
     this.maxHp = def.hp; this.hp = def.hp; this.speed = def.speed; this.prio = { ...def.prio };
-    this.bon = {}; this.carryCap = CARRY_CAP; this.cards = [];   // melhorias das cartas (roguelike)
+    this.bon = {}; this.carryCap = CARRY_CAP; this.food = FOOD_PER_PIG; this.cards = [];   // melhorias das cartas (roguelike)
     this.state = 'IDLE'; this.job = null; this.path = []; this.goal = null; this.carry = { type: null, amount: 0 };
     this.inHouse = null; this.onTower = null; this.dir = 1; this.walkT = 0; this.animT = 0; this.movingT = 0; this.fxT = 0;
     this.thinkT = 0.3 + Math.random() * 0.6; this.hurtT = 0; this.blinkT = 2 + Math.random() * 3; this.dead = false;
@@ -1712,34 +1718,64 @@ const Waves = {
 };
 
 // ---------- Roguelike: cartas de melhoria depois de cada onda ----------
-const CARD_STATS = [
-  { k: 'speed',  label: 'velocidade de movimento' },
-  { k: 'gather', label: 'velocidade de coleta' },
-  { k: 'build',  label: 'velocidade de construção' },
-  { k: 'repair', label: 'velocidade de reparo' },
-  { k: 'farm',   label: 'agricultura' },
-  { k: 'combat', label: 'dano (besta e corpo a corpo)' },
-  { k: 'hp',     label: 'vida máxima' },
-  { k: 'carry',  label: 'de carga por viagem', flat: true },
+// Cada carta tem um nome, um bônus e um custo ligado a ele (trade-off).
+// v = fração (0.20 = 20%); carry e food são unidades (food = comida a mais que o porquinho come por dia).
+const CARD_STATS = {
+  speed:  'velocidade de movimento',
+  gather: 'velocidade de coleta',
+  build:  'velocidade de construção',
+  repair: 'velocidade de reparo',
+  farm:   'agricultura',
+  combat: 'dano',
+  hp:     'vida máxima',
+  carry:  'carga por viagem',
+  food:   'comida por dia',
+};
+const CARD_DEFS = [
+  { name: 'Velocista faminto',     up: ['speed', 0.20],  down: ['food', 1] },
+  { name: 'Treinamento militar',   up: ['combat', 0.25], down: ['gather', 0.10] },
+  { name: 'Fúria cega',            up: ['combat', 0.35], down: ['hp', 0.15] },
+  { name: 'Pele grossa',           up: ['hp', 0.25],     down: ['speed', 0.10] },
+  { name: 'Barriga cheia',         up: ['hp', 0.35],     down: ['food', 1] },
+  { name: 'Adrenalina',            up: ['speed', 0.15],  down: ['hp', 0.10] },
+  { name: 'Braços de lenhador',    up: ['gather', 0.25], down: ['build', 0.10] },
+  { name: 'Mestre de obras',       up: ['build', 0.25],  down: ['combat', 0.15] },
+  { name: 'Pressa na obra',        up: ['build', 0.20],  down: ['repair', 0.15] },
+  { name: 'Remendo caprichado',    up: ['repair', 0.30], down: ['gather', 0.10] },
+  { name: 'Jardineiro paciente',   up: ['farm', 0.30],   down: ['speed', 0.10] },
+  { name: 'Mão na terra',          up: ['farm', 0.25],   down: ['combat', 0.10] },
+  { name: 'Mula de carga',         up: ['carry', 3],     down: ['speed', 0.15] },
+  { name: 'Mochila reforçada',     up: ['carry', 2],     down: ['food', 1] },
+  { name: 'Coleta afobada',        up: ['gather', 0.30], down: ['carry', 1] },
 ];
-// raridade: comum (+20% em 1 porquinho), rara (+35% em 1), épica (+15% em todos); carga é em unidades
+// raridade: comum (1 porquinho), rara (1 porquinho, bônus ×1.6 com o mesmo custo), épica (todos, bônus ×0.8 e custo ×0.6)
 const CARD_RARITY = [
-  { r: 'comum', name: 'Comum', w: 70, v: 0.20, flat: 2 },
-  { r: 'rara',  name: 'Rara',  w: 22, v: 0.35, flat: 3 },
-  { r: 'epica', name: 'Épica', w: 8,  v: 0.15, flat: 1, all: true },
+  { r: 'comum', name: 'Comum', w: 70, up: 1,   down: 1 },
+  { r: 'rara',  name: 'Rara',  w: 22, up: 1.6, down: 1 },
+  { r: 'epica', name: 'Épica', w: 8,  up: 0.8, down: 0.6, all: true },
 ];
+const CARD_FLAT = { carry: 1, food: 1 };
+function cardEff(k, v, mult) {
+  if (CARD_FLAT[k]) return { k, v: Math.max(1, Math.round(v * mult)) };
+  return { k, v: Math.round(v * mult * 100) / 100 };
+}
+function cardEffText(e, sign) {
+  if (e.k === 'food') return sign > 0 ? `come ${e.v} a menos por dia` : `come +${e.v} comida por dia`;
+  if (e.k === 'carry') return `${sign > 0 ? '+' : '−'}${e.v} ${CARD_STATS.carry}`;
+  return `${sign > 0 ? '+' : '−'}${Math.round(e.v * 100)}% ${CARD_STATS[e.k]}`;
+}
 const Cards = {
   auto: false, hand: [],
   roll() {
     const alive = G.pigs.filter(p => !p.dead), out = [], used = new Set();
-    for (let tries = 0; out.length < 3 && tries < 50; tries++) {
+    for (let tries = 0; out.length < 3 && tries < 60; tries++) {
       let x = Math.random() * 100, rar = CARD_RARITY[0];
       for (const r of CARD_RARITY) { if (x < r.w) { rar = r; break; } x -= r.w; }
-      const st = CARD_STATS[Math.floor(Math.random() * CARD_STATS.length)];
+      const d = CARD_DEFS[Math.floor(Math.random() * CARD_DEFS.length)];
       const pig = rar.all ? null : alive[Math.floor(Math.random() * alive.length)];
-      const key = (pig ? pig.id : 'all') + st.k; if (used.has(key)) continue; used.add(key);
-      const amt = st.flat ? '+' + rar.flat : '+' + Math.round(rar.v * 100) + '%';
-      out.push({ rar, st, pig, amt, text: `${amt} ${st.label}` });
+      if (used.has(d.name)) continue; used.add(d.name);
+      const up = cardEff(d.up[0], d.up[1], rar.up), down = cardEff(d.down[0], d.down[1], rar.down);
+      out.push({ rar, name: d.name, pig, up, down, upTxt: cardEffText(up, 1), downTxt: cardEffText(down, -1) });
     }
     return out;
   },
@@ -1750,26 +1786,32 @@ const Cards = {
     UI.el('cards-title').textContent = `Onda ${n} vencida! Escolha uma carta`;
     UI.el('cards-row').innerHTML = this.hand.map((c, i) => `<button class="rcard ${c.rar.r}" data-act="card" data-i="${i}">
       <div class="rc-rar">${c.rar.name}</div>
+      <div class="rc-name">${c.name}</div>
       ${c.pig ? `<img class="portrait big" src="${portraitOf(c.pig.def.id)}" alt="">` : `<div class="rc-all">${G.pigs.filter(p => !p.dead).map(p => `<img class="portrait" src="${portraitOf(p.def.id)}" alt="">`).join('')}</div>`}
       <div class="rc-who">${c.pig ? c.pig.name : 'Todos os porquinhos'}</div>
-      <div class="rc-amt">${c.amt}</div><div class="rc-txt">${c.st.label}</div></button>`).join('');
+      <div class="rc-up">${c.upTxt}</div><div class="rc-down">${c.downTxt}</div></button>`).join('');
     UI.showScreen('cards'); SFX.play('bell');
+  },
+  apply(p, e, sign) {
+    const k = e.k, v = e.v * sign;
+    if (k === 'carry') p.carryCap = Math.max(1, p.carryCap + v);
+    else if (k === 'food') p.food = Math.max(0, (p.food ?? FOOD_PER_PIG) - v);   // custo = come mais
+    else if (k === 'hp') { const add = Math.round(p.def.hp * v); p.maxHp = Math.max(20, p.maxHp + add); p.hp = Math.min(p.maxHp, Math.max(1, p.hp + add)); }
+    else p.bon[k] = Math.max(0.3, (p.bon[k] || 1) + v);
   },
   pick(i) {
     const c = this.hand[i]; if (!c) return;
     const pigs = c.pig ? [c.pig] : G.pigs.filter(p => !p.dead);
     for (const p of pigs) {
-      const k = c.st.k;
-      if (k === 'carry') p.carryCap += c.rar.flat;
-      else if (k === 'hp') { const add = Math.round(p.def.hp * c.rar.v); p.maxHp += add; p.hp += add; }
-      else p.bon[k] = (p.bon[k] || 1) + c.rar.v;
-      p.cards.push({ r: c.rar.r, t: c.text });
+      this.apply(p, c.up, 1); this.apply(p, c.down, -1);
+      p.cards.push({ r: c.rar.r, t: c.name, tip: `${c.upTxt} · ${c.downTxt}` });
     }
     this.hand = [];
-    if (!this.auto) { UI.showScreen(null); UI.toast(`${c.pig ? c.pig.name : 'Todos'}: ${c.text}!`, 'good'); UI.dirty(); }
+    if (!this.auto) { UI.showScreen(null); UI.toast(`${c.pig ? c.pig.name : 'Todos'}: ${c.name}! (${c.upTxt}, ${c.downTxt})`, 'good'); UI.dirty(); }
     if (G.selected && G.selected.kind === 'pig') UI.dirty();
   },
 };
+const foodNeed = () => G.pigs.reduce((s, p) => s + (p.dead ? 0 : (p.food ?? FOOD_PER_PIG)), 0);
 
 /* =================================== 9. JOGO =================================== */
 const G = {
@@ -1853,7 +1895,7 @@ const Game = {
       for (const p of G.pigs) p.forcedTower = null;           // amanheceu: quem foi mandado para a torre está liberado
       if (G.waveCleared) { G.wave++; G.waveCleared = false; }
       if (G.wave > TOTAL_WAVES) return this.end(true);
-      const need = G.pigs.filter(p => !p.dead).length * FOOD_PER_PIG;
+      const need = foodNeed();
       if (G.res.food >= need) { G.res.food -= need; UI.toast(`Os porquinhos comeram ${need} de comida.`); }
       else { G.res.food = 0; for (const p of G.pigs) if (!p.dead) p.hp = Math.max(10, p.hp - 25); UI.toast('Faltou comida! Os porquinhos acordaram fracos.', 'bad'); }
       UI.banner(`Amanheceu — Dia ${Clock.day}`, 'gold'); SFX.play('bell');
@@ -2513,7 +2555,7 @@ const UI = {
         <div class="kv"><span>Onda</span><b>${Math.min(G.wave, TOTAL_WAVES)} de ${TOTAL_WAVES}</b></div>
         <div class="kv"><span>Lobos derrotados</span><b>${G.kills}</b></div>
         <div class="kv"><span>Porquinhos vivos</span><b>${alive}/3</b></div>
-        <div class="kv"><span>Consumo diário de comida</span><b>${alive * FOOD_PER_PIG} (ao amanhecer)</b></div></div>
+        <div class="kv"><span>Consumo diário de comida</span><b>${foodNeed()} (ao amanhecer)</b></div></div>
         <h3>Construções</h3><div class="inset">
         <div class="kv"><span>Casas de pé</span><b>${G.buildings.filter(houseOk).length}</b></div>
         <div class="kv"><span>Armazéns</span><b>${storagesOk().length}</b></div>
@@ -2533,11 +2575,11 @@ const UI = {
     if (s.kind === 'pig') {
       return `<h2>${s.name} ${close}</h2><div style="display:flex;gap:10px;align-items:center"><img class="portrait big" src="${portraitOf(s.def.id)}" alt="">
         <div style="flex:1"><div><span class="state ${s.state}">${STATE_LABEL[s.state] || s.state}</span> <small class="muted">${s.state}</small></div>
-        ${this.hpBar(s.hp / s.maxHp)}<div class="muted">Vida ${Math.ceil(s.hp)}/${s.maxHp} · Velocidade ${Math.round(s.speed * (s.bon.speed || 1))}</div><div class="muted">${homeText(s)}</div></div></div>
+        ${this.hpBar(s.hp / s.maxHp)}<div class="muted">Vida ${Math.ceil(s.hp)}/${s.maxHp} · Velocidade ${Math.round(s.speed * (s.bon.speed || 1))} · Come ${s.food ?? FOOD_PER_PIG}/dia</div><div class="muted">${homeText(s)}</div></div></div>
         <div class="inset"><div class="kv"><span>Tarefa atual</span><b>${esc(s.taskText())}</b></div>
         ${s.carry.amount ? `<div class="kv"><span>Carregando</span><b>${s.carry.amount} ${RES_NAMES[s.carry.type]}</b></div>` : ''}
         <div class="muted">${s.def.desc}</div>
-        ${s.cards.length ? `<div class="pig-cards"><b>Cartas:</b> ${s.cards.map(c => `<span class="chip ${c.r}">${esc(c.t)}</span>`).join(' ')}</div>` : ''}</div>
+        ${s.cards.length ? `<div class="pig-cards"><b>Cartas:</b> ${s.cards.map(c => `<span class="chip ${c.r}" title="${esc(c.tip || '')}">${esc(c.t)}</span>`).join(' ')}</div>` : ''}</div>
         <h3>Tarefas e prioridades</h3>${TASK_ORDER.map(t => this.prioRow(s, t)).join('')}
         <div class="btnrow"><button class="btn sm ${this.moveMode ? 'on' : ''}" data-act="move" ${s.dead ? 'disabled' : ''}>Mover para…</button><button class="btn sm" data-act="center">Centralizar</button></div>
         <p class="muted">Coletou ${s.stats.gathered} · construiu ${s.stats.built} · reparou ${Math.floor(s.stats.repaired)} · lobos ${s.stats.kills}</p>`;

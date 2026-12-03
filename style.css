@@ -203,3 +203,6 @@ table.matrix td.name { text-align: left; white-space: nowrap; }
 .pig-cards { margin-top: 6px; font-size: 11px; display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
 .pig-cards .chip { background: #4a2c14; border: 1px solid #c9c2b0; border-radius: 4px; padding: 0 4px; }
 .pig-cards .chip.rara { border-color: #5aa8ff; } .pig-cards .chip.epica { border-color: #c77dff; }
+.rc-name { font-size: 17px; color: #ffd966; text-align: center; text-shadow: 0 2px 0 #24150c; line-height: 1.1; }
+.rc-up { font-size: 14px; color: #8fe36b; text-align: center; text-shadow: 1px 1px 0 #24150c; }
+.rc-down { font-size: 13px; color: #ff8a7a; text-align: center; text-shadow: 1px 1px 0 #24150c; }

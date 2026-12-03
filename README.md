@@ -17,7 +17,7 @@ Feito só com HTML5, CSS3, JavaScript puro e Canvas 2D, sem bibliotecas nem buil
 - **Anoitecer (18:00):** o ataque começa na hora. Quem não tem Defesa nem Reparação se abriga em casa; quem não tem casa dorme ao relento na fogueira, exposto. Vencida a onda, o tempo acelera até o amanhecer.
 - **Comida:** a cada amanhecer cada porquinho come 1 comida (3 no total). Faltando comida, eles acordam fracos.
 - **Os lobos já atacam na primeira noite** (1 lobo) e as ondas crescem a cada noite.
-- **Roguelike:** depois de cada onda vencida, escolha 1 de 3 cartas aleatórias de melhoria (ex.: +20% velocidade do Valente, +20% coleta do Esperto). Comuns dão +20% a um porquinho, raras +35% e épicas +15% para todos.
+- **Roguelike:** depois de cada onda vencida, escolha 1 de 3 cartas aleatórias. Cada carta tem nome e um trade-off: um bônus e um custo ligado a ele (ex.: **Velocista faminto** = +20% velocidade e come +1 comida por dia; **Treinamento militar** = +25% dano e −10% coleta). Comuns valem para um porquinho, raras dão bônus 1,6× maior com o mesmo custo e épicas valem para todos.
 - **Lobos:** caçam o porquinho mais próximo e atacam a primeira coisa que entra no alcance. Se o porquinho estiver protegido por cercas (ou dentro de casa/torre), o lobo derruba o que estiver no caminho, uma peça por vez. Ninguém atravessa construções: os porquinhos só passam por uma cerca pelo **Portão**; os lobos precisam derrubá-lo.
 - Defensores sobem nas torres com besta, e quem tem Reparação conserta o que os lobos estragam.
 - **Trocar quem fica na torre:** selecione o porquinho, clique em **Mover para…** e depois na torre. Quem estava lá desce e vai procurar outra tarefa; o escolhido fica na torre até amanhecer.
