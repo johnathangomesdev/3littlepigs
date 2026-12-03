@@ -188,3 +188,18 @@ table.matrix td.name { text-align: left; white-space: nowrap; }
 #changelog { text-align: left; font-size: 12px; font-weight: 600; margin-top: 10px; background: rgba(36,21,12,.35); border: 2px solid #4a2c14; border-radius: 6px; padding: 6px 10px; }
 #changelog ul { margin: 4px 0 0 16px; padding: 0; }
 #changelog li { margin: 1px 0; }
+/* cartas do roguelike */
+#cards-row { display: flex; gap: 14px; justify-content: center; margin: 14px 0 6px; flex-wrap: wrap; }
+.rcard { width: 170px; min-height: 230px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 10px; cursor: pointer;
+  font: 700 14px 'Trebuchet MS', sans-serif; color: #fff6dc; background: linear-gradient(#6b4220, #4a2c14); border: 4px solid #c9c2b0; border-radius: 10px;
+  box-shadow: 0 4px 0 #24150c; transition: transform .12s; }
+.rcard:hover { transform: translateY(-6px) scale(1.04); }
+.rcard.rara { border-color: #5aa8ff; box-shadow: 0 4px 0 #24150c, 0 0 14px #5aa8ff88; }
+.rcard.epica { border-color: #c77dff; box-shadow: 0 4px 0 #24150c, 0 0 18px #c77dffaa; }
+.rc-rar { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; opacity: .85; }
+.rcard.rara .rc-rar { color: #9fd0ff; } .rcard.epica .rc-rar { color: #e2b8ff; }
+.rc-all { display: flex; gap: 2px; } .rc-all .portrait { width: 44px; height: 44px; }
+.rc-who { font-size: 15px; } .rc-amt { font-size: 26px; color: #ffd966; text-shadow: 0 2px 0 #24150c; } .rc-txt { font-size: 13px; text-align: center; }
+.pig-cards { margin-top: 6px; font-size: 11px; display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.pig-cards .chip { background: #4a2c14; border: 1px solid #c9c2b0; border-radius: 4px; padding: 0 4px; }
+.pig-cards .chip.rara { border-color: #5aa8ff; } .pig-cards .chip.epica { border-color: #c77dff; }

@@ -23,8 +23,14 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.5 · 03/12/2026';
+const GAME_VERSION = 'v0.6 · 03/12/2026';
 const CHANGELOG = [
+  { v: 'v0.6', d: '03/12/2026', items: [
+    'Sem noites tranquilas: a 1ª noite já vem com 1 lobo',
+    'Roguelike: depois de cada onda vencida, escolha 1 de 3 cartas aleatórias de melhoria',
+    'Cartas comuns (+20% para um porquinho), raras (+35%) e épicas (+15% para todos)',
+    'O painel do porquinho mostra as cartas que ele ganhou',
+  ] },
   { v: 'v0.5', d: '03/12/2026', items: [
     'Versão do jogo aparece no canto da tela, com esta lista de novidades',
     'Porquinhos não atravessam mais construções, obras nem a fogueira',
@@ -54,7 +60,7 @@ const HOLD_LIMIT = 45;            // segundos presos às 05:30 antes dos lobos r
 const CROSSBOW_COST = { wood: 15, stone: 10 };
 const START_RES = { wood: 0, stone: 0, food: 12 };   // começo humilde: só uma clareira na floresta
 const TOTAL_WAVES = 5;
-const FIRST_WAVE_NIGHT = 3;       // noites 1 e 2 são tranquilas; a onda 1 vem na noite 3
+const FIRST_WAVE_NIGHT = 1;       // a onda 1 (1 lobo) já vem na primeira noite
 const NODE_AMOUNT = { tree: 10, rock: 20 };   // recursos acabam: árvore/pedra esgotada some do mapa
 const CAMP = { tx: 31, ty: 21, w: 2, h: 2 };  // fogueira do acampamento (ponto de entrega e abrigo improvisado)
 const GUARD = { dmg: 9, rate: 0.9, reach: 26, sight: 330, leash: 420 };
@@ -139,10 +145,10 @@ const ENEMY_TYPES = {
   alpha:  { name: 'Lobo Alfa',  hp: 400, dmg: 18, speed: 46, range: 30, atkInterval: 1.4, detect: 170, look: 'white', boss: true, future: true },
 };
 const WAVES = [
+  { hp: 1.00, dmg: 1.0, groups: [{ t: 0, from: 'W', type: 'wolf', n: 1 }] },
   { hp: 1.00, dmg: 1.0, groups: [{ t: 0, from: 'W', type: 'wolf', n: 2 }, { t: 8, from: 'N', type: 'wolf', n: 1 }] },
-  { hp: 1.10, dmg: 1.0, groups: [{ t: 0, from: 'W', type: 'wolf', n: 2 }, { t: 6, from: 'E', type: 'wolf', n: 2 }, { t: 14, from: 'N', type: 'wolf', n: 1 }] },
-  { hp: 1.25, dmg: 1.1, groups: [{ t: 0, from: 'E', type: 'wolf', n: 3 }, { t: 7, from: 'W', type: 'wolf', n: 2 }, { t: 14, from: 'N', type: 'wolf', n: 2 }] },
-  { hp: 1.40, dmg: 1.2, groups: [{ t: 0, from: 'N', type: 'wolf', n: 3 }, { t: 6, from: 'W', type: 'wolf', n: 3 }, { t: 12, from: 'E', type: 'wolf', n: 3 }] },
+  { hp: 1.15, dmg: 1.05, groups: [{ t: 0, from: 'W', type: 'wolf', n: 2 }, { t: 6, from: 'E', type: 'wolf', n: 2 }, { t: 14, from: 'N', type: 'wolf', n: 1 }] },
+  { hp: 1.35, dmg: 1.15, groups: [{ t: 0, from: 'E', type: 'wolf', n: 3 }, { t: 7, from: 'W', type: 'wolf', n: 2 }, { t: 14, from: 'N', type: 'wolf', n: 2 }] },
   { hp: 1.60, dmg: 1.3, groups: [{ t: 0, from: 'W', type: 'wolf', n: 4 }, { t: 5, from: 'E', type: 'wolf', n: 4 }, { t: 10, from: 'N', type: 'wolf', n: 2 }, { t: 16, from: 'N', type: 'wolf', n: 2 }] },
 ];
 
@@ -965,13 +971,14 @@ class Pig {
     this.id = NEXT_ID++; this.kind = 'pig'; this.def = def; this.name = def.name; this.home = null;   // casa vem quando for construída
     this.x = tc(tx); this.y = tc(ty);
     this.maxHp = def.hp; this.hp = def.hp; this.speed = def.speed; this.prio = { ...def.prio };
+    this.bon = {}; this.carryCap = CARRY_CAP; this.cards = [];   // melhorias das cartas (roguelike)
     this.state = 'IDLE'; this.job = null; this.path = []; this.goal = null; this.carry = { type: null, amount: 0 };
     this.inHouse = null; this.onTower = null; this.dir = 1; this.walkT = 0; this.animT = 0; this.movingT = 0; this.fxT = 0;
     this.thinkT = 0.3 + Math.random() * 0.6; this.hurtT = 0; this.blinkT = 2 + Math.random() * 3; this.dead = false;
     this.unreach = new Map(); this.atkCool = 0; this.attackFx = 0; this.repairDebt = 0; this.exitT = 1;
     this.stats = { gathered: 0, built: 0, repaired: 0, kills: 0 };
   }
-  tr(k) { return this.def.trait[k] || 1; }
+  tr(k) { return (this.def.trait[k] || 1) * (this.bon[k] || 1); }
   tile() { return { x: Math.floor(this.x / TILE), y: Math.floor(this.y / TILE) }; }
   face(x) { if (Math.abs(x - this.x) > 2) this.dir = x < this.x ? -1 : 1; }
   pathTo(goal) {
@@ -984,7 +991,7 @@ class Pig {
     const [tx, ty] = this.path[0];
     if (pigCost(tx, ty) === Infinity) { if (!this.goal || !this.pathTo(this.goal)) { this.path = []; return 'fail'; } if (!this.path.length) return 'arrived'; }
     const [nx, ny] = this.path[0], wx = tc(nx), wy = tc(ny), dx = wx - this.x, dy = wy - this.y, d = Math.hypot(dx, dy);
-    const sp = this.speed * dt * (this.hp < this.maxHp * 0.35 ? 0.7 : 1) * (this.carry.amount ? 0.9 : 1);
+    const sp = this.speed * (this.bon.speed || 1) * dt * (this.hp < this.maxHp * 0.35 ? 0.7 : 1) * (this.carry.amount ? 0.9 : 1);
     if (Math.abs(dx) > 0.5) this.dir = dx > 0 ? 1 : -1;
     if (d > 0.5) this.back = dy < -Math.abs(dx) * 0.6;        // indo para cima → de costas
     this.movingT = 0.08; this.walkT += dt;
@@ -1135,7 +1142,7 @@ class Pig {
         SFX.play(j.type === 'wood' ? 'chop' : 'pick', n.cx, n.cy);
         if (n.amount <= 0) depleteNode(n);
       }
-      if (this.carry.amount >= CARRY_CAP || n.amount <= 0) { this.release(); this.job = null; this.startDeliver(); }
+      if (this.carry.amount >= this.carryCap || n.amount <= 0) { this.release(); this.job = null; this.startDeliver(); }
     }
   }
   jobFarm(dt, j) {
@@ -1271,8 +1278,8 @@ class Pig {
       case 'repair': return `Reparar ${t.name} (${Math.floor(t.hp / t.maxHp * 100)}%)`;
       case 'defend': return j.step === 'go' ? 'Indo para a torre' : 'Subindo na torre';
       case 'guard': return j.enemy ? 'Combatendo um lobo' : 'Guardando a praça';
-      case 'wood': return j.step === 'go' ? 'Indo cortar uma árvore' : `Cortando madeira (${this.carry.amount}/${CARRY_CAP})`;
-      case 'stone': return j.step === 'go' ? 'Indo quebrar pedras' : `Quebrando pedra (${this.carry.amount}/${CARRY_CAP})`;
+      case 'wood': return j.step === 'go' ? 'Indo cortar uma árvore' : `Cortando madeira (${this.carry.amount}/${this.carryCap})`;
+      case 'stone': return j.step === 'go' ? 'Indo quebrar pedras' : `Quebrando pedra (${this.carry.amount}/${this.carryCap})`;
       case 'farm': { const a = j.action || farmNeed(t); return j.step === 'go' ? 'Indo para a horta' : (a === 'plant' ? 'Plantando sementes' : a === 'water' ? 'Regando a horta' : 'Colhendo'); }
       case 'deliver': return `Levando ${this.carry.amount} ${RES_NAMES[this.carry.type] || ''} à fogueira`;
       case 'home': return j.injured ? 'Indo se tratar em casa' : 'Voltando para casa';
@@ -1603,6 +1610,66 @@ const Waves = {
   remaining() { return this.active ? this.total - this.killed : 0; },
 };
 
+// ---------- Roguelike: cartas de melhoria depois de cada onda ----------
+const CARD_STATS = [
+  { k: 'speed',  label: 'velocidade de movimento' },
+  { k: 'gather', label: 'velocidade de coleta' },
+  { k: 'build',  label: 'velocidade de construção' },
+  { k: 'repair', label: 'velocidade de reparo' },
+  { k: 'farm',   label: 'agricultura' },
+  { k: 'combat', label: 'dano (besta e corpo a corpo)' },
+  { k: 'hp',     label: 'vida máxima' },
+  { k: 'carry',  label: 'de carga por viagem', flat: true },
+];
+// raridade: comum (+20% em 1 porquinho), rara (+35% em 1), épica (+15% em todos); carga é em unidades
+const CARD_RARITY = [
+  { r: 'comum', name: 'Comum', w: 70, v: 0.20, flat: 2 },
+  { r: 'rara',  name: 'Rara',  w: 22, v: 0.35, flat: 3 },
+  { r: 'epica', name: 'Épica', w: 8,  v: 0.15, flat: 1, all: true },
+];
+const Cards = {
+  auto: false, hand: [],
+  roll() {
+    const alive = G.pigs.filter(p => !p.dead), out = [], used = new Set();
+    for (let tries = 0; out.length < 3 && tries < 50; tries++) {
+      let x = Math.random() * 100, rar = CARD_RARITY[0];
+      for (const r of CARD_RARITY) { if (x < r.w) { rar = r; break; } x -= r.w; }
+      const st = CARD_STATS[Math.floor(Math.random() * CARD_STATS.length)];
+      const pig = rar.all ? null : alive[Math.floor(Math.random() * alive.length)];
+      const key = (pig ? pig.id : 'all') + st.k; if (used.has(key)) continue; used.add(key);
+      const amt = st.flat ? '+' + rar.flat : '+' + Math.round(rar.v * 100) + '%';
+      out.push({ rar, st, pig, amt, text: `${amt} ${st.label}` });
+    }
+    return out;
+  },
+  offer(n) {
+    if (G.over || !G.pigs.some(p => !p.dead)) return;
+    this.hand = this.roll();
+    if (this.auto) return this.pick(Math.floor(Math.random() * this.hand.length));
+    UI.el('cards-title').textContent = `Onda ${n} vencida! Escolha uma carta`;
+    UI.el('cards-row').innerHTML = this.hand.map((c, i) => `<button class="rcard ${c.rar.r}" data-act="card" data-i="${i}">
+      <div class="rc-rar">${c.rar.name}</div>
+      ${c.pig ? `<img class="portrait big" src="${portraitOf(c.pig.def.id)}" alt="">` : `<div class="rc-all">${G.pigs.filter(p => !p.dead).map(p => `<img class="portrait" src="${portraitOf(p.def.id)}" alt="">`).join('')}</div>`}
+      <div class="rc-who">${c.pig ? c.pig.name : 'Todos os porquinhos'}</div>
+      <div class="rc-amt">${c.amt}</div><div class="rc-txt">${c.st.label}</div></button>`).join('');
+    UI.showScreen('cards'); SFX.play('bell');
+  },
+  pick(i) {
+    const c = this.hand[i]; if (!c) return;
+    const pigs = c.pig ? [c.pig] : G.pigs.filter(p => !p.dead);
+    for (const p of pigs) {
+      const k = c.st.k;
+      if (k === 'carry') p.carryCap += c.rar.flat;
+      else if (k === 'hp') { const add = Math.round(p.def.hp * c.rar.v); p.maxHp += add; p.hp += add; }
+      else p.bon[k] = (p.bon[k] || 1) + c.rar.v;
+      p.cards.push({ r: c.rar.r, t: c.text });
+    }
+    this.hand = [];
+    if (!this.auto) { UI.showScreen(null); UI.toast(`${c.pig ? c.pig.name : 'Todos'}: ${c.text}!`, 'good'); UI.dirty(); }
+    if (G.selected && G.selected.kind === 'pig') UI.dirty();
+  },
+};
+
 /* =================================== 9. JOGO =================================== */
 const G = {
   running: false, paused: false, speed: 1, over: false, started: false, time: 0,
@@ -1673,12 +1740,7 @@ const Game = {
         if (!['home', 'repair', 'defend', 'guard'].includes(p.job.type)) { p.abortJob(); p.thinkT = rnd(0, 0.4); }
       }
     } else if (np === 'attack') {
-      if (Clock.day >= FIRST_WAVE_NIGHT) Waves.start(G.wave);
-      else {                                          // noites 1 e 2: só uivos ao longe
-        Clock.ff = true; SFX.play('howl');
-        UI.banner(`Noite tranquila — só uivos ao longe…`, 'blue');
-        UI.toast(`Os lobos atacam a partir da noite ${FIRST_WAVE_NIGHT}. Construam casas antes disso!`);
-      }
+      Waves.start(G.wave);
     } else if (np === 'day') {
       Clock.day++;
       if (G.waveCleared) { G.wave++; G.waveCleared = false; }
@@ -1692,6 +1754,7 @@ const Game = {
   onWaveCleared(n) {
     G.waveCleared = true; Clock.ff = true;
     UI.toast(`Onda ${n} vencida! O sol já vai nascer.`, 'good'); SFX.play('win');
+    if (n < TOTAL_WAVES) Cards.offer(n);
   },
   checkEnd() {
     if (G.over) return;
@@ -2205,6 +2268,7 @@ const UI = {
       case 'play': SFX.init(); if (!G.started || G.over) Game.newGame(); this.showScreen(null); G.running = true; G.paused = false; this.introBanner(); break;
       case 'restart': SFX.init(); Game.newGame(); this.showScreen(null); G.running = true; G.paused = false; this.introBanner(); break;
       case 'resume': this.showScreen(null); G.paused = false; break;
+      case 'card': Cards.pick(+d.i); break;
       case 'tomenu': this.showScreen('start'); G.paused = true; break;
     }
     this.dirty();
@@ -2226,7 +2290,7 @@ const UI = {
   },
   showScreen(s) {
     this.screen = s;
-    for (const k of ['start', 'pause', 'end']) this.el('screen-' + k).classList.toggle('hidden', s !== k);
+    for (const k of ['start', 'pause', 'end', 'cards']) this.el('screen-' + k).classList.toggle('hidden', s !== k);
     if (s === 'pause') G.paused = true;
   },
   showEnd(win, why) {
@@ -2280,7 +2344,7 @@ const UI = {
     const st = this.el('w-state'), ph = Clock.phase, lbl = ph === 'day' ? 'Dia' : ph === 'prep' ? 'Preparação' : 'Ataque';
     if (st.textContent !== lbl) { st.textContent = lbl; st.className = 'badge ' + ph; }
     let info;
-    const calm = Clock.day < FIRST_WAVE_NIGHT;
+    const calm = false;
     if (ph === 'attack') info = Waves.active ? `Lobos restantes: ${Waves.remaining()}` : (calm ? 'Noite tranquila…' : (Clock.ff ? 'Onda vencida! Amanhecendo…' : '—'));
     else if (calm) info = `Lobos só a partir da noite ${FIRST_WAVE_NIGHT}`;
     else info = `Ataque em ${fmtSecs(Clock.untilAttack())} · ${Waves.sizeOf(G.wave)} lobos`;
@@ -2358,10 +2422,11 @@ const UI = {
     if (s.kind === 'pig') {
       return `<h2>${s.name} ${close}</h2><div style="display:flex;gap:10px;align-items:center"><img class="portrait big" src="${portraitOf(s.def.id)}" alt="">
         <div style="flex:1"><div><span class="state ${s.state}">${STATE_LABEL[s.state] || s.state}</span> <small class="muted">${s.state}</small></div>
-        ${this.hpBar(s.hp / s.maxHp)}<div class="muted">Vida ${Math.ceil(s.hp)}/${s.maxHp} · Velocidade ${s.speed}</div><div class="muted">${homeText(s)}</div></div></div>
+        ${this.hpBar(s.hp / s.maxHp)}<div class="muted">Vida ${Math.ceil(s.hp)}/${s.maxHp} · Velocidade ${Math.round(s.speed * (s.bon.speed || 1))}</div><div class="muted">${homeText(s)}</div></div></div>
         <div class="inset"><div class="kv"><span>Tarefa atual</span><b>${esc(s.taskText())}</b></div>
         ${s.carry.amount ? `<div class="kv"><span>Carregando</span><b>${s.carry.amount} ${RES_NAMES[s.carry.type]}</b></div>` : ''}
-        <div class="muted">${s.def.desc}</div></div>
+        <div class="muted">${s.def.desc}</div>
+        ${s.cards.length ? `<div class="pig-cards"><b>Cartas:</b> ${s.cards.map(c => `<span class="chip ${c.r}">${esc(c.t)}</span>`).join(' ')}</div>` : ''}</div>
         <h3>Tarefas e prioridades</h3>${TASK_ORDER.map(t => this.prioRow(s, t)).join('')}
         <div class="btnrow"><button class="btn sm ${this.moveMode ? 'on' : ''}" data-act="move" ${s.dead ? 'disabled' : ''}>Mover para…</button><button class="btn sm" data-act="center">Centralizar</button></div>
         <p class="muted">Coletou ${s.stats.gathered} · construiu ${s.stats.built} · reparou ${Math.floor(s.stats.repaired)} · lobos ${s.stats.kills}</p>`;
@@ -2472,7 +2537,7 @@ function runAutotest(secs, shot) {
     log.push(`[${tag} t=${G.time.toFixed(0)}s] dia ${Clock.day} ${fmtClock(Clock.min)} ${Clock.phase} onda ${G.wave} lobos ${Waves.alive()}/${Waves.remaining()} ${JSON.stringify(locks)} kills ${G.kills} | mad ${G.res.wood} ped ${G.res.stone} com ${G.res.food} | árvores ${G.nodes.filter(n => n.kind === 'tree').length} pedras ${G.nodes.filter(n => n.kind === 'rock').length} | ${houses} | cap ${capOf('wood')}/${capOf('stone')} | obras ${G.buildings.map(b => (b.tier ? b.type[0].toUpperCase() : b.type[0]) + (b.complete ? '' : '*') + (b.upg ? '^' : '')).join('')}\n    ${pigs}`);
   };
   try {
-    UI.act('play', {});
+    UI.act('play', {}); Cards.auto = true;
     // "jogador" de teste: procura um lugar livre perto do ponto pedido e marca a obra quando tiver recursos
     const spot = (type, cx, cy) => { for (let r = 0; r < 8; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.max(Math.abs(i), Math.abs(j)) === r && Build.canPlace(type, cx + i, cy + j)) return { tx: cx + i, ty: cy + j }; return null; };
     const place = (type, cx, cy) => { if (!Build.affordable(BTYPES[type].cost)) return false; const s = spot(type, cx, cy); if (!s) return false; Build.begin(type); Build.pending = [s]; Build.confirm(); Build.cancel(); return true; };

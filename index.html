@@ -60,7 +60,7 @@
       <div class="title">The Three Little Pigs</div>
       <div class="subtitle">Os Três Porquinhos · Demo</div>
       <div id="start-pigs"></div>
-      <p class="lead">Prático, Valente e Esperto começam só com uma fogueira numa clareira da floresta. Dê tarefas e prioridades, corte árvores e quebre pedras (elas acabam!), construa casas, cercas e torres e sobreviva a <b>5 noites</b> de ataques dos lobos.</p>
+      <p class="lead">Prático, Valente e Esperto começam só com uma fogueira numa clareira da floresta. Dê tarefas e prioridades, corte árvores e quebre pedras (elas acabam!), construa casas, cercas e torres e sobreviva a <b>5 noites</b> de ataques dos lobos (já na primeira noite!). A cada onda vencida, escolha uma carta de melhoria.</p>
       <div class="row">
         <button class="btn big" data-act="play">Jogar</button>
         <button class="btn big" data-act="restart">Reiniciar</button>
@@ -86,6 +86,15 @@
         <button class="btn big" data-act="restart">Reiniciar</button>
         <button class="btn big" data-act="tomenu">Tela inicial</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Cartas (roguelike) -->
+  <div id="screen-cards" class="overlay hidden">
+    <div class="card wood">
+      <div class="title sm" id="cards-title">Escolha uma carta</div>
+      <div id="cards-row"></div>
+      <p class="muted">Cada carta melhora os porquinhos até o fim da partida.</p>
     </div>
   </div>
 

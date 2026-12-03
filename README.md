@@ -15,7 +15,8 @@ Feito só com HTML5, CSS3, JavaScript puro e Canvas 2D, sem bibliotecas nem buil
 - **Recursos acabam:** a árvore cortada e a pedra quebrada somem do mapa (não rebrotam).
 - **Dia:** coletam madeira e pedra, constroem casas (palha, madeira, tijolos), hortas, cercas e torres, cuidam das hortas e reparam.
 - **Anoitecer (18:00):** quem não tem Defesa nem Reparação se abriga em casa. Quem não tem casa dorme ao relento na fogueira, exposto.
-- **Noites 1 e 2 são tranquilas.** A partir da **noite 3** os lobos chegam pelas trilhas.
+- **Os lobos já atacam na primeira noite** (1 lobo) e as ondas crescem a cada noite.
+- **Roguelike:** depois de cada onda vencida, escolha 1 de 3 cartas aleatórias de melhoria (ex.: +20% velocidade do Valente, +20% coleta do Esperto). Comuns dão +20% a um porquinho, raras +35% e épicas +15% para todos.
 - **Lobos:** caçam o porquinho mais próximo e atacam a primeira coisa que entra no alcance. Se o porquinho estiver protegido por cercas (ou dentro de casa/torre), o lobo derruba o que estiver no caminho, uma peça por vez. Ninguém atravessa construções: os porquinhos só passam por uma cerca pelo **Portão**; os lobos precisam derrubá-lo.
 - Defensores sobem nas torres com besta, e quem tem Reparação conserta o que os lobos estragam.
 - Sobreviva a **5 ondas**. Você perde se todos os porquinhos forem pegos.
