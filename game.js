@@ -23,8 +23,13 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.6 · 03/12/2026';
+const GAME_VERSION = 'v0.7 · 03/12/2026';
 const CHANGELOG = [
+  { v: 'v0.7', d: '03/12/2026', items: [
+    'Cada porquinho come 1 comida por dia (3 no total)',
+    'O ataque começa assim que anoitece (18:00), sem espera',
+    'Acabou o ataque, o tempo acelera até o amanhecer',
+  ] },
   { v: 'v0.6', d: '03/12/2026', items: [
     'Sem noites tranquilas: a 1ª noite já vem com 1 lobo',
     'Roguelike: depois de cada onda vencida, escolha 1 de 3 cartas aleatórias de melhoria',
@@ -50,10 +55,10 @@ const MAP_W = 64, MAP_H = 44;
 const WORLD_W = MAP_W * TILE, WORLD_H = MAP_H * TILE;
 const T_GRASS = 0, T_PATH = 1, T_PLAZA = 2, T_WATER = 3;
 
-const DAY_START = 6 * 60, NOON = 12 * 60, PREP_START = 18 * 60, ATTACK_START = 20 * 60, NIGHT_HOLD = 5 * 60 + 30;
+const DAY_START = 6 * 60, NOON = 12 * 60, PREP_START = 18 * 60, ATTACK_START = 18 * 60, NIGHT_HOLD = 5 * 60 + 30;   // o ataque começa ao anoitecer (ATTACK_START = PREP_START)
 const MIN_PER_SEC = 4.8;          // minutos de jogo por segundo real (velocidade 1x) → dia ≈ 150 s
 const FF_MIN_PER_SEC = 90;        // avanço rápido até o amanhecer depois de vencer a onda
-const CARRY_CAP = 5, FOOD_HARVEST = 8, FOOD_PER_PIG = 2, FARM_GROW_SECS = 40;
+const CARRY_CAP = 5, FOOD_HARVEST = 8, FOOD_PER_PIG = 1, FARM_GROW_SECS = 40;
 const REPAIR_RATE = 14, HP_PER_WOOD = 15;
 const TOWER = { range: 260, rate: 1.0, dmg: 15, platform: 94 };
 const HOLD_LIMIT = 45;            // segundos presos às 05:30 antes dos lobos restantes fugirem
@@ -1740,6 +1745,12 @@ const Game = {
         if (!['home', 'repair', 'defend', 'guard'].includes(p.job.type)) { p.abortJob(); p.thinkT = rnd(0, 0.4); }
       }
     } else if (np === 'attack') {
+      // anoiteceu: o ataque começa na hora; quem não tem Defesa nem Reparação vai se abrigar
+      UI.toast('Anoiteceu! Porquinhos sem Defesa ou Reparação voltam para casa.');
+      for (const p of G.pigs) {
+        if (p.dead || p.inHouse || p.onTower || !p.job) continue;
+        if (!['home', 'repair', 'defend', 'guard'].includes(p.job.type)) { p.abortJob(); p.thinkT = rnd(0, 0.4); }
+      }
       Waves.start(G.wave);
     } else if (np === 'day') {
       Clock.day++;

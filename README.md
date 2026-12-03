@@ -14,7 +14,8 @@ Feito só com HTML5, CSS3, JavaScript puro e Canvas 2D, sem bibliotecas nem buil
 - **Melhorias (madeira → pedra):** selecione uma construção pronta e clique em **Melhorar**. Cerca vira muro de pedra, torre de madeira vira torre de pedra (com mais alcance), armazém pequeno vira médio e o médio vira grande, de pedra (guarda o dobro), casa de palha vira de madeira e casa de madeira vira de tijolos. Quem faz a obra é um porquinho com Construção.
 - **Recursos acabam:** a árvore cortada e a pedra quebrada somem do mapa (não rebrotam).
 - **Dia:** coletam madeira e pedra, constroem casas (palha, madeira, tijolos), hortas, cercas e torres, cuidam das hortas e reparam.
-- **Anoitecer (18:00):** quem não tem Defesa nem Reparação se abriga em casa. Quem não tem casa dorme ao relento na fogueira, exposto.
+- **Anoitecer (18:00):** o ataque começa na hora. Quem não tem Defesa nem Reparação se abriga em casa; quem não tem casa dorme ao relento na fogueira, exposto. Vencida a onda, o tempo acelera até o amanhecer.
+- **Comida:** a cada amanhecer cada porquinho come 1 comida (3 no total). Faltando comida, eles acordam fracos.
 - **Os lobos já atacam na primeira noite** (1 lobo) e as ondas crescem a cada noite.
 - **Roguelike:** depois de cada onda vencida, escolha 1 de 3 cartas aleatórias de melhoria (ex.: +20% velocidade do Valente, +20% coleta do Esperto). Comuns dão +20% a um porquinho, raras +35% e épicas +15% para todos.
 - **Lobos:** caçam o porquinho mais próximo e atacam a primeira coisa que entra no alcance. Se o porquinho estiver protegido por cercas (ou dentro de casa/torre), o lobo derruba o que estiver no caminho, uma peça por vez. Ninguém atravessa construções: os porquinhos só passam por uma cerca pelo **Portão**; os lobos precisam derrubá-lo.
