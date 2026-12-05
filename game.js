@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.22 · 05/12/2026';
+const GAME_VERSION = 'v0.23 · 05/12/2026';
 const CHANGELOG = [
+  { v: 'v0.23', d: '05/12/2026', items: [
+    'Horta com contorno escuro, igual às outras construções',
+    'Portões de gravetos, madeira e pedra redesenhados com as cores e o contorno das cercas de cada nível (mourões + folha de tábuas/varas; o de pedra tem pilares e lintel)',
+  ] },
   { v: 'v0.22', d: '05/12/2026', items: [
     'Nova construção: Poço. Para regar a horta o porquinho primeiro enche o regador no poço; sem poço a horta seca e para de crescer',
     'A horta agora leva 3 dias de jogo para ficar pronta (rende 45 de comida por colheita; à noite a terra não seca)',
@@ -358,7 +362,7 @@ function mk(A, ax, ay, outline, flash) { return { cv: A.render(outline === undef
 const PROP_IMG = {};
 for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
 for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2',
-  'fence_sticks', 'fence_wood', 'fence_stone', 'gate', 'farm']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
+  'fence_sticks', 'fence_wood', 'fence_stone', 'gate_sticks', 'gate', 'gate_stone', 'farm']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
 // Lagos (arte inteira em PNG, desenhada no chão). ax/ay = canto da imagem em pixels de arte (16 por ladrilho);
 // rows = ladrilhos de água a partir de (tx, ty), medidos na imagem (tools: pond_mask.py).
 const PONDS = [
@@ -2742,7 +2746,7 @@ const R = {
     if (b.type === 'well') return sprite(`well|${dl}`, () => mk(artWell(dl), 15, 35));
     if (b.type === 'tower') return bldSpr('tower' + lv, dl) || sprite(`tower|${lv}|${dl}`, () => mk([artTwigTower, artTower, artStoneTower][lv](dl), 17, 64));
     if (b.type === 'storage') return lv === 0 ? sprite(`storage0|${dl}`, () => mk(artStorageSmall(dl), 16, 34)) : (bldSpr('storage' + lv, dl) || sprite(`storage|${lv}|${dl}`, () => mk(artStorage(lv === 2, dl), 18, 46)));
-    if (b.type === 'gate') { const m = b.complete ? fenceMask(b) : 0; return (lv === 1 && stripSpr('gate', m, dl)) || sprite(`gate|${lv}|${m}|${dl}`, () => mk([artTwigGate, artGate, artStoneGate][lv](m, dl), 8, 22)); }
+    if (b.type === 'gate') { const m = b.complete ? fenceMask(b) : 0; return stripSpr(['gate_sticks', 'gate', 'gate_stone'][lv], m, dl) || sprite(`gate|${lv}|${m}|${dl}`, () => mk([artTwigGate, artGate, artStoneGate][lv](m, dl), 8, 22)); }
     if (b.type === 'fence') { const m = b.complete ? fenceMask(b) : 0; return stripSpr('fence_' + ['sticks', 'wood', 'stone'][lv], m, dl) || sprite(`fence|${lv}|${m}|${dl}`, () => mk([artTwigFence, artFence, artStoneWall][lv](m, dl), 8, 22)); }
     return null;
   },
