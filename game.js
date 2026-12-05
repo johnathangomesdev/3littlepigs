@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.19 · 05/12/2026';
+const GAME_VERSION = 'v0.20 · 05/12/2026';
 const CHANGELOG = [
+  { v: 'v0.20', d: '05/12/2026', items: [
+    'Horta redesenhada em pixel art: canteiro com moldura de tábuas, vazia, brotos, crescendo e cenouras maduras',
+    'Horta sem água: terra clara e rachada e plantas murchas em cada estágio (a terra também fica seca depois da colheita)',
+  ] },
   { v: 'v0.19', d: '05/12/2026', items: [
     'Mover direto: selecione o porquinho e clique no chão, numa construção, árvore ou pedra (sem o botão "Mover para…"); torre armada = sobe nela, casa = se abriga',
     'Saída segura: ao descer da torre ou sair de casa, o porquinho sai pelo lado oposto ao lobo mais perto',
@@ -335,7 +339,7 @@ function mk(A, ax, ay, outline, flash) { return { cv: A.render(outline === undef
 const PROP_IMG = {};
 for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
 for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2',
-  'fence_sticks', 'fence_wood', 'fence_stone', 'gate', 'xbow1', 'xbow2', 'xbow3']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
+  'fence_sticks', 'fence_wood', 'fence_stone', 'gate', 'xbow1', 'xbow2', 'xbow3', 'farm']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
 // Lagos (arte inteira em PNG, desenhada no chão). ax/ay = canto da imagem em pixels de arte (16 por ladrilho);
 // rows = ladrilhos de água a partir de (tx, ty), medidos na imagem (tools: pond_mask.py).
 const PONDS = [
@@ -821,6 +825,13 @@ function artCatapult(fired) {
   return A;
 }
 // ---------- Horta ----------
+// Horta em PNG (assets/buildings/farm.png: 8 quadros 32x32 = vazia, broto, crescendo, madura; molhada e depois seca).
+// Sem a imagem, usa o desenho procedural antigo.
+const FARM_STAGES = ['empty', 'sprout', 'mid', 'ripe'];
+function drawFarmArt(g, stage, dry, x, y) {
+  if (imgReady('farm')) { const i = Math.max(0, FARM_STAGES.indexOf(stage)) + (dry ? 4 : 0); g.drawImage(PROP_IMG.farm, i * 32, 0, 32, 32, x, y, 64, 64); return; }
+  const s = sprite(`farm|${stage}|${!!dry}`, () => mk(artFarm(stage, dry), 0, 0, null)); g.drawImage(s.cv, 1, 1, 32, 32, x, y, 64, 64);
+}
 function artFarm(stage, dry) {
   const A = new PixelArt(32, 32);
   for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
@@ -1307,8 +1318,9 @@ class Building {
     else if (this.type === 'farm' && this.complete) {
       if (this.stage === 'growing') {
         if (!this.dry) { this.growth += dt / FARM_GROW_SECS; this.dryT -= dt; if (this.dryT <= 0) this.dry = true; }
-        if (this.growth >= 1) { this.stage = 'ripe'; this.dry = false; }
-      }
+        if (this.growth >= 1) { this.stage = 'ripe'; this.dry = false; this.dryT = rnd(25, 40); }
+      } else if (this.stage === 'ripe' && !this.dry) { this.dryT -= dt; if (this.dryT <= 0) this.dry = true; }   // só visual: madura esquecida seca
+      else if (this.stage === 'empty' && this.everPlanted) this.dry = true;                                       // depois da colheita a terra fica seca
     } else if (this.type === 'house' && this.complete && !this.ruined && this.style === 'brick') {
       this.smokeT -= dt; if (this.smokeT <= 0) { this.smokeT = 0.5; const p = housePngXY(this) || houseArtXY(this, 35, 2); G.particles.push({ x: p.x + rnd(-2, 2), y: p.y, vx: rnd(-4, 6), vy: -18, life: 2.2, max: 2.2, c: '#d9d9e0', s: 4, g: -2, smoke: true }); }
     }
@@ -1552,7 +1564,7 @@ class Pig {
     if (this.tick(dt, 0.6)) { SFX.play('farm', f.cx, f.cy); dust(this.x + this.dir * 12, this.y + 6); }
     const dur = need === 'plant' ? 3 : need === 'water' ? 2 : 2.5;
     if (j.prog < dur) return;
-    if (need === 'plant') { f.stage = 'growing'; f.growth = 0; f.dry = false; f.dryT = rnd(12, 20); this.finishJob(); }
+    if (need === 'plant') { f.stage = 'growing'; f.growth = 0; f.dry = false; f.everPlanted = true; f.dryT = rnd(12, 20); this.finishJob(); }
     else if (need === 'water') { f.dry = false; f.dryT = rnd(14, 22); for (let i = 0; i < 6; i++) spark(f.cx + rnd(-20, 20), f.cy + rnd(-20, 20), '#7fc4ff'); this.finishJob(); }
     else { f.stage = 'empty'; f.growth = 0; this.carry = { type: 'food', amount: FOOD_HARVEST }; this.release(); this.job = null; this.startDeliver(); }
   }
@@ -2626,9 +2638,9 @@ const R = {
     }
   },
   drawFarm(b) {
-    const g = this.g, stage = b.stage === 'growing' ? (b.growth < 0.4 ? 'sprout' : 'mid') : b.stage, s = sprite(`farm|${stage}|${b.dry}`, () => mk(artFarm(stage, b.dry), 0, 0, null));
+    const g = this.g, stage = b.stage === 'growing' ? (b.growth < 0.4 ? 'sprout' : 'mid') : b.stage;
     if (!b.complete) { g.globalAlpha = 0.45; }
-    g.drawImage(s.cv, 1, 1, 32, 32, b.tx * TILE, b.ty * TILE, 64, 64); g.globalAlpha = 1;
+    drawFarmArt(g, stage, b.dry, b.tx * TILE, b.ty * TILE); g.globalAlpha = 1;
     if (b.complete && b.dry && b.stage === 'growing') this.bubble(b.cx, b.ty * TILE - 4, '💧', '#7fc4ff');
     if (b.complete && b.stage === 'ripe') this.bubble(b.cx, b.ty * TILE - 4, '!', '#ffd23f');
     if (!b.complete) this.drawSiteBits(b);
@@ -2819,7 +2831,7 @@ const R = {
       g.fillStyle = ok ? 'rgba(80,220,90,.35)' : 'rgba(230,60,50,.4)'; g.fillRect(tx * TILE, ty * TILE, bt.w * TILE, bt.h * TILE);
       g.strokeStyle = ok ? '#7dff8a' : '#ff6a5a'; g.lineWidth = 2; g.strokeRect(tx * TILE + 1, ty * TILE + 1, bt.w * TILE - 2, bt.h * TILE - 2);
       g.globalAlpha = alpha;
-      if (type === 'farm') { const s = sprite('farm|empty|false', () => mk(artFarm('empty', false), 0, 0, null)); g.drawImage(s.cv, 1, 1, 32, 32, tx * TILE, ty * TILE, 64, 64); }
+      if (type === 'farm') drawFarmArt(g, 'empty', false, tx * TILE, ty * TILE);
       else { const b = { type: bt.style ? 'house' : type, style: bt.style, ruined: false, dmgLvl: 0, tx, ty, w: bt.w, h: bt.h, complete: false, hp: 1, maxHp: 1, get cx() { return (tx + bt.w / 2) * TILE; } }; const s = this.buildingSprite(b); if (s) drawSpr(g, s, (tx + bt.w / 2) * TILE, (ty + bt.h) * TILE); }
       g.globalAlpha = 1;
       if (type === 'tower') { g.strokeStyle = 'rgba(255,255,255,.35)'; g.setLineDash([6, 6]); g.beginPath(); g.arc((tx + 1) * TILE, (ty + 1) * TILE, BLD_TIERS.tower[0].range, 0, 7); g.stroke(); g.setLineDash([]); }
