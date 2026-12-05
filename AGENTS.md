@@ -35,7 +35,7 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 - **Relógio/ondas:** `Clock` (`Clock.dmin` = minutos de jogo do passo atual), `Waves` (fila de grupos por entrada W/E/N).
 - **Robô:** objeto `Bot` (seção 13b), ligado no painel DEV (F2).
 
-## 4. Sistemas atuais (v0.22)
+## 4. Sistemas atuais (v0.24)
 
 - **Horta e poço:** a horta leva `FARM_GROW_DAYS = 3` dias de jogo (contado por `Clock.dmin`) e rende `FOOD_HARVEST = 45`. Molhada, aguenta `FARM_WET_MIN = [360, 480]` minutos **de dia** (à noite não seca); seca, para de crescer. Regar: `jobFarm` leva o porquinho primeiro ao **Poço** mais perto (`nearestWell`) encher o regador (1,2 s) e depois à horta. Sem poço `farmNeed` não pede rega. Poço: `BTYPES.well` (2×2, 8 madeira + 6 pedra, 120 de vida, atacável), arte `artWell`, ícone `well`.
 - **Armas da torre:** besta (1/2/3 virotes por disparo, cada um num lobo diferente) e catapulta (pedra em arco, dano em área; nível aumenta o raio `CATA.radius`). Estoque `G.wstock = {xbow: [níveis], cata: [níveis]}` — arma guardada mantém o nível. Desenho: `drawTowerTop` → catapulta `artCatapult`; besta `artXbowStand` (cavalete fixo) + `artTowerXbow(n, fired)` (gira para mirar).
@@ -43,6 +43,7 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 - **Movimento por clique:** porquinho selecionado + clique no destino (chão, construção, recurso); torre armada = sobe; casa = abriga. Saída da torre/casa pelo lado oposto ao lobo (`safeExit`).
 - **Lobos:** caçam o porquinho exposto mais perto; abrigado (casa/torre) deixa de ser alvo.
 - **Armazém:** a fogueira não guarda nada; começa com armazém de palha ao lado (`CAMP.tx - 3`).
+- **Coleta (v0.24):** `jobGather` bate (0,75 s por golpe ÷ coleta) até `n.hits` (= `fellHits` = ⌈recurso × `FELL_HITS` 0,6⌉) chegar a 0; `fellNode` remove o nó (`depleteNode`) e cria `Pile`s (`G.piles`, até `PILE_SIZE` 5 cada, no ladrilho e em volta). `jobPickup` (mesmo tipo de tarefa `wood`/`stone`, alvo `kind: 'pile'`, objetivo `inside: true`) pega até `carryCap`, junta o monte vizinho (≤ 2,6 ladrilhos) e chama `startDeliver`. `Tasks.targets` lista montes + árvores/pedras; monte ganha só +250 de pontuação (com +40000 o robô largava as obras para recolher e perdia todas). `Build.canPlace` recusa ladrilho com monte. Arte `artGroundLogs`/`artGroundStones` (cuidado: já existe uma `artLogPile` antiga no arquivo — nome repetido de `function` sobrescreve em silêncio).
 
 ## 5. Robô (`Bot`)
 
@@ -68,3 +69,4 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 - **v0.20/v0.21** (outra sessão): horta em pixel art (`farm.png`, 4 estágios molhada/seca); flores e capim menores.
 - **v0.22:** poço + rega com viagem ao poço (`jobFarm`, `nearestWell`, `farmNeed`); horta em 3 dias de jogo (`Clock.dmin`, `FARM_GROW_DAYS`, `FARM_WET_MIN`, colheita 45, comida inicial 20); Lobo Alfa na 11ª noite (`TOTAL_WAVES = 11`, `WAVES[10]`, armadura/escala/aviso); besta redesenhada no estilo da catapulta (`artTowerXbow`, `artXbowStand`; PNG `xbow1-3` deixou de ser carregado); robô com muralha em volta de tudo e troca de torre no combate (seção 5). Balanceamento medido com o robô: colheita 15→45 porque com a horta lenta a comida ficava baixa, o robô punha todos para cultivar e perdia nas noites 9-10.
 - **v0.23:** horta `farm.png` ganhou o contorno escuro `#24151c` (por dentro, nos 8 quadros). Portões dos 3 níveis viraram PNG gerados por script Python com a paleta exata da cerca do mesmo nível (mourões + folha + mão-francesa; pedra = pilares + lintel + porta de madeira com ferragens) e contorno por fora; `buildingSprite` usa `stripSpr(['gate_sticks','gate','gate_stone'][lv])` e o desenho procedural (`artTwigGate`/`artGate`/`artStoneGate`) fica só de reserva. Motivo: o portão de gravetos procedural era bege-oliva sem contorno ao lado da cerca laranja.
+- **v0.24:** coleta por derrubada + montes no chão (seção 4). Medido: produção de 1 porquinho igual à antiga (madeira 46 × 51 e pedra 40 × 45 em 100 s); robô 1/3 (v0.23 nas mesmas condições 2/3).
