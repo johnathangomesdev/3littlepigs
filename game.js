@@ -23,8 +23,14 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.15 · 05/12/2026';
+const GAME_VERSION = 'v0.16 · 05/12/2026';
 const CHANGELOG = [
+  { v: 'v0.16', d: '05/12/2026', items: [
+    'Arte nova em pixel art para casas (palha, madeira, tijolos), armazéns (pequeno, médio, grande), torres e cercas',
+    'Torre e cerca agora têm 3 níveis: gravetos e palha (barata e frágil) → madeira → pedra',
+    'Besta com melhorias: começa atirando 1 flecha, depois 2 e 3 (em lobos diferentes quando houver); a arte mostra as flechas carregadas',
+    'Bestas guardadas mantêm o nível; ao equipar, a melhor vai para a torre',
+  ] },
   { v: 'v0.15', d: '05/12/2026', items: [
     'A macieira virou uma árvore de outono, com folhas laranjas (sem maçãs)',
   ] },
@@ -103,6 +109,10 @@ const REPAIR_RATE = 14, HP_PER_WOOD = 15;
 const TOWER = { range: 260, rate: 1.0, dmg: 15, platform: 94 };
 const HOLD_LIMIT = 45;            // segundos presos às 05:30 antes dos lobos restantes fugirem
 const CROSSBOW_COST = { wood: 15, stone: 10 };
+// Besta: nível 1 atira 1 flecha; cada melhoria põe mais uma (até 3), em lobos diferentes quando houver.
+const XBOW_MAX = 3;
+const XBOW_UP = { 1: { cost: { wood: 20, stone: 15 } }, 2: { cost: { wood: 30, stone: 30 } } };   // custo para sair do nível N
+const TOWER_RANGE_ADD = [-30, 0, 48];   // gravetos, madeira, pedra
 const START_RES = { wood: 0, stone: 0, food: 12 };   // começo humilde: só uma clareira na floresta
 const TOTAL_WAVES = 10;
 const FIRST_WAVE_NIGHT = 1;       // a onda 1 (1 lobo) já vem na primeira noite
@@ -134,10 +144,10 @@ const STATE_LABEL = {
 };
 
 const BTYPES = {
-  tower:   { name: 'Torre básica', w: 2, h: 2, cost: { wood: 35, stone: 10 }, hp: 240, work: 14, blocks: true, attackable: true, buildable: true, icon: 'tower',
-             desc: 'Plataforma de madeira para 1 defensor. Equipe uma besta para atacar os lobos.' },
-  fence:   { name: 'Cerca básica', w: 1, h: 1, cost: { wood: 4 }, hp: 100, work: 2.5, blocks: true, attackable: true, buildable: true, icon: 'fence',
-             desc: 'Ninguém passa: os lobos precisam derrubá-la. Arraste para desenhar uma linha (deixe um portão).' },
+  tower:   { name: 'Torre de gravetos', w: 2, h: 2, cost: { wood: 18 }, hp: 110, work: 8, blocks: true, attackable: true, buildable: true, icon: 'tower',
+             desc: 'Plataforma de galhos amarrados para 1 defensor. Equipe uma besta para atacar os lobos. Melhore para madeira e depois pedra.' },
+  fence:   { name: 'Cerca de gravetos', w: 1, h: 1, cost: { wood: 2 }, hp: 45, work: 1.5, blocks: true, attackable: true, buildable: true, icon: 'fence',
+             desc: 'Ninguém passa: os lobos precisam derrubá-la. Arraste para desenhar uma linha (deixe um portão). Melhore para madeira e depois pedra.' },
   gate:    { name: 'Portão', w: 1, h: 1, cost: { wood: 6 }, hp: 100, work: 3, blocks: true, attackable: true, buildable: true, icon: 'gate',
              desc: 'Passagem na cerca: os porquinhos atravessam, os lobos precisam derrubá-lo.' },
   farm:    { name: 'Horta', w: 2, h: 2, cost: { wood: 10 }, hp: 80, work: 6, blocks: false, attackable: false, buildable: true, icon: 'farm',
@@ -152,6 +162,8 @@ const CAMP_CAP = { wood: 40, stone: 30, food: 30 };
 const STORAGE_CAPS = [{ wood: 60, stone: 60, food: 30 }, { wood: 150, stone: 150, food: 80 }, { wood: 300, stone: 300, food: 160 }];
 // Melhorias de madeira → pedra (custam recurso e trabalho de um porquinho com Construção).
 const UPGRADES = {
+  fenceWood: { name: 'Cerca de madeira', cost: { wood: 3 },  work: 2,  hp: 100, desc: 'Tábuas e mourões: mais que o dobro da vida.' },
+  towerWood: { name: 'Torre de madeira', cost: { wood: 25, stone: 10 }, work: 10, hp: 240, desc: 'Vigas de madeira: mais resistente e alcance normal.' },
   fence:   { name: 'Muro de pedra',    cost: { stone: 4 },  work: 3,  hp: 260, desc: 'Quase 3× mais resistente.' },
   tower:   { name: 'Torre de pedra',   cost: { stone: 30 }, work: 16, hp: 600, range: 48, desc: 'Muito mais resistente e mais alta: alcance maior.' },
   storage:  { name: 'Armazém médio',  cost: { wood: 30 },  work: 10, hp: 220, desc: 'Galpão de madeira: guarda bem mais.' },
@@ -160,7 +172,12 @@ const UPGRADES = {
   wood:    { name: 'Casa de tijolos',  cost: { stone: 45, wood: 5 }, work: 18, to: 'brick', desc: 'Paredes de tijolo: o lobo sopra e nada.' },
 };
 function upgradeOf(b) { if (!b || b.kind !== 'building') return null; if (b.type === 'house') return UPGRADES[b.style] || null;
-  if (b.type === 'storage') return [UPGRADES.storage, UPGRADES.storage2][b.slv || 0] || null; return b.tier ? null : (UPGRADES[b.type] || null); }
+  if (b.type === 'storage') return [UPGRADES.storage, UPGRADES.storage2][b.slv || 0] || null;
+  if (b.type === 'tower') return [UPGRADES.towerWood, UPGRADES.tower][b.lv || 0] || null;
+  if (b.type === 'fence') return [UPGRADES.fenceWood, UPGRADES.fence][b.lv || 0] || null;
+  return b.tier ? null : (UPGRADES[b.type] || null); }
+// mesmo tipo e mesmo nível (para "Melhorar todas")
+function sameLevel(a, b) { return a.type === b.type && (a.slv || 0) === (b.slv || 0) && (a.lv || 0) === (b.lv || 0); }
 const HOUSE_STYLES = {
   straw: { name: 'Casa de palha',   hp: 120, work: 8,  cost: { wood: 12 },            desc: 'Barata e rápida, mas frágil. Abriga e cura um porquinho.' },
   wood:  { name: 'Casa de madeira', hp: 300, work: 16, cost: { wood: 40 },            desc: 'Abrigo resistente de troncos.' },
@@ -288,10 +305,43 @@ function mk(A, ax, ay, outline, flash) { return { cv: A.render(outline === undef
 // Enquanto a imagem não carrega, propSpr devolve null e o jogo usa o desenho procedural antigo.
 const PROP_IMG = {};
 for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
+for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2',
+  'fence_sticks', 'fence_wood', 'fence_stone', 'gate', 'xbow1', 'xbow2', 'xbow3']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
+const imgReady = n => { const im = PROP_IMG[n]; return !!(im && im.complete && im.naturalWidth); };
 function propSpr(n) {
-  const im = PROP_IMG[n]; if (!im || !im.complete || !im.naturalWidth) return null;
+  if (!imgReady(n)) return null; const im = PROP_IMG[n];
   return sprite('png|' + n, () => ({ cv: im, ax: Math.floor(im.naturalWidth / 2), ay: im.naturalHeight - 2 }));
 }
+// Construção em PNG com dano: rachaduras (dl 1) e buracos (dl 2) desenhados por cima, só onde há pixel.
+function damagedCanvas(im, dl, seed) {
+  const W = im.naturalWidth || im.width, H = im.naturalHeight || im.height, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'); g.drawImage(im, 0, 0); if (!dl) return cv;
+  const D = g.getImageData(0, 0, W, H), d = D.data, r = mulberry32(seed + dl * 101);
+  const solid = (x, y) => x > 1 && y > 1 && x < W - 2 && y < H - 2 && d[(y * W + x) * 4 + 3] > 0 && d[((y - 1) * W + x) * 4 + 3] > 0 && d[((y + 1) * W + x) * 4 + 3] > 0 && d[(y * W + x - 1) * 4 + 3] > 0 && d[(y * W + x + 1) * 4 + 3] > 0;
+  const put = (x, y, c) => { if (!solid(x, y)) return; const i = (y * W + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; };
+  const CR = [42, 26, 20], HOLE = [18, 10, 8], n = Math.round(W * H / 220) * (dl >= 2 ? 2 : 1);
+  for (let k = 0; k < n; k++) { let x = Math.floor(r() * W), y = Math.floor(r() * H); for (let s = 0; s < 5; s++) { put(x, y, CR); x += r() < 0.5 ? 1 : -1; y++; } }
+  if (dl >= 2) for (let k = 0; k < Math.max(2, Math.round(W * H / 500)); k++) { const x = Math.floor(r() * W), y = Math.floor(r() * H); if (!solid(x, y)) continue; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (Math.abs(i) + Math.abs(j) < 2 || r() < 0.4) put(x + i, y + j, HOLE); }
+  g.putImageData(D, 0, 0); return cv;
+}
+function bldSpr(n, dl) {
+  if (!imgReady(n)) return null; const im = PROP_IMG[n];
+  return sprite(`bld|${n}|${dl}`, () => ({ cv: damagedCanvas(im, dl, n.length * 37), ax: Math.floor(im.naturalWidth / 2), ay: im.naturalHeight - 2 }));
+}
+// cercas e portão: tiras com 16 quadros 18×24 (um por máscara de conexão N=1 L=2 S=4 O=8), âncora igual à do desenho antigo
+function stripSpr(n, mask, dl) {
+  if (!imgReady(n)) return null; const im = PROP_IMG[n];
+  return sprite(`strip|${n}|${mask}|${dl}`, () => {
+    const c = document.createElement('canvas'); c.width = 18; c.height = 24; c.getContext('2d').drawImage(im, mask * 18, 0, 18, 24, 0, 0, 18, 24);
+    return { cv: damagedCanvas(c, dl, 7 + mask), ax: 9, ay: 23 };
+  });
+}
+// janelas (luz à noite) e chaminé das casas novas, em pixels do PNG
+const HOUSE_PNG = {
+  straw: { win: [[10, 26, 6, 5], [34, 26, 6, 5]] },
+  wood:  { win: [[11, 30, 5, 5], [34, 30, 5, 5]], chimney: [35, 1] },
+  brick: { win: [[10, 30, 6, 5], [34, 30, 6, 5]], chimney: [35, 1] },
+};
 function drawSpr(g, s, x, y, flip = false, scale = ART) {
   const w = s.cv.width * scale, h = s.cv.height * scale;
   if (flip) { g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(-1, 1); g.drawImage(s.cv, -s.ax * scale, -s.ay * scale, w, h); g.restore(); }
@@ -1037,7 +1087,8 @@ class Building {
     this.cost = type === 'house' ? HOUSE_STYLES[this.style].cost : this.bt.cost;
     this.complete = !!o.complete; this.hp = this.complete ? this.maxHp : 1; this.progress = 0; this.work = type === 'house' ? HOUSE_STYLES[this.style].work : this.bt.work;
     this.removed = false; this.ruined = false; this.reservedBy = null; this.urgent = false; this.shake = 0;
-    this.crossbow = false; this.operator = null; this.cool = 0; this.target = null; this.aim = 0; this.firing = 0;
+    this.crossbow = false; this.xlv = 0; this.lv = 0; this.operator = null;   // xlv: nível da besta (1-3); lv: 0 gravetos, 1 madeira, 2 pedra (torre e cerca)
+    this.cool = 0; this.target = null; this.aim = 0; this.firing = 0;
     this.occupants = []; this.owner = null;
     this.tier = 0; this.slv = 0; this.upg = null;   // slv: tamanho do armazém (0 pequeno, 1 médio, 2 grande);           // 0 = madeira, 1 = pedra; upg = melhoria em andamento
     this.stage = 'empty'; this.growth = 0; this.dry = false; this.dryT = 0;   // horta
@@ -1066,7 +1117,7 @@ class Building {
         if (this.growth >= 1) { this.stage = 'ripe'; this.dry = false; }
       }
     } else if (this.type === 'house' && this.complete && !this.ruined && this.style === 'brick') {
-      this.smokeT -= dt; if (this.smokeT <= 0) { this.smokeT = 0.5; const p = houseArtXY(this, 35, 2); G.particles.push({ x: p.x + rnd(-2, 2), y: p.y, vx: rnd(-4, 6), vy: -18, life: 2.2, max: 2.2, c: '#d9d9e0', s: 4, g: -2, smoke: true }); }
+      this.smokeT -= dt; if (this.smokeT <= 0) { this.smokeT = 0.5; const p = housePngXY(this) || houseArtXY(this, 35, 2); G.particles.push({ x: p.x + rnd(-2, 2), y: p.y, vx: rnd(-4, 6), vy: -18, life: 2.2, max: 2.2, c: '#d9d9e0', s: 4, g: -2, smoke: true }); }
     }
   }
   updateTower(dt) {
@@ -1081,10 +1132,21 @@ class Building {
     this.aim = Math.atan2(this.target.y - 12 - oy, this.target.x - ox); op.dir = this.target.x < this.cx ? -1 : 1;
     if (this.cool <= 0) {
       this.cool = TOWER.rate; this.firing = 0.3;
-      G.projectiles.push(new Bolt(ox + Math.cos(this.aim) * 12, oy + Math.sin(this.aim) * 12, this.target, TOWER.dmg * op.tr('combat'), op));
+      // besta de N flechas: o alvo principal e os outros lobos mais perto no alcance; sobrando flechas, repete os alvos
+      const n = clamp(this.xlv || 1, 1, XBOW_MAX), tg = [this.target];
+      if (n > 1) for (const w of G.wolves.filter(w => !w.dead && !w.flee && w !== this.target && dist(this.cx, this.cy, w.x, w.y) <= range).sort((a, b) => dist(this.cx, this.cy, a.x, a.y) - dist(this.cx, this.cy, b.x, b.y))) { if (tg.length >= n) break; tg.push(w); }
+      for (let i = 0; i < n; i++) {
+        const t = tg[i % tg.length], a = this.aim + (i - (n - 1) / 2) * 0.12;
+        G.projectiles.push(new Bolt(ox + Math.cos(a) * 12, oy + Math.sin(a) * 12, t, TOWER.dmg * op.tr('combat'), op));
+      }
       SFX.play('shoot', ox, oy);
     }
   }
+}
+// boca da chaminé no PNG novo da casa (null se a imagem não carregou ou a casa não tem chaminé)
+function housePngXY(b) {
+  const n = 'house_' + b.style, c = HOUSE_PNG[b.style] && HOUSE_PNG[b.style].chimney; if (!c || !imgReady(n)) return null;
+  const im = PROP_IMG[n]; return { x: b.cx + (c[0] - Math.floor(im.naturalWidth / 2)) * ART, y: b.bottom + (c[1] - (im.naturalHeight - 2)) * ART };
 }
 function houseArtXY(b, px, py) { const x0 = b.cx - 25 * ART, y0 = b.bottom - 61 * ART; return { x: x0 + (px + 1) * ART, y: y0 + (py + 1) * ART }; }
 
@@ -1658,7 +1720,7 @@ function depleteNode(n) {
 }
 function reindexNodes(list) { G.nodes = list; World.ngrid.fill(0); list.forEach((nd, i) => { World.ngrid[World.idx(nd.tx, nd.ty)] = i + 1; }); }
 function farmNeed(f) { if (!f.complete || f.removed) return null; if (f.stage === 'empty') return 'plant'; if (f.stage === 'growing' && f.dry) return 'water'; if (f.stage === 'ripe') return 'harvest'; return null; }
-function towerRange(b) { return TOWER.range + (b.tier ? UPGRADES.tower.range : 0); }
+function towerRange(b) { return TOWER.range + TOWER_RANGE_ADD[b.lv || 0]; }
 // ---------- armazenamento ----------
 function storagesOk() { return G.buildings.filter(b => b.type === 'storage' && b.complete && !b.removed); }
 function capOf(k) { let c = CAMP_CAP[k]; for (const s of storagesOk()) c += STORAGE_CAPS[s.slv || 0][k]; return c; }
@@ -1684,6 +1746,7 @@ function applyUpgrade(b) {
   const d = b.upg.def; b.upg = null;
   if (b.type === 'house') { b.style = d.to; b.name = HOUSE_STYLES[d.to].name; b.maxHp = HOUSE_STYLES[d.to].hp; b.cost = HOUSE_STYLES[d.to].cost; }
   else if (b.type === 'storage') { b.slv = (b.slv || 0) + 1; if (b.slv >= 2) b.tier = 1; b.name = d.name; b.maxHp = d.hp; }
+  else if (b.type === 'tower' || b.type === 'fence') { b.lv = (b.lv || 0) + 1; if (b.lv >= 2) b.tier = 1; b.name = d.name; b.maxHp = d.hp; }
   else { b.tier = 1; b.name = d.name; b.maxHp = d.hp; }
   b.hp = b.maxHp; b.urgent = false;
   for (let i = 0; i < 12; i++) spark(b.cx + rnd(-b.w * 14, b.w * 14), b.bottom - rnd(0, 40), i % 2 ? '#c9ced6' : '#ffe08a');
@@ -1918,7 +1981,7 @@ const foodNeed = () => G.pigs.reduce((s, p) => s + (p.dead ? 0 : (p.food ?? FOOD
 /* =================================== 9. JOGO =================================== */
 const G = {
   running: false, paused: false, speed: 1, over: false, started: false, time: 0,
-  res: { ...START_RES }, crossbows: 1, pigs: [], wolves: [], buildings: [], bmap: new Map(), nodes: [],
+  res: { ...START_RES }, xbows: [1], pigs: [], wolves: [], buildings: [], bmap: new Map(), nodes: [],
   projectiles: [], particles: [], texts: [], graves: [], torches: [], guardPosts: [],
   wave: 1, waveCleared: false, kills: 0, selected: null, camp: null, msgT: {},
   msgOnce(key, msg, kind) { if ((this.msgT[key] || 0) > this.time) return; this.msgT[key] = this.time + 6; UI.toast(msg, kind); },
@@ -1927,7 +1990,7 @@ const Game = {
   newGame() {
     NEXT_ID = 1; SPR.forEach((v, k) => { if (k.startsWith('pig|') || k.startsWith('wolf|')) SPR.delete(k); });
     Object.assign(G, {
-      running: false, paused: false, speed: 1, over: false, time: 0, res: { ...START_RES }, crossbows: 1,
+      running: false, paused: false, speed: 1, over: false, time: 0, res: { ...START_RES }, xbows: [1],
       pigs: [], wolves: [], buildings: [], bmap: new Map(), nodes: [], projectiles: [], particles: [], texts: [], graves: [], torches: [],
       wave: 1, waveCleared: false, kills: 0, selected: null, msgT: {}, bites: {},
     });
@@ -2093,23 +2156,34 @@ const Actions = {
   equip(t) {
     if (t.crossbow) return;
     if (!t.complete) { UI.toast('Termine a construção da torre primeiro.', 'bad'); return; }
-    if (G.crossbows > 0) G.crossbows--;
+    let lv = 1;
+    if (G.xbows.length) { const i = G.xbows.indexOf(Math.max(...G.xbows)); lv = G.xbows[i]; G.xbows.splice(i, 1); }   // usa a melhor guardada
     else if (Build.affordable(CROSSBOW_COST)) { for (const k in CROSSBOW_COST) G.res[k] -= CROSSBOW_COST[k]; UI.toast('Uma nova besta foi fabricada.'); }
     else { UI.toast(`Sem bestas no armazém. Fabricar custa ${costText(CROSSBOW_COST)}.`, 'bad'); SFX.play('bad'); return; }
-    t.crossbow = true; SFX.play('build');
+    t.crossbow = true; t.xlv = lv; SFX.play('build');
     if (!G.pigs.some(p => !p.dead && p.prio.defend > 0)) UI.toast('Besta instalada! Ligue a tarefa Defesa em algum porquinho para operá-la.', 'bad');
     else UI.toast('Besta instalada! O defensor sobe na torre ao anoitecer.', 'good');
     UI.dirty();
   },
   unequip(t) {
     if (!t.crossbow) return;
-    t.crossbow = false; G.crossbows++;
+    t.crossbow = false; G.xbows.push(t.xlv || 1); t.xlv = 0;
     if (t.operator && t.operator.onTower === t) t.operator.dismount();
     UI.toast('Besta removida e guardada no armazém.'); UI.dirty();
   },
+  upgradeXbow(t) {
+    const lv = t.xlv || 1, up = XBOW_UP[lv];
+    if (!t.crossbow || !up) return false;
+    if (!Build.affordable(up.cost)) { UI.toast(`Recursos insuficientes: precisa de ${costText(up.cost)}.`, 'bad'); SFX.play('bad'); return false; }
+    for (const k in up.cost) G.res[k] -= up.cost[k];
+    t.xlv = lv + 1; SFX.play('build');
+    for (let i = 0; i < 8; i++) spark(t.cx + rnd(-10, 10), t.bottom - TOWER.platform - rnd(10, 30), i % 2 ? '#c9ced6' : '#ffe08a');
+    UI.toast(`Besta melhorada: agora atira ${t.xlv} flechas!`, 'good'); UI.dirty();
+    return true;
+  },
   upgrade(b, all) {
     const d = upgradeOf(b); if (!d) return;
-    const list = all ? G.buildings.filter(o => o.type === b.type && (o.slv || 0) === (b.slv || 0) && o.complete && !o.ruined && !o.upg && upgradeOf(o)) : [b];
+    const list = all ? G.buildings.filter(o => sameLevel(o, b) && o.complete && !o.ruined && !o.upg && upgradeOf(o)) : [b];
     let n = 0; for (const o of list) if (startUpgrade(o)) n++;
     if (!n) { UI.toast(b.upg ? 'Essa melhoria já está em andamento.' : `Recursos insuficientes: precisa de ${costText(d.cost)}.`, 'bad'); SFX.play('bad'); return; }
     SFX.play('build');
@@ -2122,7 +2196,7 @@ const Actions = {
     if (b.occupants.length) { UI.toast('Tem porquinho dentro da casa!', 'bad'); return; }
     const frac = b.complete ? 0.5 : 1; let back = [];
     for (const k in b.cost) { const v = Math.floor(b.cost[k] * frac); G.res[k] += v; if (v) back.push(`${v} ${RES_NAMES[k]}`); }
-    if (b.crossbow) { G.crossbows++; b.crossbow = false; }
+    if (b.crossbow) { G.xbows.push(b.xlv || 1); b.crossbow = false; }
     removeBuilding(b);
     UI.toast(`${b.complete ? 'Demolido' : 'Obra cancelada'}. Devolvido: ${back.join(', ') || 'nada'}.`);
   },
@@ -2295,14 +2369,14 @@ const R = {
     const g = this.g, bob = Math.sin(this.t * 4) * 2; g.fillStyle = '#24151c'; g.fillRect(x - 8, y - 16 + bob, 16, 14); g.fillStyle = col; g.fillRect(x - 6, y - 14 + bob, 12, 10);
     g.fillStyle = '#24151c'; g.font = 'bold 10px Trebuchet MS'; g.textAlign = 'center'; g.fillText(txt === '💧' ? '~' : txt, x, y - 6 + bob); g.textAlign = 'start';
   },
-  houseSprite(b) { const dl = b.complete ? b.dmgLvl : 0; return b.ruined ? sprite('ruins' + b.style, () => mk(artRuins(b.style), 24, 30)) : sprite(`house|${b.style}|${dl}`, () => mk(artHouse(b.style, dl), 24, 60)); },
+  houseSprite(b) { const dl = b.complete ? b.dmgLvl : 0; return b.ruined ? sprite('ruins' + b.style, () => mk(artRuins(b.style), 24, 30)) : (bldSpr('house_' + b.style, dl) || sprite(`house|${b.style}|${dl}`, () => mk(artHouse(b.style, dl), 24, 60))); },
   buildingSprite(b) {
     if (b.type === 'house') return this.houseSprite(b);
-    const dl = b.complete ? b.dmgLvl : 0, st = b.tier ? 1 : 0;
-    if (b.type === 'tower') return sprite(`tower|${st}|${dl}`, () => mk(st ? artStoneTower(dl) : artTower(dl), 17, 64));
-    if (b.type === 'storage') { const lv = b.slv || 0; return lv === 0 ? sprite(`storage0|${dl}`, () => mk(artStorageSmall(dl), 16, 34)) : sprite(`storage|${lv - 1}|${dl}`, () => mk(artStorage(lv - 1, dl), 18, 46)); }
-    if (b.type === 'gate') { const m = b.complete ? fenceMask(b) : 0; return sprite(`gate|${m}|${dl}`, () => mk(artGate(m, dl), 8, 22)); }
-    if (b.type === 'fence') { const m = b.complete ? fenceMask(b) : 0; return sprite(`fence|${st}|${m}|${dl}`, () => mk(st ? artStoneWall(m, dl) : artFence(m, dl), 8, 22)); }
+    const dl = b.complete ? b.dmgLvl : 0, st = b.tier ? 1 : 0, lv = b.lv || 0;
+    if (b.type === 'tower') return bldSpr('tower' + lv, dl) || sprite(`tower|${st}|${dl}`, () => mk(st ? artStoneTower(dl) : artTower(dl), 17, 64));
+    if (b.type === 'storage') { const sl = b.slv || 0; return bldSpr('storage' + sl, dl) || (sl === 0 ? sprite(`storage0|${dl}`, () => mk(artStorageSmall(dl), 16, 34)) : sprite(`storage|${sl - 1}|${dl}`, () => mk(artStorage(sl - 1, dl), 18, 46))); }
+    if (b.type === 'gate') { const m = b.complete ? fenceMask(b) : 0; return stripSpr('gate', m, dl) || sprite(`gate|${m}|${dl}`, () => mk(artGate(m, dl), 8, 22)); }
+    if (b.type === 'fence') { const m = b.complete ? fenceMask(b) : 0; return stripSpr('fence_' + ['sticks', 'wood', 'stone'][lv], m, dl) || sprite(`fence|${st}|${m}|${dl}`, () => mk(st ? artStoneWall(m, dl) : artFence(m, dl), 8, 22)); }
     return null;
   },
   drawBuilding(b) {
@@ -2318,7 +2392,11 @@ const R = {
     drawSpr(g, s, sx, sy);
     if (b.type === 'house' && !b.ruined) {
       const d = Clock.darkness();
-      if (d > 0.1) for (const wx of [7, 32]) { const p = houseArtXY(b, wx + 1, 36); g.fillStyle = `rgba(255,214,110,${0.55 + 0.35 * (b.occupants.length ? 1 : 0.4)})`; g.fillRect(p.x, p.y, 14, 12); }
+      if (d > 0.1) {
+        g.fillStyle = `rgba(255,214,110,${0.55 + 0.35 * (b.occupants.length ? 1 : 0.4)})`;
+        if (imgReady('house_' + b.style)) for (const [wx, wy, ww, wh] of HOUSE_PNG[b.style].win) g.fillRect(sx + (wx - s.ax) * ART, sy + (wy - s.ay) * ART, ww * ART, wh * ART);
+        else for (const wx of [7, 32]) { const p = houseArtXY(b, wx + 1, 36); g.fillRect(p.x, p.y, 14, 12); }
+      }
       if (b.occupants.length && Clock.isNight()) { g.fillStyle = '#e8f0ff'; g.font = 'bold 12px Trebuchet MS'; const k = (this.t * 0.8) % 1; g.globalAlpha = 1 - k; g.fillText('z', b.cx + 30 + k * 10, b.ty * TILE - 40 - k * 20); g.globalAlpha = 1; }
     }
     if (b.type === 'tower') this.drawTowerTop(b);
@@ -2327,9 +2405,11 @@ const R = {
     const g = this.g, platY = b.bottom - TOWER.platform, op = b.operator && b.operator.onTower === b ? b.operator : null;
     if (op) this.drawPig(op, b.cx - op.dir * 2, platY);
     if (b.crossbow) {
-      const s = sprite('xbow', () => mk(artCrossbow(), 7, 5));
+      // PNG da besta (1, 2 ou 3 flechas) tem o dobro de detalhe: desenhado em escala 1
+      const xn = 'xbow' + clamp(b.xlv || 1, 1, XBOW_MAX), png = imgReady(xn), sc = png ? 1 : ART;
+      const s = png ? sprite('png|' + xn, () => { const im = PROP_IMG[xn]; return { cv: im, ax: Math.round(im.naturalWidth * 0.4), ay: Math.round(im.naturalHeight / 2) }; }) : sprite('xbow', () => mk(artCrossbow(), 7, 5));
       const x = op ? b.cx + op.dir * 12 : b.cx, y = platY - (op ? 18 : 12), ang = op && b.target ? b.aim : (op ? (op.dir < 0 ? Math.PI : 0) : 0);
-      g.save(); g.translate(x, y); g.rotate(ang); if (Math.cos(ang) < 0) g.scale(1, -1); g.drawImage(s.cv, -s.ax * ART, -s.ay * ART, s.cv.width * ART, s.cv.height * ART); g.restore();
+      g.save(); g.translate(x, y); g.rotate(ang); if (Math.cos(ang) < 0) g.scale(1, -1); g.drawImage(s.cv, -s.ax * sc, -s.ay * sc, s.cv.width * sc, s.cv.height * sc); g.restore();
       if (b.firing > 0.2) { g.fillStyle = '#fff3c0'; g.fillRect(x + Math.cos(ang) * 22 - 2, y + Math.sin(ang) * 22 - 2, 4, 4); }
     }
   },
@@ -2517,6 +2597,7 @@ const UI = {
       case 'prio-cycle': { const p = G.pigs.find(q => q.id === +d.id); if (p) Actions.setPrio(p, d.task, (p.prio[d.task] + 1) % 4); break; }
       case 'equip': if (G.selected) Actions.equip(G.selected); break;
       case 'unequip': if (G.selected) Actions.unequip(G.selected); break;
+      case 'xbowup': if (G.selected) Actions.upgradeXbow(G.selected); break;
       case 'urgent': if (G.selected) Actions.urgent(G.selected); break;
       case 'upgrade': if (G.selected) Actions.upgrade(G.selected, d.all === '1'); break;
       case 'demolish': if (G.selected) Actions.demolish(G.selected); break;
@@ -2603,7 +2684,7 @@ const UI = {
   updateTop() {
     const s = (id, v) => { const e = this.el(id); if (e.textContent !== String(v)) e.textContent = v; };
     for (const k of ['wood', 'stone', 'food']) { const c = capOf(k), v = Math.floor(G.res[k]); s('r-' + k, `${v}/${c}`); this.el('r-' + k).classList.toggle('full', v >= c); }
-    s('r-pigs', `${G.pigs.filter(p => !p.dead).length}/3`); s('r-xbow', G.crossbows);
+    s('r-pigs', `${G.pigs.filter(p => !p.dead).length}/3`); s('r-xbow', G.xbows.length);
     s('c-time', fmtClock(Clock.min)); s('c-period', Clock.period()); s('c-day', Clock.day);
     s('w-num', Math.min(G.wave, TOTAL_WAVES));
     const st = this.el('w-state'), ph = Clock.phase, lbl = ph === 'day' ? 'Dia' : ph === 'prep' ? 'Preparação' : 'Ataque';
@@ -2642,7 +2723,7 @@ const UI = {
         const bt = BTYPES[t];
         return `<div class="build-card ${Build.type === t ? 'on' : ''}" data-act="build" data-type="${t}"><img src="${ICON[bt.icon]}" alt=""><div class="info"><b>${bt.name}</b><small>${bt.desc}</small>${this.costHtml(bt.cost)} <span class="muted">· vida ${bt.hp}</span></div></div>`;
       }).join('') + `<div class="inset"><b>Melhorias</b> <span class="muted">(madeira → pedra)</span><p class="muted">Selecione uma cerca, torre, armazém ou casa pronta e clique em “Melhorar”: cerca vira muro de pedra, torre de madeira vira torre de pedra, palha vira madeira e madeira vira tijolos.</p></div>
-      <div class="inset"><b>Besta</b> <span class="muted">(equipamento da torre)</span><p class="muted">Selecione uma torre pronta e clique em “Equipar besta”. Guardadas: <b>${G.crossbows}</b>. Fabricar outra: ${costText(CROSSBOW_COST)}.</p></div>
+      <div class="inset"><b>Besta</b> <span class="muted">(equipamento da torre)</span><p class="muted">Selecione uma torre pronta e clique em “Equipar besta”. Guardadas: <b>${G.xbows.length}</b>. Fabricar outra: ${costText(CROSSBOW_COST)}.</p></div>
       <p class="muted">Clique no mapa para marcar o local (verde = válido, vermelho = inválido). Cercas: arraste para fazer linhas. <b>Enter</b> ou “Confirmar” cria a obra · <b>Esc</b> cancela. Porquinhos com a tarefa <b>Construção</b> vão até lá e constroem.</p>`;
     }
     if (this.panel === 'pigs') {
@@ -2702,12 +2783,14 @@ const UI = {
       let extra = '';
       if (b.type === 'tower') {
         const op = b.operator && b.operator.onTower === b ? b.operator : null;
-        extra = `<div class="inset"><div class="kv"><span>Besta</span><b class="${b.crossbow ? 'ok' : 'warn'}">${b.crossbow ? 'Equipada' : 'Não equipada'}</b></div>
+        const xl = b.xlv || 1, xup = b.crossbow ? XBOW_UP[xl] : null;
+        extra = `<div class="inset"><div class="kv"><span>Besta</span><b class="${b.crossbow ? 'ok' : 'warn'}">${b.crossbow ? `Nível ${xl} · ${xl} flecha${xl > 1 ? 's' : ''} por disparo` : 'Não equipada'}</b></div>
+          ${xup ? `<div class="kv"><span>Melhorar besta</span><b>→ ${xl + 1} flechas · ${this.costHtml(xup.cost)}</b></div>` : ''}
           <div class="kv"><span>Defensor</span><b>${op ? op.name : (b.operator ? b.operator.name + ' (a caminho)' : '—')}</b></div>
           <div class="kv"><span>Alcance / dano</span><b>${Math.round(towerRange(b) / TILE)} quadros · ${TOWER.dmg}</b></div>
           ${b.crossbow && !G.pigs.some(p => !p.dead && p.prio.defend > 0) ? '<p class="warn">Ninguém tem a tarefa Defesa ligada.</p>' : ''}
           ${b.crossbow && !op ? '<p class="muted">O defensor sobe ao anoitecer ou quando houver lobos. Sem defensor a torre não dispara.</p>' : ''}
-          <div class="btnrow">${b.crossbow ? `<button class="btn sm" data-act="unequip">Remover besta</button>` : `<button class="btn sm green" data-act="equip" ${b.complete ? '' : 'disabled'}>Equipar besta ${G.crossbows > 0 ? `(guardadas: ${G.crossbows})` : `(${costText(CROSSBOW_COST)})`}</button>`}</div></div>`;
+          <div class="btnrow">${b.crossbow ? `${xup ? `<button class="btn sm green" data-act="xbowup" ${Build.affordable(xup.cost) ? '' : 'disabled'}>Melhorar besta</button>` : ''}<button class="btn sm" data-act="unequip">Remover besta</button>` : `<button class="btn sm green" data-act="equip" ${b.complete ? '' : 'disabled'}>Equipar besta ${G.xbows.length > 0 ? `(guardadas: ${G.xbows.length}, melhor nível ${Math.max(...G.xbows)})` : `(${costText(CROSSBOW_COST)})`}</button>`}</div></div>`;
       } else if (b.type === 'storage') {
         extra = `<div class="inset"><div class="kv"><span>Guarda</span><b>+${STORAGE_CAPS[b.slv || 0].wood} madeira · +${STORAGE_CAPS[b.slv || 0].stone} pedra · +${STORAGE_CAPS[b.slv || 0].food} comida</b></div>
           <div class="kv"><span>Estoque total</span><b>${G.res.wood}/${capOf('wood')} mad · ${G.res.stone}/${capOf('stone')} ped · ${G.res.food}/${capOf('food')} com</b></div>
@@ -2724,7 +2807,7 @@ const UI = {
       let upHtml = '';
       if (b.upg) upHtml = `<div class="inset"><div class="kv"><span>Melhoria em andamento</span><b>→ ${b.upg.def.name}</b></div>${this.hpBar(b.upg.progress / b.upg.def.work, 'prog')}<p class="muted">Um porquinho com Construção está trabalhando nisso (só de dia).</p></div>`;
       else if (up && b.complete && !b.ruined) {
-        const same = b.type === 'house' ? [] : G.buildings.filter(o => o !== b && o.type === b.type && (o.slv || 0) === (b.slv || 0) && o.complete && !o.ruined && !o.upg && upgradeOf(o));
+        const same = b.type === 'house' ? [] : G.buildings.filter(o => o !== b && sameLevel(o, b) && o.complete && !o.ruined && !o.upg && upgradeOf(o));
         upHtml = `<div class="inset"><div class="kv"><span>Melhoria</span><b>→ ${up.name}</b></div><p class="muted">${up.desc} Custo: ${this.costHtml(up.cost)}</p>
           <div class="btnrow"><button class="btn sm green" data-act="upgrade" ${Build.affordable(up.cost) ? '' : 'disabled'}>Melhorar</button>${same.length ? `<button class="btn sm" data-act="upgrade" data-all="1">Melhorar todas (${same.length + 1})</button>` : ''}</div></div>`;
       } else if (b.complete && b.tier) upHtml = `<p class="muted">Já é de pedra.</p>`;
@@ -2749,7 +2832,7 @@ const UI = {
     }
     if (s.kind === 'camp') {
       return `<h2><img src="${ICON.storage}" width="26" height="26" alt="">${s.name} ${close}</h2>
-        <div class="inset"><div class="kv"><span>Madeira</span><b>${G.res.wood}/${capOf('wood')}</b></div><div class="kv"><span>Pedra</span><b>${G.res.stone}/${capOf('stone')}</b></div><div class="kv"><span>Comida</span><b>${G.res.food}/${capOf('food')}</b></div><div class="kv"><span>Bestas</span><b>${G.crossbows}</b></div></div>
+        <div class="inset"><div class="kv"><span>Madeira</span><b>${G.res.wood}/${capOf('wood')}</b></div><div class="kv"><span>Pedra</span><b>${G.res.stone}/${capOf('stone')}</b></div><div class="kv"><span>Comida</span><b>${G.res.food}/${capOf('food')}</b></div><div class="kv"><span>Bestas</span><b>${G.xbows.length}</b></div></div>
         <p class="muted">A fogueira guarda pouco (${CAMP_CAP.wood} madeira, ${CAMP_CAP.stone} pedra, ${CAMP_CAP.food} comida). Construa um <b>Armazém</b> para guardar mais. Quem não tem casa dorme ao relento perto do fogo — e fica exposto aos lobos.</p>`;
     }
     return '';
@@ -2917,7 +3000,13 @@ const Bot = {
     for (const h of houses) if (h.complete && !h.ruined && !h.upg && h.style === 'straw') G0.push({ name: 'casa de madeira', cost: UPGRADES.straw.cost, run: () => startUpgrade(h) });
     for (const s of stor) if (s.complete && !s.upg && upgradeOf(s) && (nearCap('wood') || nearCap('stone') || day >= 4)) G0.push({ name: upgradeOf(s).name, cost: upgradeOf(s).cost, run: () => startUpgrade(s) });
     if (farms.length < 3 && day >= 5) G0.push({ name: 'horta 3', cost: BTYPES.farm.cost, run: () => this.place('farm', cx + 5, cy + 6) });
-    for (const t of towers) if (t.complete && !t.tier && !t.upg && day >= 4) G0.push({ name: 'torre de pedra', cost: UPGRADES.tower.cost, run: () => startUpgrade(t) });
+    // torre: gravetos → madeira cedo; madeira → pedra a partir do dia 4
+    for (const t of towers) { const up = upgradeOf(t); if (t.complete && up && !t.upg && day >= ((t.lv || 0) ? 4 : 2)) G0.push({ name: up.name.toLowerCase(), cost: up.cost, run: () => startUpgrade(t) }); }
+    // besta: 2 flechas no dia 4, 3 flechas no dia 6
+    for (const t of towers) { const xl = t.xlv || 1, up = XBOW_UP[xl]; if (t.crossbow && up && day >= 2 + xl * 2) G0.push({ name: `besta de ${xl + 1} flechas`, cost: up.cost, run: () => Actions.upgradeXbow(t) }); }
+    // cercas de gravetos → madeira (todas de uma vez, quando sobra madeira)
+    const weak = this.list('fence').filter(f => f.complete && !f.upg && !(f.lv || 0));
+    if (weak.length && day >= 3 && G.res.wood >= 40) G0.push({ name: 'cercas de madeira', cost: UPGRADES.fenceWood.cost, run: () => { let n = 0; for (const f of weak) if (startUpgrade(f)) n++; return n > 0; } });
     for (const h of houses) if (h.complete && !h.ruined && !h.upg && h.style === 'wood') G0.push({ name: 'casa de tijolos', cost: UPGRADES.wood.cost, run: () => startUpgrade(h) });
     return G0;
   },
@@ -2960,7 +3049,7 @@ const Bot = {
     }
     this.setPrios();
     // bestas: toda torre pronta recebe uma besta
-    for (const t of this.list('tower')) if (t.complete && !t.crossbow && (G.crossbows > 0 || Build.affordable(CROSSBOW_COST))) Actions.equip(t);
+    for (const t of this.list('tower')) if (t.complete && !t.crossbow && (G.xbows.length > 0 || Build.affordable(CROSSBOW_COST))) Actions.equip(t);
     // à noite: reparo urgente no que está apanhando
     for (const b of G.buildings) if (b.complete && !b.removed && b.bt.attackable && !b.ruined) { const low = b.hp < b.maxHp * 0.5; if (low !== !!b.urgent && (low || Clock.phase === 'day')) b.urgent = low; }
     if (Clock.phase !== 'day') return this.setStatus(`Noite: defendendo (${Waves.alive()} lobo(s) vivos).`);
@@ -3042,8 +3131,12 @@ function runAutotest(secs, shot) {
       { at: 40,  f: () => place('hwood', 36, 17) },
       { at: 60,  f: () => place('hstraw', 35, 25) },
       { at: 90,  f: () => place('storage', 35, 20) },
-      { at: 450, f: () => { const t = G.buildings.find(b => b.type === 'tower' && b.complete && !b.tier); return t ? startUpgrade(t) : false; } },
-      { at: 560, f: () => { let n = 0; for (const b of G.buildings) if (b.type === 'fence' && b.complete && !b.tier && !b.upg && startUpgrade(b)) n++; return n > 0; } },
+      // torre e cerca começam de gravetos: primeiro para madeira, depois para pedra (como faria um jogador)
+      { at: 300, f: () => { const t = G.buildings.find(b => b.type === 'tower' && b.complete && !b.lv && !b.upg); return t ? startUpgrade(t) : false; } },
+      { at: 540, f: () => { let n = 0; for (const b of G.buildings) if (b.type === 'fence' && b.complete && !b.lv && !b.upg && startUpgrade(b)) n++; return n > 0; } },
+      { at: 680, f: () => { const t = G.buildings.find(b => b.type === 'tower' && b.complete && !b.lv && !b.upg); return t ? startUpgrade(t) : false; } },
+      { at: 450, f: () => { const t = G.buildings.find(b => b.type === 'tower' && b.complete && !b.tier && !b.upg); return t ? startUpgrade(t) : false; } },
+      { at: 620, f: () => { const fs = G.buildings.filter(b => b.type === 'fence' && b.complete); if (fs.some(b => !b.lv || b.upg)) return false; let n = 0; for (const b of fs) if (b.lv === 1 && startUpgrade(b)) n++; return n > 0; } },
       { at: 600, f: () => { const h = G.buildings.find(b => b.type === 'house' && b.style === 'straw' && b.complete); return h ? startUpgrade(h) : false; } },
       { at: 700, f: () => { const s = G.buildings.find(b => b.type === 'storage' && b.complete && !b.tier); return s ? startUpgrade(s) : false; } },
       { at: 200, f: () => place('farm', 37, 21) },
