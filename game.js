@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.14 · 05/12/2026';
+const GAME_VERSION = 'v0.15 · 05/12/2026';
 const CHANGELOG = [
+  { v: 'v0.15', d: '05/12/2026', items: [
+    'A macieira virou uma árvore de outono, com folhas laranjas (sem maçãs)',
+  ] },
   { v: 'v0.14', d: '05/12/2026', items: [
     'Árvores novas em pixel art: carvalho, pinheiro e macieira',
     'Pedras novas: 3 tipos (com musgo, dupla e rachada), e elas aparecem quebradas depois de meio mineradas',
@@ -746,14 +749,13 @@ function artTree(v) {
     A.ell(15, 37, 6, 1.6, '#3e5a2a');                                                    // sombra/raízes no chão
     A.rect(13, 27, 4, 10, '#7a4a24'); A.rect(13, 27, 1, 10, '#9a6232'); A.rect(16, 27, 1, 10, '#5a361a');
     A.p(12, 36, '#7a4a24'); A.p(17, 36, '#7a4a24'); A.p(11, 37, '#5a361a'); A.p(18, 37, '#5a361a');
-    const dark = v === 2 ? '#24602b' : '#2a6e2e', mid = v === 2 ? '#3b8a3c' : '#43a047', lt = v === 2 ? '#5aa84c' : '#66bb6a', hl = v === 2 ? '#8fd07a' : '#9be08a';
+    const dark = v === 2 ? '#b8400f' : '#2a6e2e', mid = v === 2 ? '#e8700f' : '#43a047', lt = v === 2 ? '#f79a2a' : '#66bb6a', hl = v === 2 ? '#ffc35a' : '#9be08a';   // v2: folhas de outono
     A.ell(15, 16, 14, 12.5, dark);                                                       // base e "barriga" escura
     A.ell(14, 14, 12, 10, mid);
     for (const [x, y, rx, ry] of [[9, 12, 6, 5], [19, 10, 6, 5], [14, 7, 6, 4.5], [20, 17, 5, 4], [8, 18, 4.5, 3.5]]) A.ell(x, y, rx, ry, mid);
     for (const [x, y, rx, ry] of [[9, 10, 3.5, 2.6], [14, 5, 3.5, 2.4], [19, 8, 3, 2.2], [6, 15, 2, 1.6]]) A.ell(x, y, rx, ry, lt);
     for (const [x, y] of [[8, 9], [13, 4], [18, 7], [9, 10]]) A.p(x, y, hl);
     for (let x = 4; x <= 26; x++) if (hash2(x, 1, 7) < 0.5) A.p(x, 27 - Math.round(Math.abs(x - 15) * 0.18), dark);   // borda de baixo recortada
-    if (v === 2) for (const [x, y] of [[8, 16], [20, 13], [14, 19], [23, 19], [11, 9], [18, 4]]) { A.p(x, y, '#e53935'); A.p(x, y - 1, '#ff8a80'); }
   }
   return A;
 }
@@ -1648,7 +1650,7 @@ function pushEntitiesOff(b) {
 // Recurso esgotado some do mapa (não rebrota): o terreno fica livre para andar e construir.
 function depleteNode(n) {
   n.reservedBy = null; n.removed = true;
-  const k = n.kind === 'tree' ? '#3b8a3c' : '#9aa0aa';
+  const k = n.kind === 'tree' ? (n.variant === 2 ? '#e8700f' : '#3b8a3c') : '#9aa0aa';
   for (let i = 0; i < 10; i++) spark(n.cx + rnd(-10, 10), n.cy - rnd(0, n.kind === 'tree' ? 40 : 10), i % 2 ? k : '#c8904f');
   SFX.play('crumble', n.cx, n.cy);
   reindexNodes(G.nodes.filter(x => x !== n));
