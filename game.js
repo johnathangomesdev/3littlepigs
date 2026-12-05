@@ -23,9 +23,9 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.18 · 05/12/2026';
+const GAME_VERSION = 'v0.19 · 05/12/2026';
 const CHANGELOG = [
-  { v: 'v0.18', d: '05/12/2026', items: [
+  { v: 'v0.19', d: '05/12/2026', items: [
     'Mover direto: selecione o porquinho e clique no chão, numa construção, árvore ou pedra (sem o botão "Mover para…"); torre armada = sobe nela, casa = se abriga',
     'Saída segura: ao descer da torre ou sair de casa, o porquinho sai pelo lado oposto ao lobo mais perto',
     'Porquinho que entra em casa ou sobe na torre deixa de ser alvo: o lobo procura o porquinho exposto mais perto',
@@ -33,6 +33,10 @@ const CHANGELOG = [
     'Portão e armazém também têm 3 níveis: palha e gravetos → madeira → pedra',
     'A fogueira não guarda mais nada: o jogo começa com um armazém de palha ao lado dela',
     'Nova arma da torre: Catapulta, que joga pedra com dano em área; as melhorias aumentam a área',
+  ] },
+  { v: 'v0.18', d: '05/12/2026', items: [
+    'Chão redesenhado no estilo das novas artes: grama em manchas de 3 tons, trilhas de terra com borda arredondada e pedrinhas',
+    'Flores (margarida, ranúnculo, rosa, miosótis, papoula) em canteiros e mato (tufos de capim, trevo, samambaia) em pixel art',
   ] },
   { v: 'v0.17', d: '05/12/2026', items: [
     'Lagos redesenhados em pixel art: margem de areia arredondada, barranco, vitórias-régias, taboas e pedras com musgo',
@@ -338,8 +342,12 @@ const PONDS = [
   { img: 'pond0', ax: 72, ay: 488, tx: 5, ty: 32, rows: ['#######.', '########', '########', '..####..'] },
   { img: 'pond1', ax: 820, ay: 104, tx: 52, ty: 7, rows: ['..###.', '######', '######', '######'] },
 ];
-for (const p of PONDS) { const im = new Image(); im.onload = () => { if (World.tiles && World.ground) World.renderGround(); }; im.src = 'assets/props/' + p.img + '.png'; PROP_IMG[p.img] = im; }
-const imgReady = n => { const im = PROP_IMG[n]; return !!(im && im.complete && im.naturalWidth); };// Sorteia onde cada lago fica nesta partida (mantém o desenho; só desloca). Caixa da arte em ladrilhos: de (tx-1, ty-2) até (tx+w, ty+h+2).
+// arte que vai pintada no chão: ao carregar depois do mapa, redesenha o chão
+for (const [n, src] of [...PONDS.map(p => [p.img, 'assets/props/' + p.img + '.png']), ['deco', 'assets/ground/deco.png']]) {
+  const im = new Image(); im.onload = () => { if (World.tiles && World.ground) World.renderGround(); }; im.src = src; PROP_IMG[n] = im;
+}
+const imgReady = n => { const im = PROP_IMG[n]; return !!(im && im.complete && im.naturalWidth); };
+// Sorteia onde cada lago fica nesta partida (mantém o desenho; só desloca). Caixa da arte em ladrilhos: de (tx-1, ty-2) até (tx+w, ty+h+2).
 // Longe da clareira, das trilhas (roadPts) e dos outros lagos; sem lugar livre, fica na posição original.
 function placePonds(R, roadPts) {
   const out = [], box = (p, tx, ty) => ({ x0: tx - 1, y0: ty - 2, x1: tx + p.rows[0].length, y1: ty + p.rows.length + 2 });
@@ -1129,33 +1137,69 @@ const World = {
   renderGround() {
     const AW = MAP_W * 16, AH = MAP_H * 16, cv = document.createElement('canvas'); cv.width = AW; cv.height = AH;
     const g = cv.getContext('2d'), img = g.createImageData(AW, AH), D = img.data;
-    const GR = ['#4f9a3f', '#58a544', '#61af4b', '#6ab952'].map(hexRGB), PA = ['#b0844f', '#b98d58', '#c29661'].map(hexRGB), PL = ['#bd9965', '#c7a36d', '#cfac76'].map(hexRGB);
+    // Chão no estilo das artes do agent-sprite-forge (assets/ground: cores tiradas das amostras geradas):
+    // manchas grandes e chapadas de 3 tons com borda ondulada, terra com borda arredondada e decorações em PNG.
+    const GR = ['#4e8f35', '#569838', '#66ab40', '#7ebd49'].map(hexRGB);          // sombra da mata, escuro, base, claro
+    const PA = ['#b07a46', '#bc8450', '#c58c55', '#d59d61'].map(hexRGB);          // trilha: borda, escuro, base, claro
+    const PL = ['#bc8450', '#c58c55', '#d59d61', '#e0ad70'].map(hexRGB);          // praça (terra batida mais clara)
+    const PEB = hexRGB('#9a8f84'), PEBD = hexRGB('#7d7168');
     const WA = hexRGB('#3f8fd0'), WL = hexRGB('#8cc8f0'), SAND = hexRGB('#d8c68f');
     // com a arte do lago pronta, o chão embaixo dele é grama (a imagem cobre por cima); sem ela, água procedural antiga
     const pondArt = this.ponds.every(p => imgReady(p.img));
-    const tileAt = (x, y) => { const t = (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) ? T_GRASS : this.tiles[y * MAP_W + x]; return pondArt && t === T_WATER ? T_GRASS : t; };
+    const tileAt = (x, y) => { x = clamp(x, 0, MAP_W - 1); y = clamp(y, 0, MAP_H - 1); const t = this.tiles[y * MAP_W + x]; return pondArt && t === T_WATER ? T_GRASS : t; };
+    const isDirt = t => t === T_PATH || t === T_PLAZA;
+    // campo de terra: interpolação bilinear entre os centros dos ladrilhos + ruído = bordas arredondadas e onduladas
+    const dirtField = (px, py) => {
+      const fx = px / 16 - 0.5, fy = py / 16 - 0.5, x0 = Math.floor(fx), y0 = Math.floor(fy), ax = fx - x0, ay = fy - y0;
+      const a = isDirt(tileAt(x0, y0)) ? 1 : 0, b = isDirt(tileAt(x0 + 1, y0)) ? 1 : 0, c = isDirt(tileAt(x0, y0 + 1)) ? 1 : 0, d = isDirt(tileAt(x0 + 1, y0 + 1)) ? 1 : 0;
+      return (a * (1 - ax) + b * ax) * (1 - ay) + (c * (1 - ax) + d * ax) * ay + (vnoise(px / 5, py / 5, 4) - 0.5) * 0.3;
+    };
+    this.dirtField = dirtField;
     for (let py = 0; py < AH; py++) for (let px = 0; px < AW; px++) {
       const tx = px >> 4, ty = py >> 4, t = tileAt(tx, ty), h = hash2(px, py, 1);
       let c;
       const edgeNb = () => { const lx = px & 15, ly = py & 15; let near = null; if (lx < 2) near = tileAt(tx - 1, ty); else if (lx > 13) near = tileAt(tx + 1, ty); if (near === null || near === t) { if (ly < 2) near = tileAt(tx, ty - 1); else if (ly > 13) near = tileAt(tx, ty + 1); } return near; };
+      const f = t === T_WATER ? 0 : dirtField(px, py);
       if (t === T_WATER) { const nb = edgeNb(); c = (nb !== null && nb !== T_WATER) ? SAND : (h < 0.012 ? WL : WA); }
-      else if (t === T_PATH || t === T_PLAZA) {
-        const pal = t === T_PATH ? PA : PL, n = vnoise(px / 6, py / 6, 3); c = pal[Math.min(2, Math.floor(n * 3))];
-        const nb = edgeNb(); if (nb === T_GRASS && h < 0.45) c = GR[1];
-        if (h > 0.985) c = hexRGB('#8d8478');
+      else if (f > 0.5) {
+        // praça ou trilha: o tipo do ladrilho (ou do vizinho de terra, na borda arredondada que entra na grama)
+        let tt = t; if (!isDirt(tt)) { const lx = (px & 15) < 8 ? -1 : 1, ly = (py & 15) < 8 ? -1 : 1; tt = [tileAt(tx + lx, ty), tileAt(tx, ty + ly), tileAt(tx + lx, ty + ly)].find(isDirt) || T_PATH; }
+        const pal = tt === T_PATH ? PA : PL, n = vnoise(px / 22, py / 22, 3) * 0.7 + vnoise(px / 6, py / 6, 5) * 0.3;
+        c = n < 0.37 ? pal[1] : n > 0.63 ? pal[3] : pal[2];
+        if (f < 0.6) c = pal[0];                                   // contorno escuro da terra sob a borda da grama
+        else { const hl = hash2(px - 1, py, 1), hu = hash2(px, py - 1, 1), hul = hash2(px - 1, py - 1, 1);   // pedrinhas 2x1 com sombra
+          if (h > 0.997 || hl > 0.997) c = PEB; else if (hu > 0.997 || hul > 0.997) c = PEBD; }
       } else {
         const edge = Math.min(tx, ty, MAP_W - 1 - tx, MAP_H - 1 - ty);
-        let n = vnoise(px / 26, py / 26, 1) * 0.65 + vnoise(px / 7, py / 7, 2) * 0.35 - (edge < 5 ? (5 - edge) * 0.05 : 0);
-        c = GR[clamp(Math.floor(n * 4), 0, 3)]; if (h < 0.03) c = GR[0];
+        const n = vnoise(px / 40, py / 40, 1) * 0.8 + vnoise(px / 10, py / 10, 2) * 0.2 -(edge < 5 ? (5 - edge) * 0.06 : 0);
+        c = n < 0.25 ? GR[0] : n < 0.4 ? GR[1] : n > 0.62 ? GR[3] : GR[2];
+        if (f > 0.42) c = GR[1];                                   // grama mais escura encostando na terra
       }
       const i = (py * AW + px) * 4; D[i] = c[0]; D[i + 1] = c[1]; D[i + 2] = c[2]; D[i + 3] = 255;
     }
     g.putImageData(img, 0, 0);
-    const R = mulberry32(77);
-    for (let k = 0; k < 1400; k++) {
-      const px = Math.floor(R() * AW), py = Math.floor(R() * AH); if (this.tiles[(py >> 4) * MAP_W + (px >> 4)] !== T_GRASS) continue;
-      if (R() < 0.55) { g.fillStyle = '#3f7f33'; g.fillRect(px, py, 1, 2); g.fillRect(px + 2, py, 1, 2); g.fillRect(px + 1, py + 1, 1, 2); }
-      else { g.fillStyle = ['#ffffff', '#ffe066', '#ff8fb1', '#9fc8ff'][Math.floor(R() * 4)]; g.fillRect(px, py, 1, 1); g.fillRect(px + 1, py + 1, 1, 1); g.fillRect(px - 1, py + 1, 1, 1); g.fillRect(px, py + 2, 1, 1); g.fillStyle = '#f7c948'; g.fillRect(px, py + 1, 1, 1); }
+    // flores e mato (assets/ground/deco.png: 10 quadros de 18x25, base embaixo no centro):
+    // 0-4 flores (branca, amarela, rosa, azul, papoula), 5-8 tufos de capim e mato, 9 pedrinhas com capim
+    const R = mulberry32(77), deco = imgReady('deco') ? PROP_IMG.deco : null;
+    const grassAt = (px, py) => { const t = tileAt(px >> 4, py >> 4); return t === T_GRASS && dirtField(px, py) < 0.3 && !(this.tiles[(py >> 4) * MAP_W + (px >> 4)] === T_WATER); };
+    if (deco) {
+      for (let k = 0; k < 900; k++) {
+        const px = Math.floor(R() * AW), py = Math.floor(R() * AH), r = R();
+        if (!grassAt(px, py)) continue;
+        // flores em canteiros (onde o ruído é alto), mato espalhado em todo lugar
+        const meadow = vnoise(px / 70, py / 70, 9);
+        let f;
+        if (meadow > 0.58 && r < 0.75) f = Math.floor(vnoise(px / 30, py / 30, 11) * 4.99);   // mesma cor perto uma da outra
+        else if (r < 0.06) f = 4; else if (r < 0.1) f = 9; else f = 5 + Math.floor(R() * 4);
+        if (f <= 4 && meadow <= 0.58 && R() < 0.5) continue;
+        g.drawImage(deco, f * 18, 0, 18, 25, px - 9, py - 24, 18, 25);
+      }
+    } else {
+      for (let k = 0; k < 1400; k++) {
+        const px = Math.floor(R() * AW), py = Math.floor(R() * AH); if (this.tiles[(py >> 4) * MAP_W + (px >> 4)] !== T_GRASS) continue;
+        if (R() < 0.55) { g.fillStyle = '#3f7f33'; g.fillRect(px, py, 1, 2); g.fillRect(px + 2, py, 1, 2); g.fillRect(px + 1, py + 1, 1, 2); }
+        else { g.fillStyle = ['#ffffff', '#ffe066', '#ff8fb1', '#9fc8ff'][Math.floor(R() * 4)]; g.fillRect(px, py, 1, 1); g.fillRect(px + 1, py + 1, 1, 1); g.fillRect(px - 1, py + 1, 1, 1); g.fillRect(px, py + 2, 1, 1); g.fillStyle = '#f7c948'; g.fillRect(px, py + 1, 1, 1); }
+      }
     }
     if (pondArt) for (const p of this.ponds) g.drawImage(PROP_IMG[p.img], p.ax, p.ay);
     this.ground = cv;
