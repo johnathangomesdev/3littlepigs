@@ -8,28 +8,29 @@ Feito só com HTML5, CSS3, JavaScript puro e Canvas 2D, sem bibliotecas nem buil
 
 ## Como jogar
 
-- O jogo começa só com uma **fogueira numa clareira da floresta**: nenhuma construção. Os porquinhos entregam na fogueira o que coletam.
+- O jogo começa com uma **fogueira e um armazém de palha numa clareira da floresta**. O **mapa é sorteado a cada partida**: lagos, curvas das trilhas, grupos de pedras, manchas de carvalho, pinheiro e árvores de outono, quanto cada árvore/pedra rende e para que lado elas ficam (`?seed=N` fixa um mapa).
 - Você não controla os porquinhos diretamente: dá **tarefas** e **prioridades** (Alta / Normal / Baixa / desligada) e eles decidem sozinhos o que fazer.
-- **Armazém:** a fogueira guarda pouco (40 madeira, 30 pedra, 30 comida). Cada armazém guarda mais, e os porquinhos entregam no ponto de entrega mais perto. Com o estoque cheio, ninguém coleta aquele recurso.
-- **Melhorias (madeira → pedra):** selecione uma construção pronta e clique em **Melhorar**. Cerca vira muro de pedra, torre de madeira vira torre de pedra (com mais alcance), armazém pequeno vira médio e o médio vira grande, de pedra (guarda o dobro), casa de palha vira de madeira e casa de madeira vira de tijolos. Quem faz a obra é um porquinho com Construção.
+- **Armazém:** a fogueira não guarda nada; os porquinhos entregam no armazém mais perto. Palha guarda 80 madeira / 60 pedra / 40 comida, madeira 160/150/90 e pedra 320/300/170. Sem nenhum armazém de pé sobra só um cantinho de emergência (15/10/15). Com o estoque cheio, ninguém coleta aquele recurso.
+- **3 níveis (palha e gravetos → madeira → pedra):** torre, cerca, portão e armazém são construídos de gravetos/palha. Selecione um pronto e clique em **Melhorar**: vira de madeira e depois de pedra (mais vida; a torre ganha alcance 220 → 260 → 308 e o armazém guarda mais). Casas: palha → madeira → tijolos. Quem faz a obra é um porquinho com Construção.
 - **Recursos acabam:** a árvore cortada e a pedra quebrada somem do mapa (não rebrotam).
 - **Dia:** coletam madeira e pedra, constroem casas (palha, madeira, tijolos), hortas, cercas e torres, cuidam das hortas e reparam.
 - **Anoitecer (18:00):** o ataque começa na hora. Quem não tem Defesa nem Reparação se abriga em casa; quem não tem casa dorme ao relento na fogueira, exposto. Vencida a onda, o tempo acelera até o amanhecer.
 - **Comida:** a cada amanhecer cada porquinho come 1 comida (3 no total). Faltando comida, eles acordam fracos.
 - **Os lobos já atacam na primeira noite** (1 lobo) e as ondas crescem a cada noite.
 - **Roguelike:** depois de cada onda vencida, escolha 1 de 3 cartas aleatórias. Cada carta tem nome e um trade-off: um bônus e um custo ligado a ele (ex.: **Velocista faminto** = +20% velocidade e come +1 comida por dia; **Treinamento militar** = +25% dano e −10% coleta). Comuns valem para um porquinho, raras dão bônus 1,6× maior com o mesmo custo e épicas valem para todos.
-- **Lobos:** caçam o porquinho mais próximo e atacam a primeira coisa que entra no alcance. Se o porquinho estiver protegido por cercas (ou dentro de casa/torre), o lobo derruba o que estiver no caminho, uma peça por vez. Ninguém atravessa construções: os porquinhos só passam por uma cerca pelo **Portão**; os lobos precisam derrubá-lo.
-- Defensores sobem nas torres com besta, e quem tem Reparação conserta o que os lobos estragam.
-- **Trocar quem fica na torre:** selecione o porquinho, clique em **Mover para…** e depois na torre. Quem estava lá desce e vai procurar outra tarefa; o escolhido fica na torre até amanhecer.
+- **Lobos:** caçam o porquinho **exposto** mais próximo. Porquinho que entra em casa ou sobe na torre deixa de ser alvo e o lobo vai atrás de outro; só quando todos estão abrigados ele ataca o abrigo. Ninguém atravessa construções: cercas no caminho são derrubadas uma peça por vez, e os porquinhos só passam por uma cerca pelo **Portão** (os lobos precisam derrubá-lo).
+- **Armas da torre:** **Besta** (tiro rápido; nível 2 dispara 2 flechas e nível 3 dispara 3, cada uma num lobo diferente) ou **Catapulta** (pedra lenta em arco com dano em área; os níveis aumentam a área). A melhoria da arma é na hora. Defensores sobem nas torres armadas, e quem tem Reparação conserta o que os lobos estragam.
+- **Mover direto:** selecione o porquinho e clique no destino: chão, construção, árvore ou pedra (vale de dia e de noite). Clicar numa **torre armada** manda ele subir (quem estava lá desce); clicar numa **casa** manda ele se abrigar. Clique nele de novo (ou Esc) para soltar.
+- **Saída segura:** ao descer da torre ou sair de casa, o porquinho sai pelo lado oposto ao lobo mais perto.
 - **Moradia:** porquinho sem casa (ou com a casa em ruínas) fica **Sem teto**: −10% em todas as atividades e na velocidade. Casa de palha tira o efeito, casa de madeira dá +5% e casa de tijolos +10%.
-- **Modo DEV** (botão DEV no canto inferior esquerdo ou **F2**): spawna lobos de qualquer tipo (comum, veloz, forte, Alfa, arqueiro), em quantidade e entrada escolhidas ou com um clique no mapa; atalhos (+100 recursos, pular para a noite, matar lobos, 5x/10x) e o **Robô**, que joga sozinho: ajusta prioridades por papel (Prático constrói, Valente defende, Esperto cultiva), constrói casas → horta → torre → armazém → mais torres, equipa bestas, cerca as torres com portão, melhora casas/torres/armazém, abre caminho na floresta até as pedras, manda ferido para casa à noite e escolhe a melhor carta. Em teste sem ajuda venceu 3 de 4 partidas.
+- **Modo DEV** (botão DEV no canto inferior esquerdo ou **F2**): spawna lobos de qualquer tipo (comum, veloz, forte, Alfa, arqueiro), em quantidade e entrada escolhidas ou com um clique no mapa; atalhos (+100 recursos, pular para a noite, matar lobos, 5x/10x) e o **Robô**, que joga sozinho: ajusta prioridades por papel (Prático constrói, Valente defende, Esperto cultiva), constrói casas → horta → torre → armazém → mais torres, equipa bestas e catapultas (e melhora as armas), cerca as torres com portão, melhora casas, torres, cercas, portões e armazém, abre caminho na floresta até as pedras, manda ferido para casa à noite e escolhe a melhor carta. Em teste sem ajuda venceu 3 de 4 partidas.
 - Sobreviva a **10 ondas**. Da onda 6 em diante chegam os **lobos arqueiros**: param a distância (alcance ~150), atiram flechas em arco e acertam até o porquinho em cima da torre (flecha em construção causa metade do dano). Você perde se todos os porquinhos forem pegos.
 
 | Controle | Ação |
 |---|---|
 | WASD / setas | mover a câmera |
 | Roda do mouse | zoom |
-| Clique | selecionar porquinho, construção, lobo ou recurso |
+| Clique | selecionar; com um porquinho selecionado, clique no destino para ele ir |
 | Botão direito / meio + arrastar | mover o mapa |
 | B | menu de construções |
 | Enter / Esc | confirmar / cancelar construção |
