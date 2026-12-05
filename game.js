@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.20 · 05/12/2026';
+const GAME_VERSION = 'v0.21 · 05/12/2026';
 const CHANGELOG = [
+  { v: 'v0.21', d: '05/12/2026', items: [
+    'Flores e tufos de capim do chão menores (pixel art miúda, no tamanho das flores antigas) para combinar com os porquinhos',
+  ] },
   { v: 'v0.20', d: '05/12/2026', items: [
     'Horta redesenhada em pixel art: canteiro com moldura de tábuas, vazia, brotos, crescendo e cenouras maduras',
     'Horta sem água: terra clara e rachada e plantas murchas em cada estágio (a terra também fica seca depois da colheita)',
@@ -1191,10 +1194,11 @@ const World = {
     g.putImageData(img, 0, 0);
     // flores e mato (assets/ground/deco.png: 10 quadros de 18x25, base embaixo no centro):
     // 0-4 flores (branca, amarela, rosa, azul, papoula), 5-8 tufos de capim e mato, 9 pedrinhas com capim
+    // (pixel art miúda feita à mão, 5-7 px, no tamanho das flores antigas: tools/tiny_deco.py)
     const R = mulberry32(77), deco = imgReady('deco') ? PROP_IMG.deco : null;
     const grassAt = (px, py) => { const t = tileAt(px >> 4, py >> 4); return t === T_GRASS && dirtField(px, py) < 0.3 && !(this.tiles[(py >> 4) * MAP_W + (px >> 4)] === T_WATER); };
     if (deco) {
-      for (let k = 0; k < 900; k++) {
+      for (let k = 0; k < 1500; k++) {
         const px = Math.floor(R() * AW), py = Math.floor(R() * AH), r = R();
         if (!grassAt(px, py)) continue;
         // flores em canteiros (onde o ruído é alto), mato espalhado em todo lugar
