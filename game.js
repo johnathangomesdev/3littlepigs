@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.16 · 05/12/2026';
+const GAME_VERSION = 'v0.17 · 05/12/2026';
 const CHANGELOG = [
+  { v: 'v0.17', d: '05/12/2026', items: [
+    'Lagos redesenhados em pixel art: margem de areia arredondada, barranco, vitórias-régias, taboas e pedras com musgo',
+    'A área de água bloqueada agora segue o formato do desenho do lago',
+  ] },
   { v: 'v0.16', d: '05/12/2026', items: [
     'Arte nova em pixel art para casas (palha, madeira, tijolos), armazéns (pequeno, médio, grande), torres e cercas',
     'Torre e cerca agora têm 3 níveis: gravetos e palha (barata e frágil) → madeira → pedra',
@@ -307,6 +311,13 @@ const PROP_IMG = {};
 for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
 for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2',
   'fence_sticks', 'fence_wood', 'fence_stone', 'gate', 'xbow1', 'xbow2', 'xbow3']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
+// Lagos (arte inteira em PNG, desenhada no chão). ax/ay = canto da imagem em pixels de arte (16 por ladrilho);
+// rows = ladrilhos de água a partir de (tx, ty), medidos na imagem (tools: pond_mask.py).
+const PONDS = [
+  { img: 'pond0', ax: 72, ay: 488, tx: 5, ty: 32, rows: ['#######.', '########', '########', '..####..'] },
+  { img: 'pond1', ax: 820, ay: 104, tx: 52, ty: 7, rows: ['..###.', '######', '######', '######'] },
+];
+for (const p of PONDS) { const im = new Image(); im.onload = () => { if (World.tiles && World.ground) World.renderGround(); }; im.src = 'assets/props/' + p.img + '.png'; PROP_IMG[p.img] = im; }
 const imgReady = n => { const im = PROP_IMG[n]; return !!(im && im.complete && im.naturalWidth); };
 function propSpr(n) {
   if (!imgReady(n)) return null; const im = PROP_IMG[n];
@@ -946,8 +957,8 @@ const World = {
     const N = MAP_W * MAP_H, R = mulberry32(seed);
     this.tiles = new Uint8Array(N); this.bgrid = new Int32Array(N); this.ngrid = new Int32Array(N); this.noBuild = new Uint8Array(N);
     const T = this.tiles;
-    const pond = (cx, cy, rx, ry) => { for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) { if (!this.inb(x, y)) continue; const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry; if (dx * dx + dy * dy <= 1) T[this.idx(x, y)] = T_WATER; } };
-    pond(9, 34, 3.6, 2.4); pond(55, 9, 3, 2.2);
+    // lagos: os ladrilhos de água vêm da própria arte (assets/props/pondN.png), para o bloqueio bater com o desenho
+    for (const p of PONDS) p.rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') { const x = p.tx + i, y = p.ty + j; if (this.inb(x, y)) T[this.idx(x, y)] = T_WATER; } });
     const brush = (x, y) => { for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const xx = x + i, yy = y + j; if (this.inb(xx, yy) && T[this.idx(xx, yy)] === T_GRASS) T[this.idx(xx, yy)] = T_PATH; } };
     const road = pts => { for (let k = 0; k < pts.length - 1; k++) { const [x0, y0] = pts[k], [x1, y1] = pts[k + 1], n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let s = 0; s <= n; s++) brush(Math.round(x0 + (x1 - x0) * s / n), Math.round(y0 + (y1 - y0) * s / n)); } };
     const W = [], E = [], Nn = [];
@@ -965,7 +976,9 @@ const World = {
   populate() {
     const R = this.rng;
     const ok = (x, y) => this.inb(x, y) && x > 0 && y > 0 && x < MAP_W - 1 && y < MAP_H - 1 && this.tiles[this.idx(x, y)] === T_GRASS && !this.bgrid[this.idx(x, y)] && !this.ngrid[this.idx(x, y)]
-      && !this.nearType(x, y, 1, T_PATH) && !this.nearType(x, y, 1, T_WATER) && !this.noBuild[this.idx(x, y)];
+      && !this.nearType(x, y, 1, T_PATH) && !this.nearType(x, y, 1, T_WATER) && !this.noBuild[this.idx(x, y)] && !nearPond(x, y);
+    // árvores na frente (embaixo) do lago cobririam a água: deixa a área da arte + 2 linhas abaixo livres
+    function nearPond(x, y) { return PONDS.some(p => { const x0 = Math.floor(p.ax / 16), y0 = Math.floor(p.ay / 16), x1 = p.tx + p.rows[0].length, y1 = p.ty + p.rows.length + 2; return x >= x0 && x <= x1 && y >= y0 && y <= y1; }); }
     // clareira elíptica no centro; fora dela, floresta fechada
     const rr = (x, y) => Math.sqrt(((x + 0.5 - 32) / 1.25) ** 2 + (y + 0.5 - 22) ** 2);
     const camp = (x, y) => x >= CAMP.tx - 2 && x < CAMP.tx + CAMP.w + 2 && y >= CAMP.ty - 2 && y < CAMP.ty + CAMP.h + 2;
@@ -985,9 +998,11 @@ const World = {
     const g = cv.getContext('2d'), img = g.createImageData(AW, AH), D = img.data;
     const GR = ['#4f9a3f', '#58a544', '#61af4b', '#6ab952'].map(hexRGB), PA = ['#b0844f', '#b98d58', '#c29661'].map(hexRGB), PL = ['#bd9965', '#c7a36d', '#cfac76'].map(hexRGB);
     const WA = hexRGB('#3f8fd0'), WL = hexRGB('#8cc8f0'), SAND = hexRGB('#d8c68f');
-    const tileAt = (x, y) => (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) ? T_GRASS : this.tiles[y * MAP_W + x];
+    // com a arte do lago pronta, o chão embaixo dele é grama (a imagem cobre por cima); sem ela, água procedural antiga
+    const pondArt = PONDS.every(p => imgReady(p.img));
+    const tileAt = (x, y) => { const t = (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) ? T_GRASS : this.tiles[y * MAP_W + x]; return pondArt && t === T_WATER ? T_GRASS : t; };
     for (let py = 0; py < AH; py++) for (let px = 0; px < AW; px++) {
-      const tx = px >> 4, ty = py >> 4, t = this.tiles[ty * MAP_W + tx], h = hash2(px, py, 1);
+      const tx = px >> 4, ty = py >> 4, t = tileAt(tx, ty), h = hash2(px, py, 1);
       let c;
       const edgeNb = () => { const lx = px & 15, ly = py & 15; let near = null; if (lx < 2) near = tileAt(tx - 1, ty); else if (lx > 13) near = tileAt(tx + 1, ty); if (near === null || near === t) { if (ly < 2) near = tileAt(tx, ty - 1); else if (ly > 13) near = tileAt(tx, ty + 1); } return near; };
       if (t === T_WATER) { const nb = edgeNb(); c = (nb !== null && nb !== T_WATER) ? SAND : (h < 0.012 ? WL : WA); }
@@ -1009,6 +1024,7 @@ const World = {
       if (R() < 0.55) { g.fillStyle = '#3f7f33'; g.fillRect(px, py, 1, 2); g.fillRect(px + 2, py, 1, 2); g.fillRect(px + 1, py + 1, 1, 2); }
       else { g.fillStyle = ['#ffffff', '#ffe066', '#ff8fb1', '#9fc8ff'][Math.floor(R() * 4)]; g.fillRect(px, py, 1, 1); g.fillRect(px + 1, py + 1, 1, 1); g.fillRect(px - 1, py + 1, 1, 1); g.fillRect(px, py + 2, 1, 1); g.fillStyle = '#f7c948'; g.fillRect(px, py + 1, 1, 1); }
     }
+    if (pondArt) for (const p of PONDS) g.drawImage(PROP_IMG[p.img], p.ax, p.ay);
     this.ground = cv;
   },
 };
