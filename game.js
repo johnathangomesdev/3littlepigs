@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.13 · 03/12/2026';
+const GAME_VERSION = 'v0.14 · 05/12/2026';
 const CHANGELOG = [
+  { v: 'v0.14', d: '05/12/2026', items: [
+    'Árvores novas em pixel art: carvalho, pinheiro e macieira',
+    'Pedras novas: 3 tipos (com musgo, dupla e rachada), e elas aparecem quebradas depois de meio mineradas',
+  ] },
   { v: 'v0.13', d: '03/12/2026', items: [
     'Modo DEV (botão DEV no canto inferior esquerdo ou F2)',
     'Spawnar lobos: escolha o tipo (comum, veloz, forte, Alfa, arqueiro), quantos e de onde, ou solte com um clique no mapa',
@@ -277,6 +281,14 @@ class PixelArt {
 const SPR = new Map();
 function sprite(key, make) { let s = SPR.get(key); if (!s) { s = make(); SPR.set(key, s); } return s; }
 function mk(A, ax, ay, outline, flash) { return { cv: A.render(outline === undefined ? '#24151c' : outline, flash), ax: ax + 1, ay: ay + 1 }; }
+// Sprites prontos em PNG (assets/props, gerados com o agent-sprite-forge): âncora = centro do pé (última linha antes do contorno).
+// Enquanto a imagem não carrega, propSpr devolve null e o jogo usa o desenho procedural antigo.
+const PROP_IMG = {};
+for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
+function propSpr(n) {
+  const im = PROP_IMG[n]; if (!im || !im.complete || !im.naturalWidth) return null;
+  return sprite('png|' + n, () => ({ cv: im, ax: Math.floor(im.naturalWidth / 2), ay: im.naturalHeight - 2 }));
+}
 function drawSpr(g, s, x, y, flip = false, scale = ART) {
   const w = s.cv.width * scale, h = s.cv.height * scale;
   if (flip) { g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(-1, 1); g.drawImage(s.cv, -s.ax * scale, -s.ay * scale, w, h); g.restore(); }
@@ -2261,11 +2273,11 @@ const R = {
   drawNode(n) {
     const g = this.g, x = n.cx + (n.shake > 0 ? Math.sin(n.shake * 60) * 2 : 0);
     if (n.kind === 'tree') {
-      if (n.amount > 0) { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(n.cx, n.ty * TILE + 28, 18, 6, 0, 0, 7); g.fill(); drawSpr(g, sprite('tree' + n.variant, () => mk(artTree(n.variant), 15, 39)), x, n.ty * TILE + TILE - 1); }
+      if (n.amount > 0) { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(n.cx, n.ty * TILE + 28, 18, 6, 0, 0, 7); g.fill(); drawSpr(g, propSpr('tree' + n.variant) || sprite('tree' + n.variant, () => mk(artTree(n.variant), 15, 39)), x, n.ty * TILE + TILE - 1); }
       else drawSpr(g, sprite('stump', () => mk(artStump(), 7, 9)), n.cx, n.ty * TILE + 26);
     } else {
       const big = n.amount > n.max * 0.5;
-      if (n.amount > 0) drawSpr(g, sprite('rock' + (big ? 1 : 0), () => mk(artRock(big), 11, 15)), x, n.ty * TILE + TILE - 2);
+      if (n.amount > 0) drawSpr(g, propSpr('rock' + n.variant + (big ? '' : 's')) || sprite('rock' + (big ? 1 : 0), () => mk(artRock(big), 11, 15)), x, n.ty * TILE + TILE - 2);
       else { g.fillStyle = '#8f949f'; g.fillRect(n.cx - 6, n.cy + 6, 4, 3); g.fillRect(n.cx + 3, n.cy + 8, 3, 2); }
     }
   },
