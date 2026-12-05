@@ -1,0 +1,69 @@
+# The Three Little Pigs — Registro técnico para agentes
+
+Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi alterado/criado/ajustado e **como** (arquivo, função, números), na seção 7.
+
+- Jogo: https://johnathangomesdev.github.io/3littlepigs/ (GitHub Pages; serve a branch `gh-pages`).
+- Repositório: https://github.com/johnathangomesdev/3littlepigs (branch `main`).
+- Idioma do jogo, do código (comentários) e do usuário: português (BR). O usuário dita por voz.
+- HTML5 + CSS + JavaScript puro + Canvas 2D, sem build e sem bibliotecas. Funciona abrindo `index.html` direto.
+
+## 1. Regras de publicação
+
+- **Toda mudança publicada:** aumente `GAME_VERSION` (topo do `game.js`, formato `'v0.NN · DD/MM/AAAA'`), ponha a entrada nova **no topo** do `CHANGELOG` (mesmo arquivo; aparece na tela inicial e no canto), atualize `README.md` se a regra do jogo mudou e acrescente a seção 7 deste arquivo.
+- Publicar: commit em `main`, `git push origin main` e `git push origin main:gh-pages`. Conferir no ar: `https://johnathangomesdev.github.io/3littlepigs/game.js?nc=<aleatório>` deve mostrar a versão nova (o Pages leva ~1 min).
+- **Mais de uma sessão de agente publica neste repositório ao mesmo tempo.** Sempre `git fetch` antes de começar e antes de publicar. Se o remoto andou: faça merge (nunca `push --force`, nunca descarte o trabalho da outra sessão), mantenha as duas mudanças e use uma versão **acima** da maior já publicada. Conflito típico: as linhas do `GAME_VERSION`/`CHANGELOG`.
+- Os arquivos usam CRLF (`core.autocrlf=true`).
+
+## 2. Arquivos
+
+| Arquivo | O que é |
+|---|---|
+| `index.html` | HUD (barra de recursos, relógio, onda `x/11`), menus, telas (início, pausa, cartas, fim), painel DEV. |
+| `style.css` | Visual dos painéis (madeira), botões, toasts. |
+| `game.js` | Todo o jogo (~3700 linhas). Seções numeradas no cabeçalho (1 CONFIG … 14 BOOT). |
+| `assets/props/` | Árvores `tree0-2`, pedras `rock0-2(s)`, lagos `pond0-1` (PNG). |
+| `assets/buildings/` | Casas, torres `tower0-2`, armazéns `storage0-2`, cercas, portão, horta `farm.png` (8 quadros). `xbow1-3.png` não são mais usados (v0.22). |
+| `assets/ground/deco.png` | Flores e capim do chão. |
+
+## 3. Arquitetura do `game.js`
+
+- **Dados (seção 1):** `BTYPES` (construções), `BLD_TIERS` (3 níveis palha/gravetos → madeira → pedra de torre, cerca, portão e armazém), `UPGRADES` (casas), `WEAPONS`/`CATA` (besta e catapulta, `ups` = custo de cada melhoria), `ENEMY_TYPES` e `WAVES` (uma entrada por noite; `TOTAL_WAVES = 11`), `START_RES`, `FOOD_HARVEST`, `FARM_GROW_DAYS`, `FARM_WET_MIN`, `MIN_PER_SEC` (relógio).
+- **Arte:** PNG quando existe (`PROP_IMG`, `imgReady`, `bldSpr`, `stripSpr`); senão desenho procedural em `PixelArt` (`artTower`, `artStorageSmall`, `artCatapult`, `artTowerXbow`, `artWell`, `artWolf`…). `mk(art, ax, ay)` gera o sprite com contorno; `drawSpr(g, s, x, y, flip, scale)` desenha (escala padrão `ART = 2`). `TILE = 32`.
+- **Mundo:** `World.gen(seed)` (trilhas com curva sorteada, lagos em posição sorteada via `placePonds`), `World.populate()` (pedras em grupos, árvores por manchas). `?seed=N` fixa o mapa.
+- **Entidades:** `Building` (`update`, `updateTower`), `Pig` (jobs: `jobBuild`, `jobFarm`, `jobDefend`…; `orderMove`, `orderTower`, `orderHouse`, `safeExit`), `Wolf` (IA de alvo: `prey`, `firstInRange`, `lockOn`), `Bolt`, `CataStone`, `WolfArrow`.
+- **Tarefas:** `Tasks.targets/find` — prioridade × distância, reservas, caminho (A* em `PF`, custos `pigCost`/`wolfCost`; árvore/pedra/água bloqueiam os dois; portão só deixa porquinho passar).
+- **Relógio/ondas:** `Clock` (`Clock.dmin` = minutos de jogo do passo atual), `Waves` (fila de grupos por entrada W/E/N).
+- **Robô:** objeto `Bot` (seção 13b), ligado no painel DEV (F2).
+
+## 4. Sistemas atuais (v0.22)
+
+- **Horta e poço:** a horta leva `FARM_GROW_DAYS = 3` dias de jogo (contado por `Clock.dmin`) e rende `FOOD_HARVEST = 45`. Molhada, aguenta `FARM_WET_MIN = [360, 480]` minutos **de dia** (à noite não seca); seca, para de crescer. Regar: `jobFarm` leva o porquinho primeiro ao **Poço** mais perto (`nearestWell`) encher o regador (1,2 s) e depois à horta. Sem poço `farmNeed` não pede rega. Poço: `BTYPES.well` (2×2, 8 madeira + 6 pedra, 120 de vida, atacável), arte `artWell`, ícone `well`.
+- **Armas da torre:** besta (1/2/3 virotes por disparo, cada um num lobo diferente) e catapulta (pedra em arco, dano em área; nível aumenta o raio `CATA.radius`). Estoque `G.wstock = {xbow: [níveis], cata: [níveis]}` — arma guardada mantém o nível. Desenho: `drawTowerTop` → catapulta `artCatapult`; besta `artXbowStand` (cavalete fixo) + `artTowerXbow(n, fired)` (gira para mirar).
+- **Lobo Alfa** (onda 11, pelo norte): `ENEMY_TYPES.alpha` com `armor: 6` (cada golpe perde 6, mínimo 1, em `Wolf.damage`), `scale: 1.55` (desenho e barra maiores em `drawWolf`), `boss: true` (barra roxa sempre visível, aviso ao entrar). Visual `WOLF_LOOKS.alpha` (vermelho-escuro, placas de ferro, elmo, coleira, olho vermelho).
+- **Movimento por clique:** porquinho selecionado + clique no destino (chão, construção, recurso); torre armada = sobe; casa = abriga. Saída da torre/casa pelo lado oposto ao lobo (`safeExit`).
+- **Lobos:** caçam o porquinho exposto mais perto; abrigado (casa/torre) deixa de ser alvo.
+- **Armazém:** a fogueira não guarda nada; começa com armazém de palha ao lado (`CAMP.tx - 3`).
+
+## 5. Robô (`Bot`)
+
+- `setPrios` (papéis: Prático constrói, Valente defende, Esperto cultiva), `goals()` (lista em ordem de importância; o 1º acessível é feito; esperando >40 s pega outro acessível), `think()` a cada 1 s.
+- **Poço:** objetivo logo depois da 1ª horta (`place('well', cx - 6, cy + 1)`).
+- **Muralha** (`planWall`, `wallMissing`, `buildWall`): planejada uma vez — casco convexo de todas as construções + lugares das 3 primeiras torres, hortas e poço, com 1 ladrilho de folga; o anel de ladrilhos logo fora vira cerca, com 1 portão por lado (oeste/leste/norte/sul). Construções novas do robô ficam do lado de dentro (`inWall` em `spot`). Árvore/pedra no anel já barra o lobo e não é marcada para corte (marcar derrubava a economia). Só constrói com madeira ≥ 40, antes das 15h, 8 peças a cada 45 s.
+- **Troca de torre no combate** (`shiftDefenders`, à noite): ameaça por torre (lobo no alcance = 1, chegando = 0,4, Alfa ×3). Torre ameaçada e vazia recebe o defensor de uma torre sem ameaça, se: torre a ≤ 8 ladrilhos, caminho sem lobo a 110 px (`pathClear`), base do destino sem lobo de mordida a 70 px, porquinho com ≥ 40% de vida, 8 s entre trocas. Ao subir, a "ordem" é solta (`botForced`) para ele poder descer ferido.
+
+## 6. Como testar
+
+- Teste headless com Edge (`msedge --headless --dump-dom` / `--screenshot`, `--user-data-dir` separado). Timers não disparam em headless: os testes chamam `Game.update(0.05)` em laço.
+- `?autotest=SEGUNDOS` roda o "jogador de teste" embutido (`runAutotest`) e escreve em `#testlog`. Esperado: `errors=0`.
+- Testes de agente (fora do repo): páginas com o `game.js` embutido + um script de prova. Robô: `UI.act('play'); Bot.toggle();` e laço até `G.over`. Rode **6 partidas em paralelo** (mapas sorteados) — a variação é grande; 1 partida não diz nada.
+- Referência de vitórias do robô (11 noites): v0.20 (10 noites) 6/6; v0.22 ~4/6 (derrotas nas noites 10-11). Ao mexer em economia, compare com a versão anterior nas mesmas condições.
+- Aberto via `file://`, o navegador bloqueia `getImageData` em PNG: `damagedCanvas` tem `try/catch` (fica sem rachaduras).
+
+## 7. Histórico (o que mudou e como)
+
+- **v0.5–v0.15** (antes deste arquivo): ver `git log` e o `CHANGELOG` no `game.js` — colisões, portão, cartas roguelike, comida diária, lobo arqueiro (ondas 6-10), moradia, modo DEV + robô, árvores/pedras em PNG.
+- **v0.16/v0.17** (outra sessão): PNG de casas, armazéns, torres, cercas, bestas; torre/cerca em 3 níveis; lagos em pixel art com água seguindo o desenho.
+- **v0.18** (outra sessão): chão em manchas de 3 tons, trilhas arredondadas, flores e mato (`assets/ground/deco.png`).
+- **v0.19:** mover direto por clique (`UI.clickWorld`, `orderMove/orderHouse`, botão "Mover para…" removido); `safeExit`; lobo larga porquinho abrigado (`exposedPig`, `lockOn(t, why)`); mapa sorteado (semente por partida, `placePonds`, grupos de pedras, manchas de árvores, `n.flip`); portão e armazém em 3 níveis (`BLD_TIERS`, `lv` no lugar de `slv`); armazém inicial e fogueira sem estoque (`CAMP_CAP` só de emergência); catapulta (`WEAPONS.cata`, `CataStone`, sons `throw`/`boom`); estoque de armas `G.wstock`.
+- **v0.20/v0.21** (outra sessão): horta em pixel art (`farm.png`, 4 estágios molhada/seca); flores e capim menores.
+- **v0.22:** poço + rega com viagem ao poço (`jobFarm`, `nearestWell`, `farmNeed`); horta em 3 dias de jogo (`Clock.dmin`, `FARM_GROW_DAYS`, `FARM_WET_MIN`, colheita 45, comida inicial 20); Lobo Alfa na 11ª noite (`TOTAL_WAVES = 11`, `WAVES[10]`, armadura/escala/aviso); besta redesenhada no estilo da catapulta (`artTowerXbow`, `artXbowStand`; PNG `xbow1-3` deixou de ser carregado); robô com muralha em volta de tudo e troca de torre no combate (seção 5). Balanceamento medido com o robô: colheita 15→45 porque com a horta lenta a comida ficava baixa, o robô punha todos para cultivar e perdia nas noites 9-10.

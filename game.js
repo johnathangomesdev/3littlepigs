@@ -23,8 +23,17 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.20 · 05/12/2026';
+const GAME_VERSION = 'v0.22 · 05/12/2026';
 const CHANGELOG = [
+  { v: 'v0.22', d: '05/12/2026', items: [
+    'Nova construção: Poço. Para regar a horta o porquinho primeiro enche o regador no poço; sem poço a horta seca e para de crescer',
+    'A horta agora leva 3 dias de jogo para ficar pronta (rende 45 de comida por colheita; à noite a terra não seca)',
+    'Novo inimigo na 11ª noite: Lobo Alfa, maior, vermelho-escuro, com muita vida, mordida forte e armadura (cada golpe perde 6 de dano)',
+    'Agora são 11 noites para sobreviver',
+    'Besta da torre redesenhada no estilo da catapulta: cavalete de madeira e besta com 1, 2 ou 3 virotes carregados',
+    'Robô: no combate troca os porquinhos de torre conforme o lado do ataque (oeste, leste ou norte)',
+    'Robô: constrói uma muralha de cercas em volta de todas as construções, com portões, para os porquinhos irem de uma torre a outra por dentro',
+  ] },
   { v: 'v0.20', d: '05/12/2026', items: [
     'Horta redesenhada em pixel art: canteiro com moldura de tábuas, vazia, brotos, crescendo e cenouras maduras',
     'Horta sem água: terra clara e rachada e plantas murchas em cada estágio (a terra também fica seca depois da colheita)',
@@ -125,7 +134,10 @@ const T_GRASS = 0, T_PATH = 1, T_PLAZA = 2, T_WATER = 3;
 const DAY_START = 6 * 60, NOON = 12 * 60, PREP_START = 18 * 60, ATTACK_START = 18 * 60, NIGHT_HOLD = 5 * 60 + 30;   // o ataque começa ao anoitecer (ATTACK_START = PREP_START)
 const MIN_PER_SEC = 4.8;          // minutos de jogo por segundo real (velocidade 1x) → dia ≈ 150 s
 const FF_MIN_PER_SEC = 90;        // avanço rápido até o amanhecer depois de vencer a onda
-const CARRY_CAP = 5, FOOD_HARVEST = 8, FOOD_PER_PIG = 1, FARM_GROW_SECS = 40;
+const CARRY_CAP = 5, FOOD_HARVEST = 45, FOOD_PER_PIG = 1;
+// Horta: leva 3 dias de jogo (contados em minutos do relógio) para ficar pronta. Molhada, aguenta FARM_WET_MIN minutos
+// de dia antes de secar (à noite não seca); seca, para de crescer até alguém regar com água do poço.
+const FARM_GROW_DAYS = 3, FARM_WET_MIN = [360, 480];
 const REPAIR_RATE = 14, HP_PER_WOOD = 15;
 const TOWER = { range: 260, rate: 1.0, dmg: 15, platform: 94 };
 const HOLD_LIMIT = 45;            // segundos presos às 05:30 antes dos lobos restantes fugirem
@@ -138,8 +150,8 @@ const WEAPONS = {
   cata: { name: 'Catapulta', plural: 'catapultas', cost: { wood: 30, stone: 20 }, ups: [null, { cost: { wood: 25, stone: 20 } }, { cost: { wood: 20, stone: 40 } }] },
 };
 function weaponEff(k, lv) { return k === 'cata' ? `pedra em área (dano ${CATA.dmg}, raio ${(CATA.radius[lv - 1] / TILE).toFixed(1)} quadros)` : `${lv} flecha${lv > 1 ? 's' : ''} por disparo (dano ${TOWER.dmg} cada)`; }
-const START_RES = { wood: 0, stone: 0, food: 12 };   // começo humilde: só uma clareira na floresta
-const TOTAL_WAVES = 10;
+const START_RES = { wood: 0, stone: 0, food: 20 };   // começo humilde: só uma clareira na floresta
+const TOTAL_WAVES = 11;   // a 11ª noite traz o Lobo Alfa
 const FIRST_WAVE_NIGHT = 1;       // a onda 1 (1 lobo) já vem na primeira noite
 const NODE_AMOUNT = { tree: 10, rock: 20 };   // recursos acabam: árvore/pedra esgotada some do mapa
 const CAMP = { tx: 31, ty: 21, w: 2, h: 2 };  // fogueira do acampamento (ponto de entrega e abrigo improvisado)
@@ -179,7 +191,8 @@ const BTYPES = {
              desc: 'Plantar, regar e colher gera comida para os porquinhos.' },
   storage: { name: 'Armazém de palha', w: 2, h: 2, cost: { wood: 12 }, hp: 90, work: 5, blocks: true, attackable: true, buildable: true, icon: 'storage',
              desc: 'Guarda madeira, pedra e comida (a fogueira não guarda nada). Melhora para madeira e depois pedra: guarda bem mais.' },
-  house:   { name: 'Casa', w: 3, h: 2, cost: {}, hp: 300, work: 0, blocks: true, attackable: true, buildable: false, icon: 'house' },
+  house:   { name: 'Casa', w: 3, h: 2, cost: {}, hp: 300, work: 0, blocks: true, attackable: true, buildable: false, icon: 'house' },  well:    { name: 'Poço', w: 2, h: 2, cost: { wood: 8, stone: 6 }, hp: 120, work: 6, blocks: true, attackable: true, buildable: true, icon: 'well',
+             desc: 'Água para regar as hortas: quem tem Agricultura enche o regador aqui. Sem poço, a horta seca e para de crescer.' },
 };
 // 3 níveis para torre, cerca, portão e armazém: palha e gravetos → madeira → pedra (o 1º é o que se constrói).
 const BLD_TIERS = {
@@ -218,7 +231,7 @@ const HOUSE_STYLES = {
 };
 for (const [k, s] of Object.entries(HOUSE_STYLES))
   BTYPES['h' + k] = { name: s.name, w: 3, h: 2, cost: s.cost, hp: s.hp, work: s.work, blocks: true, attackable: true, buildable: true, icon: 'house', style: k, desc: s.desc };
-const BUILD_MENU = ['hstraw', 'hwood', 'hbrick', 'storage', 'farm', 'fence', 'gate', 'tower'];
+const BUILD_MENU = ['hstraw', 'hwood', 'hbrick', 'storage', 'farm', 'well', 'fence', 'gate', 'tower'];
 
 const PIG_DEFS = [
   { id: 'pratico', name: 'Prático', house: 'brick', speed: 68, hp: 100,
@@ -237,7 +250,8 @@ const ENEMY_TYPES = {
   wolf:   { name: 'Lobo comum', hp: 45, dmg: 5, speed: 50, range: 24, atkInterval: 1.3, detect: 140, look: 'grey' },
   fast:   { name: 'Lobo veloz', hp: 30, dmg: 4, speed: 80, range: 24, atkInterval: 1.0, detect: 160, look: 'brown', future: true },
   strong: { name: 'Lobo forte', hp: 110, dmg: 10, speed: 40, range: 26, atkInterval: 1.6, detect: 130, look: 'black', future: true },
-  alpha:  { name: 'Lobo Alfa',  hp: 400, dmg: 18, speed: 46, range: 30, atkInterval: 1.4, detect: 170, look: 'white', boss: true, future: true },
+  // Lobo Alfa (11ª noite): maior (scale), muita vida, morde forte e tem armadura (cada golpe perde `armor` de dano, mínimo 1)
+  alpha:  { name: 'Lobo Alfa',  hp: 420, dmg: 16, speed: 46, range: 34, atkInterval: 1.4, detect: 190, look: 'alpha', boss: true, armor: 6, scale: 1.55 },
   // arqueiro: atira flechas de longe; acerta até o porquinho que está na torre (flecha em construção causa só 50%)
   archer: { name: 'Lobo arqueiro', hp: 32, dmg: 7, speed: 44, range: 150, atkInterval: 2.2, detect: 200, look: 'archer', ranged: true },
 };
@@ -253,6 +267,8 @@ const WAVES = [
   { hp: 2.15, dmg: 1.5, groups: [{ t: 0, from: 'W', type: 'wolf', n: 5 }, { t: 6, from: 'W', type: 'archer', n: 3 }, { t: 12, from: 'N', type: 'wolf', n: 4 }, { t: 18, from: 'E', type: 'archer', n: 2 }] },
   { hp: 2.35, dmg: 1.6, groups: [{ t: 0, from: 'W', type: 'wolf', n: 5 }, { t: 4, from: 'E', type: 'wolf', n: 5 }, { t: 10, from: 'N', type: 'archer', n: 4 }, { t: 18, from: 'W', type: 'archer', n: 2 }] },
   { hp: 2.6, dmg: 1.75, groups: [{ t: 0, from: 'W', type: 'wolf', n: 6 }, { t: 5, from: 'E', type: 'archer', n: 4 }, { t: 10, from: 'N', type: 'wolf', n: 5 }, { t: 16, from: 'W', type: 'archer', n: 4 }, { t: 22, from: 'E', type: 'wolf', n: 4 }] },
+  // onda 11: o Lobo Alfa vem pelo norte no meio da matilha
+  { hp: 2.8, dmg: 1.85, groups: [{ t: 0, from: 'W', type: 'wolf', n: 6 }, { t: 4, from: 'E', type: 'wolf', n: 5 }, { t: 8, from: 'N', type: 'archer', n: 3 }, { t: 14, from: 'N', type: 'alpha', n: 1 }, { t: 20, from: 'E', type: 'archer', n: 3 }, { t: 24, from: 'W', type: 'wolf', n: 4 }] },
 ];
 
 /* =================================== 2. UTIL =================================== */
@@ -339,7 +355,7 @@ function mk(A, ax, ay, outline, flash) { return { cv: A.render(outline === undef
 const PROP_IMG = {};
 for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
 for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2',
-  'fence_sticks', 'fence_wood', 'fence_stone', 'gate', 'xbow1', 'xbow2', 'xbow3', 'farm']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
+  'fence_sticks', 'fence_wood', 'fence_stone', 'gate', 'farm']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
 // Lagos (arte inteira em PNG, desenhada no chão). ax/ay = canto da imagem em pixels de arte (16 por ladrilho);
 // rows = ladrilhos de água a partir de (tx, ty), medidos na imagem (tools: pond_mask.py).
 const PONDS = [
@@ -557,6 +573,7 @@ const WOLF_LOOKS = {
   black: { body: '#4a4d5c', dark: '#2c2e38', light: '#8a8ea0', inner: '#c07080', paw: '#15161c' },
   white: { body: '#dfe3ea', dark: '#a6adbb', light: '#ffffff', inner: '#f0a8b0', paw: '#6b7080' },
   archer: { body: '#a3845c', dark: '#6e5536', light: '#dcc8a0', inner: '#e7a0a8', paw: '#3d2a1c', bow: true },
+  alpha:  { body: '#6e2a2e', dark: '#43161a', light: '#b0656a', inner: '#e7a0a8', paw: '#1e0f10', armor: true, eye: '#ff4a2a' },
 };
 // Tiny pixel art: lobo em 22×14 (um pouco maior que o porquinho).
 function artWolf(P, f) {
@@ -571,9 +588,16 @@ function artWolf(P, f) {
   A.p(H - 1, 0, P.body); A.p(H - 1, 1, P.inner); A.p(H + 2, 0, P.body); A.p(H + 2, 1, P.inner);   // orelhas
   for (let y = 1; y <= 7; y++) { const w = y === 1 || y === 7 ? 2 : 3; for (let x = H + 1 - w; x < H + 1 + w; x++) A.p(x, y, y >= 6 ? P.light : P.body); }
   A.rect(H + 3, 4, 3, 2, P.light); A.p(H + 5, 4, '#1a1418');                               // focinho
-  A.p(H + 1, 3, '#ffd23f'); A.p(H, 2, P.dark);                                             // olho bravo
+  A.p(H + 1, 3, P.eye || '#ffd23f'); A.p(H, 2, P.dark);                                    // olho bravo
   if (f.atk) { A.rect(H + 3, 6, 3, 1, '#7a1020'); A.p(H + 4, 6, '#ffffff'); }
   else A.p(H + 4, 6, P.dark);
+  if (P.armor) {                                                                           // armadura do Alfa: placas de ferro, elmo e coleira com cravos
+    const M = '#8a909c', MD = '#5d616c', ML = '#c9ced6';
+    A.rect(5, 4, 9, 3, (x, y) => y === 4 ? ML : (x % 3 === 2 ? MD : M)); A.rect(4, 5, 1, 2, MD); A.rect(14, 5, 1, 2, MD);
+    for (const x of [6, 9, 12]) A.p(x, 5, '#f2f4f7');
+    A.rect(H - 1, 1, 4, 2, M); A.rect(H - 1, 1, 4, 1, ML); A.p(H + 1, 0, ML);                 // elmo
+    A.rect(H - 2, 6, 2, 2, MD); A.p(H - 3, 6, ML); A.p(H - 2, 8, ML);                        // coleira
+  }
   if (P.bow) {
     A.rect(5, 2, 3, 4, '#6b4220'); A.p(5, 1, '#e04a3a'); A.p(7, 1, '#f4efe2'); A.p(6, 0, '#e04a3a');   // aljava nas costas
     for (let x = 4; x <= 13; x++) A.p(x, 6, '#4f7a3a');                                                // faixa verde no peito
@@ -824,6 +848,44 @@ function artCatapult(fired) {
   A.line(11, 5, 13, 9, '#e3cf94');   // corda de torção
   return A;
 }
+// Besta da torre (mesmo estilo da catapulta): apontada para a direita, com 1, 2 ou 3 virotes carregados.
+// Pivô do giro em (6,7). fired = corda solta (acabou de disparar).
+function artTowerXbow(n, fired) {
+  const A = new PixelArt(22, 15), W = '#9a6232', WD = '#6b4220', WL = '#c08a50', M = '#5d616c', ML = '#9aa0aa';
+  A.rect(0, 6, 15, 3, (x, y) => y === 6 ? WL : y === 8 ? WD : W);                            // coronha
+  A.rect(0, 5, 3, 5, WD); A.rect(1, 6, 1, 3, W);                                              // culatra
+  A.rect(5, 9, 2, 3, WD);                                                                     // pega
+  A.line(15, 6, 13, 1, WD, 2); A.line(15, 8, 13, 13, WD, 2); A.p(12, 0, M); A.p(12, 14, M);   // braços do arco
+  A.rect(14, 5, 2, 5, M); A.p(14, 5, ML);                                                     // braçadeira de ferro
+  const sx = fired ? 13 : 7;                                                                  // corda armada ou solta
+  A.line(12, 1, sx, 7, '#e3cf94'); A.line(sx, 7, 12, 13, '#e3cf94');
+  if (!fired) for (const y of (n >= 3 ? [5, 7, 9] : n === 2 ? [6, 8] : [7])) { A.rect(7, y, 13, 1, '#d6dae0'); A.p(20, y, ML); A.p(21, y, M); A.p(7, y, '#e04a3a'); A.p(8, y, '#e04a3a'); }
+  return A;
+}
+function artXbowStand() {
+  const A = new PixelArt(12, 10), W = '#9a6232', WD = '#6b4220';
+  A.rect(5, 1, 2, 7, WD); A.rect(5, 1, 1, 7, W);
+  A.line(5, 7, 1, 9, WD, 2); A.line(6, 7, 10, 9, W, 2);
+  A.rect(4, 0, 4, 2, '#5d616c');
+  return A;
+}
+// ---------- Poço ----------
+function artWell(dmg = 0) {
+  const A = new PixelArt(30, 36), W = '#9a6232', WD = '#6b4220', WL = '#c08a50';
+  for (let y = 0; y < 7; y++) { const w = 6 + y * 3, x0 = Math.round(15 - w / 2); A.rect(x0, y, w, 1, y === 6 ? WD : (y % 2 ? W : WL)); }   // telhadinho de tábuas
+  A.rect(5, 7, 2, 18, WD); A.rect(5, 7, 1, 18, W); A.rect(23, 7, 2, 18, WD); A.rect(24, 7, 1, 18, W);   // postes
+  A.rect(5, 9, 20, 2, (x, y) => y === 9 ? WL : W);                                                       // sarilho
+  A.rect(25, 9, 3, 1, '#5d616c'); A.rect(27, 9, 1, 3, '#5d616c');                                         // manivela
+  A.rect(14, 11, 1, 6, '#e3cf94');                                                                       // corda
+  A.rect(12, 16, 5, 4, WD); A.rect(12, 16, 5, 1, WL); A.rect(12, 18, 5, 1, '#5d616c');                     // balde
+  A.rect(3, 24, 24, 11, masonry(24)); A.rect(3, 24, 1, 11, STONE.l); A.rect(26, 24, 1, 11, STONE.d);       // parede de pedra
+  A.ell(15, 24, 12, 3.5, STONE.top); A.ell(15, 24, 9.5, 2.3, '#1e3550');                                 // borda e água
+  A.p(12, 24, '#5b8fc8'); A.p(13, 24, '#5b8fc8'); A.p(18, 23, '#7fc4ff');
+  A.rect(3, 34, 24, 1, STONE.d);
+  if (dmg >= 1) { A.p(8, 28, '#2a2a33'); A.p(9, 29, '#2a2a33'); A.p(20, 30, '#2a2a33'); A.p(10, 3, '#3e2210'); }
+  if (dmg >= 2) { A.erase(17, 1, 5, 3); A.erase(22, 28, 3, 3); }
+  return A;
+}
 // ---------- Horta ----------
 // Horta em PNG (assets/buildings/farm.png: 8 quadros 32x32 = vazia, broto, crescendo, madura; molhada e depois seca).
 // Sem a imagem, usa o desenho procedural antigo.
@@ -997,6 +1059,7 @@ function artIcon(name) {
     case 'shield': A.ell(7, 6, 5.5, 4.5, '#d8443a'); A.tri(1.5, 6, 12.5, 6, 7, 13.5, '#d8443a'); A.rect(6, 2, 2, 10, '#f2c14e'); A.rect(3, 5, 8, 2, '#f2c14e'); break;
     case 'axe': A.line(3, 13, 9, 2, '#8a5a2b'); A.line(4, 13, 10, 2, '#8a5a2b'); A.ell(10, 4, 3.5, 2.8, '#c9ced6'); A.p(12, 3, '#ffffff'); break;
     case 'pick': A.line(3, 13, 8, 3, '#8a5a2b'); A.line(4, 13, 9, 3, '#8a5a2b'); A.line(2, 4, 7, 2, '#9aa3ad', 2); A.line(7, 2, 12, 5, '#9aa3ad', 2); break;
+    case 'well': A.tri(0, 4, 7, 0, 14, 4, '#9a6232'); A.rect(2, 4, 1, 5, '#6b4220'); A.rect(11, 4, 1, 5, '#6b4220'); A.rect(2, 8, 10, 5, '#9aa0aa'); A.ell(7, 8, 5, 1.6, '#c9ced6'); A.ell(7, 8, 3.5, 1, '#2a5a8a'); A.rect(6, 4, 2, 2, '#6b4220'); break;
     case 'farm': for (const x of [3, 7, 11]) { A.line(x, 13, x, 5, '#c9a23a'); A.ell(x, 4, 1.5, 2.5, '#f2cc4a'); } A.rect(1, 12, 12, 2, '#8a5a34'); break;
     case 'sun': A.ell(7, 7, 4, 4, '#ffd23f'); for (const [x, y] of [[7, 0], [7, 13], [0, 7], [13, 7], [2, 2], [12, 2], [2, 12], [12, 12]]) A.p(x, y, '#ffb43f'); break;
     case 'moon': A.ell(7, 7, 5.5, 5.5, '#f3efc8'); A.ell(10, 5, 4.5, 4.5, ERASE); A.p(4, 8, '#d8d2a0'); break;
@@ -1015,7 +1078,7 @@ function artIcon(name) {
 const ICON = {};
 function iconSpr(name) { return sprite('icon|' + name, () => mk(artIcon(name), 7, 7)); }
 function buildIcons() {
-  for (const n of ['wood', 'stone', 'food', 'pig', 'xbow', 'cata', 'hammer', 'repair', 'shield', 'axe', 'pick', 'farm', 'sun', 'moon', 'wolf', 'tower', 'fence', 'gate', 'house', 'storage', 'list', 'heart'])
+  for (const n of ['wood', 'stone', 'food', 'pig', 'xbow', 'cata', 'hammer', 'repair', 'shield', 'axe', 'pick', 'farm', 'well', 'sun', 'moon', 'wolf', 'tower', 'fence', 'gate', 'house', 'storage', 'list', 'heart'])
     ICON[n] = iconSpr(n).cv.toDataURL();
 }
 const PORTRAIT = {};
@@ -1316,10 +1379,12 @@ class Building {
     this.shake = Math.max(0, this.shake - dt);
     if (this.type === 'tower') this.updateTower(dt);
     else if (this.type === 'farm' && this.complete) {
+      // tempo em minutos do relógio do jogo (Clock.dmin); a terra só seca de dia
+      const dm = Clock.dmin || 0, day = Clock.phase === 'day';
       if (this.stage === 'growing') {
-        if (!this.dry) { this.growth += dt / FARM_GROW_SECS; this.dryT -= dt; if (this.dryT <= 0) this.dry = true; }
-        if (this.growth >= 1) { this.stage = 'ripe'; this.dry = false; this.dryT = rnd(25, 40); }
-      } else if (this.stage === 'ripe' && !this.dry) { this.dryT -= dt; if (this.dryT <= 0) this.dry = true; }   // só visual: madura esquecida seca
+        if (!this.dry) { this.growth += dm / (FARM_GROW_DAYS * 1440); if (day) { this.dryT -= dm; if (this.dryT <= 0) this.dry = true; } }
+        if (this.growth >= 1) { this.stage = 'ripe'; this.dry = false; this.dryT = rnd(600, 900); }
+      } else if (this.stage === 'ripe' && !this.dry) { if (day) { this.dryT -= dm; if (this.dryT <= 0) this.dry = true; } }   // só visual: madura esquecida seca
       else if (this.stage === 'empty' && this.everPlanted) this.dry = true;                                       // depois da colheita a terra fica seca
     } else if (this.type === 'house' && this.complete && !this.ruined && this.style === 'brick') {
       this.smokeT -= dt; if (this.smokeT <= 0) { this.smokeT = 0.5; const p = housePngXY(this) || houseArtXY(this, 35, 2); G.particles.push({ x: p.x + rnd(-2, 2), y: p.y, vx: rnd(-4, 6), vy: -18, life: 2.2, max: 2.2, c: '#d9d9e0', s: 4, g: -2, smoke: true }); }
@@ -1558,14 +1623,27 @@ class Pig {
     const f = j.target;
     if (f.removed || Clock.isNight()) return this.abortJob();
     const need = farmNeed(f); if (!need) return this.finishJob();
+    // regar: primeiro vai ao poço mais perto encher o regador, depois volta para a horta
+    if (need === 'water' && !j.water) {
+      j.action = 'water';
+      if (!j.well) { const w = nearestWell(this.x, this.y); if (!w) return this.finishJob(); j.well = w; if (!this.pathTo({ rect: w.rect })) return this.abortJob(); j.step = 'go'; }
+      if (j.well.removed || j.well.ruined || !j.well.complete) return this.abortJob();
+      if (j.step === 'go') { this.state = 'WALKING'; const r = this.moveStep(dt); if (r === 'fail') return this.abortJob(); if (r !== 'arrived') return; j.step = 'fill'; j.prog = 0; }
+      this.state = 'GATHERING'; this.face(j.well.cx); j.prog += dt;
+      if (this.tick(dt, 0.45)) spark(j.well.cx + rnd(-8, 8), j.well.bottom - 22, '#7fc4ff');
+      if (j.prog < 1.2) return;
+      j.water = true; j.prog = 0;
+      if (!this.pathTo({ rect: f.rect, inside: true })) return this.abortJob();
+      j.step = 'go'; return;
+    }
     if (!this.walk(dt, j)) return;
     this.state = 'GATHERING'; j.action = need; this.face(f.cx);
     j.prog += dt * this.tr('farm');
     if (this.tick(dt, 0.6)) { SFX.play('farm', f.cx, f.cy); dust(this.x + this.dir * 12, this.y + 6); }
     const dur = need === 'plant' ? 3 : need === 'water' ? 2 : 2.5;
     if (j.prog < dur) return;
-    if (need === 'plant') { f.stage = 'growing'; f.growth = 0; f.dry = false; f.everPlanted = true; f.dryT = rnd(12, 20); this.finishJob(); }
-    else if (need === 'water') { f.dry = false; f.dryT = rnd(14, 22); for (let i = 0; i < 6; i++) spark(f.cx + rnd(-20, 20), f.cy + rnd(-20, 20), '#7fc4ff'); this.finishJob(); }
+    if (need === 'plant') { f.stage = 'growing'; f.growth = 0; f.dry = false; f.everPlanted = true; f.dryT = rnd(...FARM_WET_MIN); this.finishJob(); }
+    else if (need === 'water') { f.dry = false; f.dryT = rnd(...FARM_WET_MIN); for (let i = 0; i < 6; i++) spark(f.cx + rnd(-20, 20), f.cy + rnd(-20, 20), '#7fc4ff'); this.finishJob(); }
     else { f.stage = 'empty'; f.growth = 0; this.carry = { type: 'food', amount: FOOD_HARVEST }; this.release(); this.job = null; this.startDeliver(); }
   }
   startDeliver() {
@@ -1844,8 +1922,9 @@ class Wolf {
   }
   damage(a, src) {
     if (this.dead) return;
-    this.hp -= a; this.hurtT = 0.12; floatText(this.x, this.y - 34, '-' + Math.round(a), '#ffffff', 12);
-    for (let i = 0; i < 4; i++) spark(this.x + rnd(-8, 8), this.y - rnd(6, 22), '#b3122a');
+    const arm = this.def.armor || 0; if (arm) a = Math.max(1, a - arm);   // armadura (Lobo Alfa): tira um tanto de cada golpe
+    this.hp -= a; this.hurtT = 0.12; floatText(this.x, this.y - 34 * (this.def.scale || 1), '-' + Math.round(a), arm ? '#c9ced6' : '#ffffff', 12);
+    for (let i = 0; i < 4; i++) spark(this.x + rnd(-8, 8), this.y - rnd(6, 22), arm && i % 2 ? '#e8ecf2' : '#b3122a');
     if (src instanceof Pig && !src.onTower && (!this.target || dist(this.x, this.y, src.x, src.y) < 60)) { this.target = src; this.path = []; }
     if (this.hp <= 0) {
       this.dead = true; this.state = 'DEAD'; G.kills++; Waves.killed++; if (src instanceof Pig) src.stats.kills++;
@@ -1990,7 +2069,7 @@ function depleteNode(n) {
   if (G.selected === n) Actions.deselect();
 }
 function reindexNodes(list) { G.nodes = list; World.ngrid.fill(0); list.forEach((nd, i) => { World.ngrid[World.idx(nd.tx, nd.ty)] = i + 1; }); }
-function farmNeed(f) { if (!f.complete || f.removed) return null; if (f.stage === 'empty') return 'plant'; if (f.stage === 'growing' && f.dry) return 'water'; if (f.stage === 'ripe') return 'harvest'; return null; }
+function farmNeed(f) { if (!f.complete || f.removed) return null; if (f.stage === 'empty') return 'plant'; if (f.stage === 'growing' && f.dry && nearestWell(f.cx, f.cy)) return 'water'; if (f.stage === 'ripe') return 'harvest'; return null; }
 function towerRange(b) { return BLD_TIERS.tower[b.lv || 0].range; }
 // ---------- armazenamento (a fogueira não guarda nada; sem armazém sobra só o cantinho de emergência) ----------
 function storagesOk() { return G.buildings.filter(b => b.type === 'storage' && b.complete && !b.removed); }
@@ -2040,6 +2119,7 @@ function assignHome(b) {
   const p = free.find(q => q.def.house === b.style) || free[0];
   p.home = b; b.owner = p; UI.toast(`${p.name} agora mora na ${b.name.toLowerCase()}!`, 'good');
 }
+function nearestWell(x, y) { let best = null, bd = Infinity; for (const b of G.buildings) if (b.type === 'well' && b.complete && !b.removed && !b.ruined) { const d = dist(x, y, b.cx, b.cy); if (d < bd) { bd = d; best = b; } } return best; }
 function nearestHouse(x, y) { let best = null, bd = Infinity; for (const b of G.buildings) if (houseOk(b)) { const d = dist(x, y, b.cx, b.cy); if (d < bd) { bd = d; best = b; } } return best; }
 function nearestWolf(x, y, r) { let best = null, bd = r; for (const w of G.wolves) { if (w.dead || w.flee) continue; const d = dist(x, y, w.x, w.y); if (d < bd) { bd = d; best = w; } } return best; }
 
@@ -2110,8 +2190,9 @@ const Clock = {
   update(dt) {
     const m = this.min;
     const hold = this.phase === 'attack' && Waves.active && !this.ff && m >= NIGHT_HOLD && m < DAY_START;
-    if (!hold) this.abs += (this.ff ? FF_MIN_PER_SEC : MIN_PER_SEC) * dt;
-    else { this.holdT += dt; if (this.holdT > HOLD_LIMIT) { this.holdT = 0; Waves.retreat(); } }
+    this.dmin = hold ? 0 : (this.ff ? FF_MIN_PER_SEC : MIN_PER_SEC) * dt;   // minutos de jogo que passaram neste passo (horta usa)
+    this.abs += this.dmin;
+    if (hold) { this.holdT += dt; if (this.holdT > HOLD_LIMIT) { this.holdT = 0; Waves.retreat(); } }
     const np = this.phaseOf(this.min);
     if (np !== this.phase) { const old = this.phase; this.phase = np; if (np === 'day') this.ff = false; Game.onPhase(old, np); }
   },
@@ -2138,6 +2219,7 @@ const Waves = {
     while (this.queue.length && this.queue[0].t <= this.t) {
       const s = this.queue.shift(), e = World.entrances[s.from];
       G.wolves.push(new Wolf(s.type, tc(e.x) + rnd(-8, 8) + (s.from === 'N' ? 16 : 0), tc(e.y) + rnd(-8, 8) + (s.from !== 'N' ? 16 : 0), this.mult));
+      if (ENEMY_TYPES[s.type].boss) { UI.toast(`O ${ENEMY_TYPES[s.type].name.toUpperCase()} chegou pelo ${{ W: 'oeste', E: 'leste', N: 'norte' }[s.from]}! Maior, mais forte e de armadura.`, 'bad'); SFX.play('bad'); }
     }
     if (!this.queue.length && this.alive() === 0) { this.active = false; Clock.holdT = 0; Game.onWaveCleared(this.num); }
   },
@@ -2542,7 +2624,7 @@ function pickAt(wx, wy) {
   if (best) return best;
   const c = G.camp; if (c && wx >= c.tx * TILE && wx < (c.tx + c.w) * TILE && wy >= c.ty * TILE - 16 && wy < (c.ty + c.h) * TILE) return c;
   if (best) return best;
-  const tall = { house: 56, tower: 64, storage: 28, fence: 12, gate: 12, farm: 0 };
+  const tall = { house: 56, tower: 64, storage: 28, fence: 12, gate: 12, farm: 0, well: 30 };
   for (const b of G.buildings) {
     const x0 = b.tx * TILE, y0 = b.ty * TILE - (b.ruined ? 0 : tall[b.type] || 0), x1 = (b.tx + b.w) * TILE, y1 = (b.ty + b.h) * TILE;
     if (wx >= x0 && wx < x1 && wy >= y0 && wy < y1) consider(b, b.bottom);
@@ -2653,6 +2735,7 @@ const R = {
   buildingSprite(b) {
     if (b.type === 'house') return this.houseSprite(b);
     const dl = b.complete ? b.dmgLvl : 0, lv = b.lv || 0;   // nível: 0 palha/gravetos, 1 madeira, 2 pedra (PNG; sem PNG, desenho procedural)
+    if (b.type === 'well') return sprite(`well|${dl}`, () => mk(artWell(dl), 15, 35));
     if (b.type === 'tower') return bldSpr('tower' + lv, dl) || sprite(`tower|${lv}|${dl}`, () => mk([artTwigTower, artTower, artStoneTower][lv](dl), 17, 64));
     if (b.type === 'storage') return lv === 0 ? sprite(`storage0|${dl}`, () => mk(artStorageSmall(dl), 16, 34)) : (bldSpr('storage' + lv, dl) || sprite(`storage|${lv}|${dl}`, () => mk(artStorage(lv === 2, dl), 18, 46)));
     if (b.type === 'gate') { const m = b.complete ? fenceMask(b) : 0; return (lv === 1 && stripSpr('gate', m, dl)) || sprite(`gate|${lv}|${m}|${dl}`, () => mk([artTwigGate, artGate, artStoneGate][lv](m, dl), 8, 22)); }
@@ -2689,14 +2772,15 @@ const R = {
       drawSpr(g, sprite('cata|' + (fired ? 1 : 0), () => mk(artCatapult(fired), 10, 15)), b.cx + dir * 8, platY + 2, dir < 0);
       return;
     }
-    if (op) this.drawPig(op, b.cx - op.dir * 2, platY);
+    // besta no mesmo estilo da catapulta: cavalete de madeira fixo + besta que gira para mirar (1, 2 ou 3 virotes)
+    const dir = op ? op.dir : 1, bx = b.cx + dir * 12;
+    if (b.crossbow) drawSpr(g, sprite('xstand', () => mk(artXbowStand(), 6, 9)), bx, platY + 2);
+    if (op) this.drawPig(op, b.cx - dir * 2, platY);
     if (b.crossbow) {
-      // PNG da besta (1, 2 ou 3 flechas) tem o dobro de detalhe: desenhado em escala 1
-      const xn = 'xbow' + clamp(b.wlv || 1, 1, 3), png = imgReady(xn), sc = png ? 1 : ART;
-      const s = png ? sprite('png|' + xn, () => { const im = PROP_IMG[xn]; return { cv: im, ax: Math.round(im.naturalWidth * 0.4), ay: Math.round(im.naturalHeight / 2) }; }) : sprite('xbow', () => mk(artCrossbow(), 7, 5));
-      const x = op ? b.cx + op.dir * 12 : b.cx, y = platY - (op ? 18 : 12), ang = op && b.target ? b.aim : (op ? (op.dir < 0 ? Math.PI : 0) : 0);
-      g.save(); g.translate(x, y); g.rotate(ang); if (Math.cos(ang) < 0) g.scale(1, -1); g.drawImage(s.cv, -s.ax * sc, -s.ay * sc, s.cv.width * sc, s.cv.height * sc); g.restore();
-      if (b.firing > 0.2) { g.fillStyle = '#fff3c0'; g.fillRect(x + Math.cos(ang) * 22 - 2, y + Math.sin(ang) * 22 - 2, 4, 4); }
+      const n = clamp(b.wlv || 1, 1, 3), fired = b.firing > 0.12, s = sprite(`txbow|${n}|${fired ? 1 : 0}`, () => mk(artTowerXbow(n, fired), 6, 7)), sc = ART;
+      const y = platY - 18, ang = op && b.target ? b.aim : (dir < 0 ? Math.PI : 0);
+      g.save(); g.translate(bx, y); g.rotate(ang); if (Math.cos(ang) < 0) g.scale(1, -1); g.drawImage(s.cv, -s.ax * sc, -s.ay * sc, s.cv.width * sc, s.cv.height * sc); g.restore();
+      if (b.firing > 0.2) { g.fillStyle = '#fff3c0'; g.fillRect(bx + Math.cos(ang) * 30 - 2, y + Math.sin(ang) * 30 - 2, 4, 4); }
     }
   },
   drawSiteBits(b) {
@@ -2747,8 +2831,9 @@ const R = {
     const f = { leg: moving ? Math.floor(w.walkT * 10) % 4 : 0, atk: w.atkAnim > 0 ? 1 : 0, flash: w.hurtT > 0 ? 1 : 0 };
     if (w.dead) g.globalAlpha = clamp(1 - w.deadT / 1.6, 0, 1);
     g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(w.x, w.y + 8, 16, 4, 0, 0, 7); g.fill();
-    if (w.dead) { g.save(); g.translate(w.x, w.y + 8); g.scale(1, -1); drawSpr(g, wolfSprite(w.def.look, { leg: 0, atk: 0, flash: 0 }), 0, 10, w.dir < 0); g.restore(); }
-    else drawSpr(g, wolfSprite(w.def.look, f), w.x, w.y + 10, w.dir < 0);
+    const sc = ART * (w.def.scale || 1);   // Lobo Alfa é maior
+    if (w.dead) { g.save(); g.translate(w.x, w.y + 8); g.scale(1, -1); drawSpr(g, wolfSprite(w.def.look, { leg: 0, atk: 0, flash: 0 }), 0, 10, w.dir < 0, sc); g.restore(); }
+    else drawSpr(g, wolfSprite(w.def.look, f), w.x, w.y + 10, w.dir < 0, sc);
     g.globalAlpha = 1;
   },
   bar(x, y, w, frac, col) {
@@ -2810,7 +2895,7 @@ const R = {
       g.strokeStyle = '#c9ced6'; g.setLineDash([4, 3]); g.lineWidth = 1.5; g.strokeRect(b.tx * TILE + 1, b.ty * TILE + 1, b.w * TILE - 2, b.h * TILE - 2); g.setLineDash([]);
       this.bar(b.cx, top, Math.min(60, Math.max(26, b.w * 26)), b.upg.progress / b.upg.def.work, '#9aa3ad');
     }
-    for (const w of G.wolves) if (!w.dead && (w.hp < w.maxHp || w === sel)) this.bar(w.x, w.y - 26, 30, w.hp / w.maxHp, '#e0473a');
+    for (const w of G.wolves) if (!w.dead && (w.hp < w.maxHp || w === sel || w.def.boss)) { const s = w.def.scale || 1; this.bar(w.x, w.y - 26 * s - (s > 1 ? 6 : 0), 30 * s, w.hp / w.maxHp, w.def.boss ? '#b04ae0' : '#e0473a'); }
     // nomes
     g.font = 'bold 11px Trebuchet MS'; g.textAlign = 'center';
     for (const p of G.pigs) {
@@ -3086,8 +3171,11 @@ const UI = {
           <div class="kv"><span>Estoque total</span><b>${G.res.wood}/${capOf('wood')} mad · ${G.res.stone}/${capOf('stone')} ped · ${G.res.food}/${capOf('food')} com</b></div>
           <p class="muted">Os porquinhos entregam no armazém mais perto. A fogueira não guarda nada.</p></div>`;
       } else if (b.type === 'farm') {
-        const st = { empty: 'Vazia — precisa plantar', growing: b.dry ? 'Seca — precisa regar!' : `Crescendo (${Math.floor(b.growth * 100)}%)`, ripe: 'Pronta para colher!' }[b.stage];
-        extra = `<div class="inset"><div class="kv"><span>Plantação</span><b>${st}</b></div>${b.stage === 'growing' ? this.hpBar(b.growth, 'prog') : ''}<p class="muted">Porquinhos com Agricultura plantam, regam e colhem (${FOOD_HARVEST} de comida por colheita).</p></div>`;
+        const hrs = Math.ceil((1 - b.growth) * FARM_GROW_DAYS * 24), well = nearestWell(b.cx, b.cy);
+        const st = { empty: 'Vazia — precisa plantar', growing: b.dry ? (well ? 'Seca — precisa regar!' : 'Seca — construa um poço!') : `Crescendo (${Math.floor(b.growth * 100)}% · pronta em ~${hrs} h)`, ripe: 'Pronta para colher!' }[b.stage];
+        extra = `<div class="inset"><div class="kv"><span>Plantação</span><b>${st}</b></div>${b.stage === 'growing' ? this.hpBar(b.growth, 'prog') : ''}<p class="muted">Porquinhos com Agricultura plantam, regam e colhem (${FOOD_HARVEST} de comida por colheita). Leva <b>${FARM_GROW_DAYS} dias</b> para ficar pronta; seca ela para de crescer. Para regar, buscam água no <b>Poço</b>${well ? '' : ' (não há nenhum!)'}.</p></div>`;
+      } else if (b.type === 'well') {
+        extra = `<div class="inset"><p class="muted">Quem tem Agricultura vem aqui encher o regador antes de regar as hortas. Sem poço, a horta seca e para de crescer.</p></div>`;
       } else if (b.type === 'house') {
         extra = `<div class="inset"><div class="kv"><span>Dono</span><b>${b.owner ? b.owner.name : '—'}</b></div><div class="kv"><span>Dentro agora</span><b>${b.occupants.map(p => p.name).join(', ') || 'ninguém'}</b></div><p class="muted">Porquinhos dentro de casa ficam protegidos e se curam.</p></div>`;
       }
@@ -3246,8 +3334,8 @@ const Bot = {
   wantRes() { const g = this.nextGoal(); if (!g) return 'wood'; const c = g.cost || {}; const lw = (c.wood || 0) - G.res.wood, ls = (c.stone || 0) - G.res.stone; return ls > lw ? 'stone' : 'wood'; },
   // ---------- lugar para construir ----------
   free(x, y) { if (x < 1 || y < 1 || x >= MAP_W - 1 || y >= MAP_H - 1) return false; const k = World.idx(x, y); return !World.bgrid[k] && !World.noBuild[k] && World.tiles[k] !== T_WATER; },
-  spot(type, cx, cy, gap = 1) {
-    const bt = BTYPES[type];
+  spot(type, cx, cy, gap = 1, anywhere = false) {
+    const bt = BTYPES[type], walled = !anywhere && this.wall && type !== 'fence' && type !== 'gate';
     for (let r = 0; r < 14; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
       if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
       const tx = cx + i, ty = cy + j; if (!Build.canPlace(type, tx, ty, true)) continue;
@@ -3257,9 +3345,10 @@ const Bot = {
         if (!this.free(x, y)) { ok = false; break; }
       }
       if (type === 'hstraw' && ok && !this.free(tx + 1, ty + 2)) ok = false;   // porta livre
+      if (ok && walled && !this.inWall(tx, ty, bt.w, bt.h)) ok = false;         // com muralha planejada: constrói do lado de dentro
       if (ok) return { tx, ty };
     }
-    return null;
+    return walled ? this.spot(type, cx, cy, gap, true) : null;
   },
   place(type, cx, cy) {
     const s = this.spot(type, cx, cy); if (!s) return false;
@@ -3280,12 +3369,16 @@ const Bot = {
     const nearCap = k => G.res[k] >= capOf(k) - 6;
     if (houses.length < pigs.length) G0.push({ name: 'casa de palha', cost: BTYPES.hstraw.cost, run: () => this.place('hstraw', cx - 1 + (houses.length % 3 - 1) * 4, cy + 4 + Math.floor(houses.length / 3) * 3) });
     if (!farms.length) G0.push({ name: 'horta', cost: BTYPES.farm.cost, run: () => this.place('farm', cx + 5, cy + 3) });
+    if (farms.length && !this.list('well').length) G0.push({ name: 'poço', cost: BTYPES.well.cost, run: () => this.place('well', cx - 6, cy + 1) });
     if (!towers.length) G0.push({ name: 'torre 1', cost: BTYPES.tower.cost, run: () => this.place('tower', ...this.towerSpot(0)) });
     if (!stor.length && (day >= 2 || nearCap('wood') || nearCap('stone'))) G0.push({ name: 'armazém', cost: BTYPES.storage.cost, run: () => this.place('storage', cx + 4, cy - 3) });
     if (farms.length < 2 && day >= 2) G0.push({ name: 'horta 2', cost: BTYPES.farm.cost, run: () => this.place('farm', cx + 7, cy + 3) });
     const wantTowers = Math.min(5, 1 + Math.floor(day / 2));
-    for (const tw of towers) if (tw.complete && !tw.botRing && day >= 3 && G.res.wood >= 60) G0.push({ name: 'cerca em volta da torre', cost: { wood: 50 }, run: () => this.ring(tw) });
     if (towers.length < wantTowers) G0.push({ name: `torre ${towers.length + 1}`, cost: BTYPES.tower.cost, run: () => this.place('tower', ...this.towerSpot(towers.length)) });
+    // muralha em volta de TODAS as construções (com portões): os porquinhos trocam de torre por dentro, sem cruzar com os lobos.
+    // Só com madeira sobrando (40+), de manhã/começo da tarde (ninguém fica lá fora ao anoitecer) e no máximo 8 peças a cada 45 s.
+    if (day >= 3 && towers.filter(t => t.complete).length >= 2 && Clock.min < 15 * 60 && G.res.wood >= 40 && (this.wallT || 0) <= G.time) { const miss = this.wallMissing(); if (miss) G0.push({ name: `muralha (faltam ${miss} peças)`, cost: { wood: 30 }, run: () => { this.wallT = G.time + 45; return this.buildWall(); } }); }
+
     // melhorias: casa de palha → madeira tira o "sem bônus" e dá +5%
     for (const h of houses) if (h.complete && !h.ruined && !h.upg && h.style === 'straw') G0.push({ name: 'casa de madeira', cost: UPGRADES.straw.cost, run: () => startUpgrade(h) });
     for (const s of stor) if (s.complete && !s.upg && upgradeOf(s) && (nearCap('wood') || nearCap('stone') || day >= 4)) G0.push({ name: upgradeOf(s).name, cost: upgradeOf(s).cost, run: () => startUpgrade(s) });
@@ -3293,21 +3386,98 @@ const Bot = {
     for (const t of towers) { const u = upgradeOf(t); if (u && t.complete && !t.upg && day >= (t.lv ? 4 : 2)) G0.push({ name: u.name.toLowerCase(), cost: u.cost, run: () => startUpgrade(t) }); }
     for (const t of towers) { const u = t.crossbow && WEAPONS[t.weapon].ups[t.wlv || 1]; if (u && day >= 3) G0.push({ name: `${WEAPONS[t.weapon].name.toLowerCase()} nível ${(t.wlv || 1) + 1}`, cost: u.cost, run: () => Actions.weaponUp(t) }); }
     for (const type of ['fence', 'gate']) { const f = this.list(type).find(o => o.complete && !o.upg && !o.ruined && upgradeOf(o) && (o.lv || 0) < (day >= 7 ? 2 : 1)); if (f && day >= 4) G0.push({ name: upgradeOf(f).name.toLowerCase() + ' (todas)', cost: upgradeOf(f).cost, run: () => { Actions.upgrade(f, true); return true; } }); }
+
     for (const h of houses) if (h.complete && !h.ruined && !h.upg && h.style === 'wood') G0.push({ name: 'casa de tijolos', cost: UPGRADES.wood.cost, run: () => startUpgrade(h) });
     return G0;
   },
   nextGoal() { return this.goals()[0] || null; },
-  // anel de cercas em volta da torre, com portão do lado da fogueira (o defensor entra pelo portão)
-  ring(tw) {
-    tw.botRing = true;
-    const tiles = []; for (let y = tw.ty - 1; y <= tw.ty + tw.h; y++) for (let x = tw.tx - 1; x <= tw.tx + tw.w; x++) if (x < tw.tx || x >= tw.tx + tw.w || y < tw.ty || y >= tw.ty + tw.h) tiles.push({ tx: x, ty: y });
-    const cx = CAMP.tx + 1, cy = CAMP.ty + 1; tiles.sort((a, b) => Math.hypot(a.tx - cx, a.ty - cy) - Math.hypot(b.tx - cx, b.ty - cy));
-    const sel = G.selected, pan = UI.panel;
-    const gate = tiles.find(p => Build.canPlace('gate', p.tx, p.ty, true)); if (!gate) return false;
-    Build.begin('gate'); Build.pending = [gate]; Build.confirm(); Build.cancel();
-    Build.begin('fence'); Build.pending = tiles.filter(p => p !== gate && Build.canPlace('fence', p.tx, p.ty, true)); if (Build.pending.length) Build.confirm(); Build.cancel();
+  // ---------- muralha ----------
+  // Planejada uma vez (a partir do 3º dia): casco convexo de todas as construções + lugares das torres, hortas e poço que
+  // o robô ainda vai fazer, com 2 ladrilhos de folga. A muralha é o anel de ladrilhos logo fora do casco; um portão por lado
+  // (oeste, leste, norte, sul) para os porquinhos saírem para cortar árvore e quebrar pedra. Árvore ou pedra no anel já barra o lobo:
+  // fica como parte da muralha (quando alguém a cortar, a peça de cerca entra no lugar).
+  planWall() {
+    if (this.wall && this.wall.seed === G.seed && this.wall.t <= G.time) return this.wall;
+    const pts = [], m = 1, cx = CAMP.tx, cy = CAMP.ty;
+    const add = (x0, y0, w, h) => pts.push([x0 - m, y0 - m], [x0 + w + m, y0 - m], [x0 - m, y0 + h + m], [x0 + w + m, y0 + h + m]);
+    for (const b of G.buildings) if (!b.removed && b.type !== 'fence' && b.type !== 'gate') add(b.tx, b.ty, b.w, b.h);
+    for (let i = 0; i < 3; i++) { const [x, y] = this.towerSpot(i); add(x - 1, y - 1, 2, 2); }   // as torres 4 e 5 vão para dentro
+    for (const [x, y] of [[cx + 5, cy + 3], [cx + 7, cy + 3], [cx + 5, cy + 6], [cx - 6, cy + 1]]) add(x, y, 2, 2);
+    add(cx, cy, CAMP.w, CAMP.h);
+    const P = pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lo = [], up = [];
+    for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+    for (const p of [...P].reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+    const H = lo.slice(0, -1).concat(up.slice(0, -1));
+    const inside = new Uint8Array(MAP_W * MAP_H);
+    for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) { const p = [x + 0.5, y + 0.5]; if (H.every((h, i) => cr(h, H[(i + 1) % H.length], p) >= 0)) inside[World.idx(x, y)] = 1; }
+    const ring = [], ccx = cx + CAMP.w / 2, ccy = cy + CAMP.h / 2;
+    for (let y = 1; y < MAP_H - 1; y++) for (let x = 1; x < MAP_W - 1; x++) {
+      if (inside[World.idx(x, y)] || World.tiles[World.idx(x, y)] === T_WATER) continue;
+      let nb = false; for (let j = -1; j <= 1 && !nb; j++) for (let i = -1; i <= 1; i++) if (World.inb(x + i, y + j) && inside[World.idx(x + i, y + j)]) { nb = true; break; }
+      if (nb) ring.push({ tx: x, ty: y, a: Math.atan2(y + 0.5 - ccy, x + 0.5 - ccx) });
+    }
+    ring.sort((a, b) => a.a - b.a);
+    // portões: o ladrilho do anel mais alinhado com o centro em cada direção
+    const gates = [];
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      let best = null, bs = Infinity;
+      for (const r of ring) { const vx = r.tx + 0.5 - ccx, vy = r.ty + 0.5 - ccy, along = vx * dx + vy * dy; if (along <= 0) continue; const s = Math.abs(vx * dy - vy * dx) * 4 - along * 0.1; if (s < bs) { bs = s; best = r; } }
+      if (best) gates.push(best);
+    }
+    this.wall = { seed: G.seed, t: G.time, inside, ring, gates };
+    return this.wall;
+  },
+  isGateTile(p) { return this.wall.gates.some(q => q.tx === p.tx && q.ty === p.ty); },
+  // construção toda do lado de dentro, com 1 ladrilho de corredor até a muralha
+  inWall(tx, ty, w, h) { for (let y = ty - 1; y <= ty + h; y++) for (let x = tx - 1; x <= tx + w; x++) if (!World.inb(x, y) || !this.wall.inside[World.idx(x, y)]) return false; return true; },
+  wallMissing() {
+    const W = this.planWall(); let n = 0;
+    for (const p of W.ring) {
+      if (Build.canPlace(this.isGateTile(p) ? 'gate' : 'fence', p.tx, p.ty, true)) n++;
+    }
+    return n;
+  },
+  buildWall() {
+    const W = this.planWall(), sel = G.selected, pan = UI.panel; let n = 0;
+    for (const gt of W.gates) if (Build.canPlace('gate', gt.tx, gt.ty, true) && Build.affordable(BTYPES.gate.cost)) { Build.begin('gate'); Build.pending = [{ tx: gt.tx, ty: gt.ty }]; Build.confirm(); Build.cancel(); n++; }
+    const can = Math.floor((G.res.wood - 10) / BTYPES.fence.cost.wood);   // deixa 10 de madeira para reparos
+    const list = W.ring.filter(p => !this.isGateTile(p) && Build.canPlace('fence', p.tx, p.ty, true)).slice(0, Math.min(can, 8)).map(p => ({ tx: p.tx, ty: p.ty }));
+    if (list.length) { Build.begin('fence'); Build.pending = list; Build.confirm(); Build.cancel(); n += list.length; }
     if (sel && !sel.dead && !sel.removed) G.selected = sel; UI.panel = pan; UI.dirty();
-    return true;
+    return n > 0;
+  },
+  // ---------- combate: troca os defensores de torre conforme o lado do ataque ----------
+  // Ameaça de cada torre armada = lobos no alcance (1) ou chegando perto (0,4); o Alfa vale 3. Uma torre ameaçada e vazia
+  // recebe o defensor mais perto que está numa torre sem ameaça (ou bem menos ameaçada). Cada porquinho espera 8 s entre trocas.
+  // nenhum lobo a menos de 110 px da linha entre as duas torres (o porquinho atravessa por ali)
+  pathClear(a, b, wolves) {
+    const ax = a.cx, ay = a.bottom, bx = b.cx, by = b.bottom, vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy || 1;
+    return !wolves.some(w => { const k = clamp(((w.x - ax) * vx + (w.y - ay) * vy) / L2, 0, 1); return dist(w.x, w.y, ax + vx * k, ay + vy * k) < 110; });
+  },
+  shiftDefenders() {
+    const wolves = G.wolves.filter(w => !w.dead && !w.flee); if (!wolves.length) return 0;
+    const towers = this.list('tower').filter(t => t.complete && t.crossbow && !t.ruined); if (towers.length < 2) return 0;
+    const threat = t => wolves.reduce((s, w) => { const d = dist(t.cx, t.cy, w.x, w.y), r = towerRange(t); return s + (d <= r ? 1 : d <= r + 140 ? 0.4 : 0) * (w.def.boss ? 3 : 1); }, 0);
+    const T = towers.map(t => ({ t, th: threat(t), op: t.operator && t.operator.onTower === t ? t.operator : null, coming: t.reservedBy && !t.reservedBy.dead && t.reservedBy.job && t.reservedBy.job.target === t }));
+    this.moveT = this.moveT || {}; let moved = 0;
+    // quem o robô trocou de torre já subiu: solta a "ordem" (assim, ferido, ele desce para se curar como os outros)
+    for (const p of this.alive()) if (p.botForced && p.onTower) { p.botForced = false; p.forcedTower = null; }
+    // destino seguro: nenhum lobo de mordida colado na base da torre (senão o porquinho é pego ao chegar)
+    const safe = t => !wolves.some(w => !w.def.ranged && t.distFrom(w.x, w.y) < 70);
+    for (const hot of T.filter(o => o.th >= 1 && !o.op && !o.coming && safe(o.t)).sort((a, b) => b.th - a.th)) {
+      let best = null, bd = Infinity;
+      for (const o of T) {
+        const p = o.op; if (!p || p.dead || (this.moveT[p.id] || 0) > G.time || p.hp < p.maxHp * 0.4) continue;
+        if (o.th > 0.5 && o.th * 2 > hot.th) continue;                     // a torre dele também está apanhando
+        const d = dist(o.t.cx, o.t.cy, hot.t.cx, hot.t.cy);
+        if (d < bd && d <= 8 * TILE && this.pathClear(o.t, hot.t, wolves)) { bd = d; best = o; }   // só torre perto e caminho sem lobo
+      }
+      if (!best) continue;
+      const p = best.op;
+      if (p.orderTower(hot.t)) { p.botForced = true; this.moveT[p.id] = G.time + 8; best.op = null; hot.coming = true; moved++; G.botShifts = (G.botShifts || 0) + 1; }
+    }
+    return moved;
   },
   busy() {   // obras em andamento (o robô não empilha obra nova enquanto há muita coisa por fazer)
     return G.buildings.filter(b => !b.removed && ((!b.complete && b.type !== 'fence') || b.upg)).length;
@@ -3344,7 +3514,7 @@ const Bot = {
     });
     // à noite: reparo urgente no que está apanhando
     for (const b of G.buildings) if (b.complete && !b.removed && b.bt.attackable && !b.ruined) { const low = b.hp < b.maxHp * 0.5; if (low !== !!b.urgent && (low || Clock.phase === 'day')) b.urgent = low; }
-    if (Clock.phase !== 'day') return this.setStatus(`Noite: defendendo (${Waves.alive()} lobo(s) vivos).`);
+    if (Clock.phase !== 'day') { this.shiftDefenders(); return this.setStatus(`Noite: defendendo (${Waves.alive()} lobo(s) vivos; trocas de torre: ${G.botShifts || 0}).`); }
     const goals = this.goals();
     if (!goals.length) return this.setStatus('Tudo construído; juntando recursos.');
     let g = goals[0];
@@ -3421,6 +3591,7 @@ function runAutotest(secs, shot) {
     const plan = [
       { at: 5,   f: () => place('hstraw', 26, 17) },
       { at: 20,  f: () => place('farm', 27, 25) },
+      { at: 45,  f: () => place('well', 24, 23) },
       { at: 40,  f: () => place('hwood', 36, 17) },
       { at: 60,  f: () => place('hstraw', 35, 25) },
       { at: 90,  f: () => place('storage', 35, 20) },
