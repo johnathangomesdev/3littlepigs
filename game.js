@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.31 · 06/12/2026';
+const GAME_VERSION = 'v0.32 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.32', d: '06/12/2026', items: [
+    'Modo Infinito: as noites não acabam; depois da 11ª cada onda traz mais lobos, mais fortes, e um Lobo Alfa a cada 5 noites (recorde salvo)',
+  ] },
   { v: 'v0.31', d: '06/12/2026', items: [
     'Árvores novas (carvalho, pinheiro e árvore de outono), 2x3 ladrilhos, com tufo de grama na base',
   ] },
@@ -314,6 +317,26 @@ const WAVES = [
   // onda 11: o Lobo Alfa vem pelo norte no meio da matilha
   { hp: 2.8, dmg: 1.85, groups: [{ t: 0, from: 'W', type: 'wolf', n: 6 }, { t: 4, from: 'E', type: 'wolf', n: 5 }, { t: 8, from: 'N', type: 'archer', n: 3 }, { t: 14, from: 'N', type: 'alpha', n: 1 }, { t: 20, from: 'E', type: 'archer', n: 3 }, { t: 24, from: 'W', type: 'wolf', n: 4 }] },
 ];
+// Modo Infinito (G.endless): ondas 1-11 iguais; da 12ª em diante são geradas, cada vez maiores e mais fortes.
+// k = noites depois da 11ª: vida +0.22·k (+1.5%/noite composto), dano +0.1·k, lobos 24 + 3·k (teto 150), ~30% arqueiros,
+// Lobo Alfa nas noites 16, 21, 26... (mais um a cada 10 noites). Entram em levas de até 5, alternando oeste/leste/norte.
+const ENDLESS_MAX_WOLVES = 150;
+const ENDLESS_CACHE = new Map();
+function endlessWave(n) {
+  if (ENDLESS_CACHE.has(n)) return ENDLESS_CACHE.get(n);
+  const k = n - TOTAL_WAVES, comp = Math.pow(1.015, k);
+  const total = Math.min(ENDLESS_MAX_WOLVES, 24 + 3 * k), archers = Math.round(total * 0.3);
+  const alphas = (n - 1) % 5 === 0 ? 1 + Math.floor(k / 10) : 0;
+  const kinds = []; let a = archers, w = total - archers - alphas;
+  while (a + w > 0) { const take = Math.min(5, w > 0 ? w : a); if (w > 0 && (kinds.length % 3 !== 1 || a === 0)) { kinds.push(['wolf', take]); w -= take; } else { const t2 = Math.min(4, a); kinds.push(['archer', t2]); a -= t2; } }
+  const dirs = ['W', 'E', 'N'], step = Math.max(2.5, 5 - k * 0.05), groups = [];
+  kinds.forEach(([type, c], i) => groups.push({ t: Math.round(i * step * 10) / 10, from: dirs[i % 3], type, n: c }));
+  for (let i = 0; i < alphas; i++) groups.push({ t: 12 + i * 8, from: dirs[(i + 2) % 3], type: 'alpha', n: 1 });
+  groups.sort((x, y) => x.t - y.t);
+  const def = { hp: +((2.8 + 0.22 * k) * comp).toFixed(2), dmg: +(1.85 + 0.1 * k).toFixed(2), groups };
+  ENDLESS_CACHE.set(n, def); return def;
+}
+const waveDef = n => (G.endless && n > TOTAL_WAVES) ? endlessWave(n) : WAVES[n - 1];
 
 /* =================================== 2. UTIL =================================== */
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -2325,13 +2348,13 @@ const Clock = {
 const Waves = {
   active: false, t: 0, queue: [], total: 0, killed: 0, num: 0, mult: { hp: 1, dmg: 1 },
   reset() { this.active = false; this.t = 0; this.queue = []; this.total = 0; this.killed = 0; this.num = 0; },
-  sizeOf(n) { const w = WAVES[n - 1]; return w ? w.groups.reduce((s, g) => s + g.n, 0) : 0; },
+  sizeOf(n) { const w = waveDef(n); return w ? w.groups.reduce((s, g) => s + g.n, 0) : 0; },
   start(n) {
-    const w = WAVES[n - 1]; if (!w) return;
+    const w = waveDef(n); if (!w) return;
     this.num = n; this.active = true; this.t = 0; this.killed = 0; this.mult = { hp: w.hp, dmg: w.dmg }; this.queue = [];
     for (const g of w.groups) for (let i = 0; i < g.n; i++) this.queue.push({ t: g.t + i * 0.8, from: g.from, type: g.type });
     this.total = this.queue.length;
-    UI.banner(`Onda ${n} — ${this.total} lobos atacam!`, 'red'); SFX.play('howl');
+    UI.banner(`Onda ${n}${G.endless ? ' (Infinito)' : ''} — ${this.total} lobos atacam!`, 'red'); SFX.play('howl');
   },
   update(dt) {
     if (!this.active) return;
@@ -2447,6 +2470,7 @@ const Cards = {
     if (G.selected && G.selected.kind === 'pig') UI.dirty();
   },
 };
+const endlessBest = () => { try { return +localStorage.getItem('tlp_endless_best') || 0; } catch (e) { return 0; } };
 const foodNeed = () => G.pigs.reduce((s, p) => s + (p.dead ? 0 : (p.food ?? FOOD_PER_PIG)), 0);
 
 /* =================================== 9. JOGO =================================== */
@@ -2458,12 +2482,12 @@ const G = {
   msgOnce(key, msg, kind) { if ((this.msgT[key] || 0) > this.time) return; this.msgT[key] = this.time + 6; UI.toast(msg, kind); },
 };
 const Game = {
-  newGame() {
+  newGame(endless) {
     NEXT_ID = 1; SPR.forEach((v, k) => { if (k.startsWith('pig|') || k.startsWith('wolf|')) SPR.delete(k); });
     Object.assign(G, {
       running: false, paused: false, speed: 1, over: false, time: 0, res: { ...START_RES }, wstock: { xbow: [1], cata: [] },
       pigs: [], wolves: [], buildings: [], bmap: new Map(), nodes: [], piles: [], projectiles: [], particles: [], texts: [], graves: [], torches: [],
-      wave: 1, waveCleared: false, kills: 0, selected: null, msgT: {}, bites: {},
+      wave: 1, waveCleared: false, kills: 0, selected: null, msgT: {}, bites: {}, endless: !!endless,
     });
     Clock.reset(); Waves.reset(); Build.cancel();
     G.seed = Game.fixedSeed || ((Math.random() * 2147483646) | 0) + 1;   // mapa novo a cada partida (?seed=N fixa o mapa)
@@ -2533,7 +2557,7 @@ const Game = {
       Clock.day++;
       for (const p of G.pigs) p.forcedTower = null;           // amanheceu: quem foi mandado para a torre está liberado
       if (G.waveCleared) { G.wave++; G.waveCleared = false; }
-      if (G.wave > TOTAL_WAVES) return this.end(true);
+      if (!G.endless && G.wave > TOTAL_WAVES) return this.end(true);
       const need = foodNeed();
       if (G.res.food >= need) { G.res.food -= need; UI.toast(`Os porquinhos comeram ${need} de comida.`); }
       else { G.res.food = 0; for (const p of G.pigs) if (!p.dead) p.hp = Math.max(10, p.hp - 25); UI.toast('Faltou comida! Os porquinhos acordaram fracos.', 'bad'); }
@@ -2544,7 +2568,8 @@ const Game = {
   onWaveCleared(n) {
     G.waveCleared = true; Clock.ff = true;
     UI.toast(`Onda ${n} vencida! O sol já vai nascer.`, 'good'); SFX.play('win');
-    if (n < TOTAL_WAVES) Cards.offer(n);
+    if (G.endless && n > endlessBest()) try { localStorage.setItem('tlp_endless_best', String(n)); } catch (e) { }
+    if (G.endless || n < TOTAL_WAVES) Cards.offer(n);
   },
   checkEnd() {
     if (G.over) return;
@@ -3122,8 +3147,8 @@ const UI = {
       case 'speed': this.setSpeed(+d.v); break;
       case 'sound': SFX.on = !SFX.on; this.el('btn-sound').classList.toggle('on', !SFX.on); this.el('btn-sound').textContent = SFX.on ? 'Som' : 'Mudo'; break;
       case 'menu': if (G.started && !G.over) this.showScreen('pause'); break;
-      case 'play': SFX.init(); if (!G.started || G.over) Game.newGame(); this.showScreen(null); G.running = true; G.paused = false; this.introBanner(); break;
-      case 'restart': SFX.init(); Game.newGame(); this.showScreen(null); G.running = true; G.paused = false; this.introBanner(); break;
+      case 'play': SFX.init(); if (!G.started || G.over || (d.mode === 'endless') !== !!G.endless) Game.newGame(d.mode === 'endless'); this.showScreen(null); G.running = true; G.paused = false; this.introBanner(); break;
+      case 'restart': SFX.init(); Game.newGame(G.endless); this.showScreen(null); G.running = true; G.paused = false; this.introBanner(); break;
       case 'resume': this.showScreen(null); G.paused = false; break;
       case 'card': Cards.pick(+d.i); break;
       case 'tomenu': this.showScreen('start'); G.paused = true; break;
@@ -3132,7 +3157,7 @@ const UI = {
     this.dirty();
   },
   introBanner() {
-    this.banner('Dia 1 — uma clareira na floresta', 'gold');
+    this.banner(G.endless ? 'Modo Infinito — sobreviva o máximo de noites!' : 'Dia 1 — uma clareira na floresta', 'gold');
     this.toast('Os porquinhos vão coletar madeira. Abra Construções (B) e faça as primeiras casas.');
   },
   setSpeed(v) { if (v === 0) { G.paused = !G.paused; } else { G.speed = v; G.paused = false; } this.dirty(); },
@@ -3157,7 +3182,9 @@ const UI = {
     const alive = G.pigs.filter(p => !p.dead).length;
     this.el('end-text').innerHTML = win
       ? `Os três porquinhos sobreviveram às ${TOTAL_WAVES} noites!<br>Lobos derrotados: <b>${G.kills}</b> · Porquinhos vivos: <b>${alive}/3</b> · Dias: <b>${Clock.day}</b>`
-      : `${why || ''}<br>Você chegou à onda <b>${G.wave}</b> e derrotou <b>${G.kills}</b> lobos.`;
+      : G.endless
+        ? `${why || ''}<br>Modo Infinito: sobreviveu a <b>${G.wave - 1 + (G.waveCleared ? 1 : 0)}</b> noites e derrotou <b>${G.kills}</b> lobos.<br>Recorde: <b>${endlessBest()}</b> noites.`
+        : `${why || ''}<br>Você chegou à onda <b>${G.wave}</b> e derrotou <b>${G.kills}</b> lobos.`;
     this.showScreen('end');
   },
   openPanel(p) { this.panel = p; if (p !== 'build' && Build.type && p) Build.cancel(); this.dirty(); },
@@ -3206,7 +3233,7 @@ const UI = {
     for (const k of ['wood', 'stone', 'food']) { const c = capOf(k), v = Math.floor(G.res[k]); s('r-' + k, `${v}/${c}`); this.el('r-' + k).classList.toggle('full', v >= c); }
     s('r-pigs', `${G.pigs.filter(p => !p.dead).length}/3`); s('r-xbow', G.wstock.xbow.length); s('r-cata', G.wstock.cata.length);
     s('c-time', fmtClock(Clock.min)); s('c-period', Clock.period()); s('c-day', Clock.day);
-    s('w-num', Math.min(G.wave, TOTAL_WAVES));
+    s('w-num', G.endless ? G.wave : Math.min(G.wave, TOTAL_WAVES)); s('w-total', G.endless ? '∞' : TOTAL_WAVES);
     const st = this.el('w-state'), ph = Clock.phase, lbl = ph === 'day' ? 'Dia' : ph === 'prep' ? 'Preparação' : 'Ataque';
     if (st.textContent !== lbl) { st.textContent = lbl; st.className = 'badge ' + ph; }
     let info;
@@ -3265,7 +3292,7 @@ const UI = {
       const dmg = G.buildings.filter(b => b.complete && b.bt.attackable && b.hp < b.maxHp).length, alive = G.pigs.filter(p => !p.dead).length;
       return head('Informações da vila', 'house') + `<div class="inset">
         <div class="kv"><span>Dia</span><b>${Clock.day} · ${fmtClock(Clock.min)} (${Clock.period()})</b></div>
-        <div class="kv"><span>Onda</span><b>${Math.min(G.wave, TOTAL_WAVES)} de ${TOTAL_WAVES}</b></div>
+        <div class="kv"><span>Onda</span><b>${G.endless ? `${G.wave} (Infinito · recorde ${endlessBest()})` : `${Math.min(G.wave, TOTAL_WAVES)} de ${TOTAL_WAVES}`}</b></div>
         <div class="kv"><span>Lobos derrotados</span><b>${G.kills}</b></div>
         <div class="kv"><span>Porquinhos vivos</span><b>${alive}/3</b></div>
         <div class="kv"><span>Consumo diário de comida</span><b>${foodNeed()} (ao amanhecer)</b></div></div>
@@ -3379,7 +3406,7 @@ const UI = {
 const DEV = {
   open: false, clickSpawn: false,
   wolfType: 'wolf', count: 1, from: 'W',
-  mult() { const w = WAVES[Math.min(G.wave, TOTAL_WAVES) - 1] || WAVES[0]; return { hp: w.hp, dmg: w.dmg }; },
+  mult() { const w = (G.endless ? waveDef(G.wave) : WAVES[Math.min(G.wave, TOTAL_WAVES) - 1]) || WAVES[0]; return { hp: w.hp, dmg: w.dmg }; },
   spawnAt(x, y, type, n) {
     type = type || this.wolfType; n = n || this.count;
     for (let i = 0; i < n; i++) G.wolves.push(new Wolf(type, x + rnd(-14, 14), y + rnd(-14, 14), this.mult()));
@@ -3410,7 +3437,7 @@ const DEV = {
         <label>De onde <select id="dev-from">${opt('W', 'Oeste', this.from)}${opt('E', 'Leste', this.from)}${opt('N', 'Norte', this.from)}${opt('R', 'Aleatório', this.from)}</select></label>
         <div class="dev-row"><button class="btn sm red" data-act="dev-spawn">Spawnar</button>
         <button class="btn sm ${this.clickSpawn ? 'green' : ''}" data-act="dev-click">${this.clickSpawn ? 'Clique no mapa…' : 'No clique do mapa'}</button></div>
-        <div class="muted">Força dos lobos = onda atual (${Math.min(G.wave, TOTAL_WAVES)}).</div></div>
+        <div class="muted">Força dos lobos = onda atual (${G.endless ? G.wave : Math.min(G.wave, TOTAL_WAVES)}).</div></div>
       <div class="dev-sec"><b>Robô</b>
         <button class="btn sm ${Bot.on ? 'green' : ''}" data-act="dev-bot">${Bot.on ? 'Robô LIGADO' : 'Ligar robô'}</button>
         <div id="dev-bot-status" class="muted">${esc(Bot.status)}</div></div>
@@ -3730,7 +3757,7 @@ function runAutotest(secs, shot) {
     log.push(`[${tag} t=${G.time.toFixed(0)}s] dia ${Clock.day} ${fmtClock(Clock.min)} ${Clock.phase} onda ${G.wave} lobos ${Waves.alive()}/${Waves.remaining()} ${JSON.stringify(locks)} kills ${G.kills} | mad ${G.res.wood} ped ${G.res.stone} com ${G.res.food} | árvores ${G.nodes.filter(n => n.kind === 'tree').length} pedras ${G.nodes.filter(n => n.kind === 'rock').length} | ${houses} | cap ${capOf('wood')}/${capOf('stone')} | obras ${G.buildings.map(b => (b.tier ? b.type[0].toUpperCase() : b.type[0]) + (b.complete ? '' : '*') + (b.upg ? '^' : '')).join('')}\n    ${pigs}`);
   };
   try {
-    UI.act('play', {}); Cards.auto = true;
+    UI.act('play', new URLSearchParams(location.search).has('endless') ? { mode: 'endless' } : {}); Cards.auto = true;
     // "jogador" de teste: procura um lugar livre perto do ponto pedido e marca a obra quando tiver recursos
     const spot = (type, cx, cy) => { for (let r = 0; r < 8; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.max(Math.abs(i), Math.abs(j)) === r && Build.canPlace(type, cx + i, cy + j)) return { tx: cx + i, ty: cy + j }; return null; };
     const place = (type, cx, cy) => { if (!Build.affordable(BTYPES[type].cost)) return false; const s = spot(type, cx, cy); if (!s) return false; Build.begin(type); Build.pending = [s]; Build.confirm(); Build.cancel(); return true; };
