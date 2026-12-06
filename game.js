@@ -23,8 +23,15 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.33 · 06/12/2026';
+const GAME_VERSION = 'v0.34 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.34', d: '06/12/2026', items: [
+    'Quarta entrada: os lobos agora chegam também pela trilha do sul',
+    'Névoa à noite: os lobos só aparecem quando chegam perto, na luz das torres (e as torres só atiram no que enxergam)',
+    'Vencida a onda, os porquinhos vão dormir até o amanhecer',
+    'Começou o ataque com recurso na mão? O porquinho larga a carga no chão e vai defender',
+    'Porquinhos não lutam mais corpo a corpo: quando um lobo chega perto, eles fogem (para casa, se der)',
+  ] },
   { v: 'v0.33', d: '06/12/2026', items: [
     'Lagos montados com ladrilhos de água (autotile): forma nova sorteada a cada partida',
     'Armazéns de madeira e de pedra com a arte nova',
@@ -207,7 +214,9 @@ const NODE_AMOUNT = { tree: 10, rock: 20 };   // recursos acabam: árvore/pedra 
 // tudo cai no chão em montes de até PILE_SIZE e os porquinhos recolhem e levam ao armazém.
 const FELL_HITS = 0.6, PILE_SIZE = 5;
 const CAMP = { tx: 31, ty: 21, w: 2, h: 2 };  // fogueira do acampamento (ponto de entrega e abrigo improvisado)
-const GUARD = { dmg: 9, rate: 0.9, reach: 26, sight: 330, leash: 420 };
+const GUARD = { dmg: 9, rate: 0.9, reach: 26, sight: 330, leash: 420 };   // (sem uso desde a v0.34: porquinho não luta corpo a corpo)
+const FLEE_R = 120;              // lobo a menos disso (px do mundo) → o porquinho fora de casa/torre larga tudo e foge
+const TOWER_LIGHT = 0.8;         // à noite, luz da torre = 80% do alcance: só ali a névoa deixa ver (e a torre mirar) os lobos
 
 const RES_NAMES = { wood: 'madeira', stone: 'pedra', food: 'comida' };
 
@@ -228,7 +237,7 @@ const PRIO = [
 ];
 const STATE_LABEL = {
   IDLE: 'Ocioso', WALKING: 'Andando', GATHERING: 'Trabalhando', BUILDING: 'Construindo', REPAIRING: 'Reparando',
-  DEFENDING: 'Defendendo', RETURNING_HOME: 'Voltando p/ casa', SLEEPING: 'Dormindo', ATTACKING: 'Atacando',
+  DEFENDING: 'Defendendo', RETURNING_HOME: 'Voltando p/ casa', SLEEPING: 'Dormindo', ATTACKING: 'Atacando', FLEEING: 'Fugindo',
   INJURED: 'Ferido', DEAD: 'Eliminado',
 };
 
@@ -290,7 +299,7 @@ const PIG_DEFS = [
     desc: 'Construtor caprichoso: constrói e repara 35% mais rápido.',
     trait: { build: 1.35, repair: 1.35 }, prio: { build: 3, repair: 2, defend: 0, wood: 2, stone: 2, farm: 1 } },
   { id: 'valente', name: 'Valente', house: 'wood', speed: 80, hp: 120,
-    desc: 'Corajoso e veloz: +30% de dano com a besta e no corpo a corpo.',
+    desc: 'Corajoso e veloz: +30% de dano com a besta.',
     trait: { combat: 1.3 }, prio: { build: 1, repair: 2, defend: 3, wood: 2, stone: 1, farm: 0 } },
   { id: 'esperto', name: 'Esperto', house: 'straw', speed: 74, hp: 100,
     desc: 'Agricultor inventivo: planta, rega, colhe e coleta 30% mais rápido.',
@@ -325,6 +334,8 @@ const WAVES = [
 // Modo Infinito (G.endless): ondas 1-11 iguais; da 12ª em diante são geradas, cada vez maiores e mais fortes.
 // k = noites depois da 11ª: vida +0.22·k (+1.5%/noite composto), dano +0.1·k, lobos 24 + 3·k (teto 150), ~30% arqueiros,
 // Lobo Alfa nas noites 16, 21, 26... (mais um a cada 10 noites). Entram em levas de até 5, alternando oeste/leste/norte.
+// 4ª entrada (sul, v0.34): da onda 3 em diante o último grupo de cada onda (fora o Alfa) vem pelo sul; ondas grandes mandam mais um
+WAVES.forEach((w, i) => { if (i < 2) return; const gs = w.groups.filter(g => g.type !== 'alpha'); gs[gs.length - 1].from = 'S'; if (gs.length >= 5) gs[1].from = 'S'; });
 const ENDLESS_MAX_WOLVES = 150;
 const ENDLESS_CACHE = new Map();
 function endlessWave(n) {
@@ -334,9 +345,9 @@ function endlessWave(n) {
   const alphas = (n - 1) % 5 === 0 ? 1 + Math.floor(k / 10) : 0;
   const kinds = []; let a = archers, w = total - archers - alphas;
   while (a + w > 0) { const take = Math.min(5, w > 0 ? w : a); if (w > 0 && (kinds.length % 3 !== 1 || a === 0)) { kinds.push(['wolf', take]); w -= take; } else { const t2 = Math.min(4, a); kinds.push(['archer', t2]); a -= t2; } }
-  const dirs = ['W', 'E', 'N'], step = Math.max(2.5, 5 - k * 0.05), groups = [];
-  kinds.forEach(([type, c], i) => groups.push({ t: Math.round(i * step * 10) / 10, from: dirs[i % 3], type, n: c }));
-  for (let i = 0; i < alphas; i++) groups.push({ t: 12 + i * 8, from: dirs[(i + 2) % 3], type: 'alpha', n: 1 });
+  const dirs = ['W', 'E', 'N', 'S'], step = Math.max(2.5, 5 - k * 0.05), groups = [];
+  kinds.forEach(([type, c], i) => groups.push({ t: Math.round(i * step * 10) / 10, from: dirs[i % 4], type, n: c }));
+  for (let i = 0; i < alphas; i++) groups.push({ t: 12 + i * 8, from: dirs[(i + 2) % 4], type: 'alpha', n: 1 });
   groups.sort((x, y) => x.t - y.t);
   const def = { hp: +((2.8 + 0.22 * k) * comp).toFixed(2), dmg: +(1.85 + 0.1 * k).toFixed(2), groups };
   ENDLESS_CACHE.set(n, def); return def;
@@ -1260,16 +1271,17 @@ const World = {
 
     const brush = (x, y) => { for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const xx = x + i, yy = y + j; if (this.inb(xx, yy) && T[this.idx(xx, yy)] === T_GRASS) T[this.idx(xx, yy)] = T_PATH; } };
     const road = pts => { for (let k = 0; k < pts.length - 1; k++) { const [x0, y0] = pts[k], [x1, y1] = pts[k + 1], n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let s = 0; s <= n; s++) brush(Math.round(x0 + (x1 - x0) * s / n), Math.round(y0 + (y1 - y0) * s / n)); } };
-    const W = [], E = [], Nn = [], ph = [R() * 6.28, R() * 6.28, R() * 6.28];
+    const W = [], E = [], Nn = [], S = [], ph = [R() * 6.28, R() * 6.28, R() * 6.28, R() * 6.28];
     // trilhas de terra que atravessam a floresta até a clareira (por onde os lobos chegam); a curva muda a cada partida
     for (let x = 0; x <= 23; x++) W.push([x, 21 + Math.round(Math.sin(x * 0.22 + ph[0]) * 2.2 * Math.min(1, (23 - x) / 8))]);
     for (let x = 41; x < MAP_W; x++) E.push([x, 21 + Math.round(Math.sin(x * 0.19 + ph[1]) * 2.2 * Math.min(1, (x - 41) / 8))]);
     for (let y = 0; y <= 13; y++) Nn.push([31 + Math.round(Math.sin(y * 0.26 + ph[2]) * 2 * Math.min(1, (13 - y) / 7)), y]);
+    for (let y = MAP_H - 1; y >= 31; y--) S.push([31 + Math.round(Math.sin(y * 0.24 + ph[3]) * 2 * Math.min(1, (y - 31) / 7)), y]);
     // lagos: forma e posição sorteadas a cada partida (desenho em autotile no renderGround)
-    this.ponds = placePonds(R, [...W, ...E, ...Nn]);
+    this.ponds = placePonds(R, [...W, ...E, ...Nn, ...S]);
     for (const p of this.ponds) p.rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') { const x = p.tx + i, y = p.ty + j; if (this.inb(x, y)) T[this.idx(x, y)] = T_WATER; } });
-    road(W); road(E); road(Nn);
-    this.entrances = { W: { x: 0, y: W[0][1] }, E: { x: MAP_W - 1, y: E[E.length - 1][1] }, N: { x: Nn[0][0], y: 0 } };
+    road(W); road(E); road(Nn); road(S);
+    this.entrances = { W: { x: 0, y: W[0][1] }, E: { x: MAP_W - 1, y: E[E.length - 1][1] }, N: { x: Nn[0][0], y: 0 }, S: { x: S[0][0], y: MAP_H - 1 } };
     for (const e of Object.values(this.entrances)) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) if (this.inb(e.x + i, e.y + j)) this.noBuild[this.idx(e.x + i, e.y + j)] = 1;
     this.rng = R;
   },
@@ -1503,7 +1515,7 @@ class Building {
     this.cool -= dt; this.firing = Math.max(0, this.firing - dt);
     const op = this.operator;
     if (!this.complete || !this.crossbow || !op || op.onTower !== this) { this.target = null; return; }
-    const range = towerRange(this), inR = w => !w.dead && !w.flee && dist(this.cx, this.cy, w.x, w.y) <= range;
+    const range = towerRange(this), inR = w => !w.dead && !w.flee && dist(this.cx, this.cy, w.x, w.y) <= range && wolfSeen(w);
     if (this.target && !inR(this.target)) this.target = null;
     if (!this.target) { let bd = Infinity; for (const w of G.wolves) { if (!inR(w)) continue; const d = dist(this.cx, this.cy, w.x, w.y); if (d < bd) { bd = d; this.target = w; } } }
     if (!this.target) return;
@@ -1615,6 +1627,11 @@ class Pig {
     if (this.inHouse) return this.updateHouse(dt);
     if (this.onTower) return this.updateTower(dt);
     if (this.hp < this.maxHp * 0.35 && !(this.job && (this.job.type === 'home' || this.job.type === 'camp'))) { this.abortJob(); this.goHome(true); }
+    if (!(this.job && this.job.type === 'flee')) {                     // lobo perto: larga tudo e foge (nunca luta corpo a corpo)
+      const w = nearestWolf(this.x, this.y, FLEE_R), j = this.job;
+      const toTower = j && j.type === 'defend' && j.target && w && dist(this.x, this.y, j.target.cx, j.target.cy) < dist(this.x, this.y, w.x, w.y);
+      if (w && !toTower) this.startFlee(w);
+    }
     if (this.job) this.runJob(dt);
     else { this.state = 'IDLE'; this.thinkT -= dt; if (this.thinkT <= 0) { this.thinkT = 0.5; this.think(); } }
   }
@@ -1653,6 +1670,7 @@ class Pig {
       case 'home': return this.jobHome(dt, j);
       case 'camp': return this.jobCamp(dt, j);
       case 'idle': case 'order': return this.jobWander(dt, j);
+      case 'flee': return this.jobFlee(dt, j);
     }
   }
   walk(dt, j, label = 'WALKING') {
@@ -1696,6 +1714,29 @@ class Pig {
     if (j.step === 'go') { if (!this.walk(dt, j)) return; j.step = 'climb'; j.climb = 0.6; t.operator = this; }
     this.state = 'DEFENDING'; this.face(t.cx);
     j.climb -= dt; if (j.climb <= 0) this.mount(t);
+  }
+  // Foge do lobo: casa mais perto que não fique para o lado do lobo; senão corre para longe dele.
+  startFlee(w) {
+    dropCarry(this); this.abortJob();
+    const dw = dist(this.x, this.y, w.x, w.y);
+    const hs = G.buildings.filter(h => houseOk(h) && dist(h.cx, h.cy, w.x, w.y) > dw * 0.9).sort((a, b) => dist(this.x, this.y, a.cx, a.cy) - dist(this.x, this.y, b.cx, b.cy));
+    for (const h of hs.slice(0, 3)) { const d = h.door; if (this.pathTo({ tx: d.x, ty: d.y }) || this.pathTo({ rect: h.rect })) { this.job = { type: 'flee', target: h, step: 'go', recheck: 1 }; this.state = 'FLEEING'; return; } }
+    const a0 = Math.atan2(this.y - w.y, this.x - w.x), t = this.tile();
+    for (const k of [6, 4, 3]) for (const da of [0, 0.6, -0.6, 1.2, -1.2]) {
+      const x = Math.round(t.x + Math.cos(a0 + da) * k), y = Math.round(t.y + Math.sin(a0 + da) * k);
+      if (World.inb(x, y) && pigCost(x, y) === 1 && this.pathTo({ tx: x, ty: y })) { this.job = { type: 'flee', target: null, step: 'go', recheck: 1 }; this.state = 'FLEEING'; return; }
+    }
+    this.job = { type: 'flee', target: null, step: 'work', recheck: 0.5 }; this.path = []; this.state = 'FLEEING';
+  }
+  jobFlee(dt, j) {
+    this.state = 'FLEEING';
+    const h = j.target, r = j.step === 'go' ? this.moveStep(dt) : 'arrived';
+    if (h && (h.ruined || h.removed)) return this.abortJob();
+    if (h && r === 'arrived') return this.enterHouse(h);
+    j.recheck -= dt; if (j.recheck > 0 && r === 'moving') return; j.recheck = 1;
+    const w = nearestWolf(this.x, this.y, FLEE_R * 1.3);
+    if (w && (r !== 'moving' || !h)) { if (r !== 'moving') this.startFlee(w); return; }
+    if (!w && r !== 'moving') this.finishJob();
   }
   mount(t) { this.onTower = t; t.operator = this; this.job = null; this.path = []; this.state = 'DEFENDING'; }
   updateTower(dt) {
@@ -1846,7 +1887,7 @@ class Pig {
     j.wait -= dt; if (j.wait > 0) return; j.wait = 1.5;
     if (nearestHouse(this.x, this.y)) return this.finishJob();             // uma casa ficou pronta
     if (!night) { if (this.hp >= this.maxHp * 0.7) this.finishJob(); return; }
-    if (this.hp < this.maxHp * 0.5) return;
+    if (this.hp < this.maxHp * 0.5 || G.waveCleared) return;
     if ((this.prio.repair > 0 && Tasks.has(this, 'repair')) || (this.prio.defend > 0 && Waves.alive() > 0)) this.finishJob();
   }
   jobHome(dt, j) {
@@ -1867,7 +1908,7 @@ class Pig {
     if (this.stayT > 0) { this.stayT -= dt; return; }
     this.exitT -= dt; if (this.exitT > 0) return; this.exitT = 1.2;
     if (!night) { if (f >= 0.7) { this.leaveHouse(); this.think(); } return; }
-    if (f < 0.5) return;
+    if (f < 0.5 || G.waveCleared || nearestWolf(this.x, this.y, FLEE_R * 1.6)) return;   // dormindo, ou lobo na porta
     if ((this.prio.repair > 0 && Tasks.has(this, 'repair')) || (this.prio.defend > 0 && Tasks.has(this, 'defend'))) {
       this.leaveHouse(); const c = Tasks.find(this);
       if (c) this.startJob(c); else { const h = nearestHouse(this.x, this.y); if (h) this.enterHouse(h); else this.goCamp(false); }
@@ -1959,6 +2000,7 @@ class Pig {
       case 'repair': return `Reparar ${t.name} (${Math.floor(t.hp / t.maxHp * 100)}%)`;
       case 'defend': return j.step === 'go' ? 'Indo para a torre' : 'Subindo na torre';
       case 'guard': return j.enemy ? 'Combatendo um lobo' : 'Guardando a praça';
+      case 'flee': return j.target ? 'Fugindo do lobo para casa' : 'Fugindo do lobo';
       case 'wood': return t && t.kind === 'pile' ? (j.step === 'go' ? 'Indo buscar madeira no chão' : 'Juntando madeira') : j.step === 'go' ? 'Indo cortar uma árvore' : 'Derrubando a árvore';
       case 'stone': return t && t.kind === 'pile' ? (j.step === 'go' ? 'Indo buscar pedras no chão' : 'Juntando pedras') : j.step === 'go' ? 'Indo quebrar uma pedra' : 'Quebrando a pedra';
       case 'farm': { const a = j.action || farmNeed(t); return j.step === 'go' ? 'Indo para a horta' : (a === 'plant' ? 'Plantando sementes' : a === 'water' ? 'Regando a horta' : 'Colhendo'); }
@@ -2281,6 +2323,41 @@ function assignHome(b) {
 }
 function nearestWell(x, y) { let best = null, bd = Infinity; for (const b of G.buildings) if (b.type === 'well' && b.complete && !b.removed && !b.ruined) { const d = dist(x, y, b.cx, b.cy); if (d < bd) { bd = d; best = b; } } return best; }
 function nearestHouse(x, y) { let best = null, bd = Infinity; for (const b of G.buildings) if (houseOk(b)) { const d = dist(x, y, b.cx, b.cy); if (d < bd) { bd = d; best = b; } } return best; }
+// Névoa da noite: lobo só é visto (e só vira alvo de torre) dentro da luz de alguma torre pronta.
+function fogOn() { return Clock.darkness() > 0.3; }
+function towerLightR(b) { return towerRange(b) * TOWER_LIGHT; }
+function wolfSeen(w) {
+  if (!fogOn()) return true;
+  for (const b of G.buildings) if (b.type === 'tower' && b.complete && dist(b.cx, b.cy, w.x, w.y) <= towerLightR(b)) return true;
+  return false;
+}
+// Textura da névoa (512x512, emenda nas bordas): nuvens claras sobre um véu azulado.
+let FOG_TEX = null;
+function fogTexture() {
+  if (FOG_TEX) return FOG_TEX;
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), R = mulberry32(31);
+  g.fillStyle = 'rgba(52,62,92,0.72)'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 90; i++) {
+    const x = R() * 512, y = R() * 512, r = 40 + R() * 110, a = 0.12 + R() * 0.25;
+    for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); gr.addColorStop(0, `rgba(112,124,158,${a})`); gr.addColorStop(1, 'rgba(112,124,158,0)'); g.fillStyle = gr; g.fillRect(x + ox - r, y + oy - r, 2 * r, 2 * r); }
+  }
+  return FOG_TEX = c;
+}
+// Larga a carga (madeira/pedra) em montes no chão, perto de onde está (comida continua na mão).
+function dropCarry(p) {
+  const c = p.carry; if (!c.amount || (c.type !== 'wood' && c.type !== 'stone')) return false;
+  const t = p.tile(); let left = c.amount;
+  for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    if (left <= 0) break; const x = t.x + i, y = t.y + j;
+    if (!World.inb(x, y) || pigCost(x, y) === Infinity) continue;
+    const o = pileAt(x, y);
+    if (o) { if (o.type !== c.type || o.amount >= PILE_SIZE) continue; const a = Math.min(PILE_SIZE - o.amount, left); o.amount += a; left -= a; continue; }
+    const a = Math.min(PILE_SIZE, left); left -= a; G.piles.push(new Pile(c.type, x, y, a));
+  }
+  if (left > 0) G.piles.push(new Pile(c.type, t.x, t.y, left));
+  floatText(p.x, p.y - 30, `Largou ${c.amount} ${RES_NAMES[c.type]}`, '#ffe08a', 11);
+  p.carry = { type: null, amount: 0 }; return true;
+}
 function nearestWolf(x, y, r) { let best = null, bd = r; for (const w of G.wolves) { if (w.dead || w.flee) continue; const d = dist(x, y, w.x, w.y); if (d < bd) { bd = d; best = w; } } return best; }
 
 /* ================================== 7. TAREFAS ================================= */
@@ -2308,11 +2385,12 @@ const Tasks = {
   },
   freeTower(pig) { return this.targets('defend', pig).some(t => !t.reservedBy || t.reservedBy === pig); },
   has(pig, type) {
-    if (type === 'defend') return this.freeTower(pig) || true;          // sem torre livre: guarda a praça
+    if (type === 'defend') return this.freeTower(pig);                  // sem torre livre: fica abrigado (porquinho não luta corpo a corpo)
     return this.targets(type, pig).some(t => !t.reservedBy || t.reservedBy === pig);
   },
   find(pig) {
     const night = Clock.isNight(), wolves = Waves.alive() > 0, cands = [];
+    if (night && G.waveCleared) return null;                             // onda vencida: hora de dormir
     for (const type of TASK_ORDER) {
       const pr = pig.prio[type]; if (!pr) continue;
       if (night && !TASKS[type].night) continue;
@@ -2326,10 +2404,6 @@ const Tasks = {
         if (type === 'wood' && t.cut) score += 60000;                       // árvore marcada para abrir caminho
         if (t.kind === 'pile') score += 250;                                 // monte no chão: um pouco preferido a derrubar outra (sem passar na frente de outras tarefas)
         cands.push({ type, target: t, score });
-      }
-      if (type === 'defend') {
-        const post = G.guardPosts[G.pigs.indexOf(pig) % G.guardPosts.length];
-        cands.push({ type: 'guard', target: null, post, score: pr * 100000 - 30000 });
       }
     }
     cands.sort((a, b) => b.score - a.score);
@@ -2380,8 +2454,9 @@ const Waves = {
     this.t += dt;
     while (this.queue.length && this.queue[0].t <= this.t) {
       const s = this.queue.shift(), e = World.entrances[s.from];
-      G.wolves.push(new Wolf(s.type, tc(e.x) + rnd(-8, 8) + (s.from === 'N' ? 16 : 0), tc(e.y) + rnd(-8, 8) + (s.from !== 'N' ? 16 : 0), this.mult));
-      if (ENEMY_TYPES[s.type].boss) { UI.toast(`O ${ENEMY_TYPES[s.type].name.toUpperCase()} chegou pelo ${{ W: 'oeste', E: 'leste', N: 'norte' }[s.from]}! Maior, mais forte e de armadura.`, 'bad'); SFX.play('bad'); }
+      const vert = s.from === 'N' || s.from === 'S';
+      G.wolves.push(new Wolf(s.type, tc(e.x) + rnd(-8, 8) + (vert ? 16 : 0), tc(e.y) + rnd(-8, 8) + (vert ? 0 : 16), this.mult));
+      if (ENEMY_TYPES[s.type].boss) { UI.toast(`O ${ENEMY_TYPES[s.type].name.toUpperCase()} chegou pelo ${{ W: 'oeste', E: 'leste', N: 'norte', S: 'sul' }[s.from]}! Maior, mais forte e de armadura.`, 'bad'); SFX.play('bad'); }
     }
     if (!this.queue.length && this.alive() === 0) { this.active = false; Clock.holdT = 0; Game.onWaveCleared(this.num); }
   },
@@ -2567,6 +2642,7 @@ const Game = {
     } else if (np === 'attack') {
       // anoiteceu: o ataque começa na hora; quem não tem Defesa nem Reparação vai se abrigar
       UI.toast('Anoiteceu! Porquinhos sem Defesa ou Reparação voltam para casa.');
+      for (const p of G.pigs) if (!p.dead && !p.inHouse && !p.onTower && dropCarry(p)) { p.abortJob(); p.thinkT = rnd(0, 0.3); }   // carga no chão e vai defender
       for (const p of G.pigs) {
         if (p.dead || p.inHouse || p.onTower || !p.job) continue;
         if (!['home', 'repair', 'defend', 'guard'].includes(p.job.type)) { p.abortJob(); p.thinkT = rnd(0, 0.4); }
@@ -2586,6 +2662,12 @@ const Game = {
   },
   onWaveCleared(n) {
     G.waveCleared = true; Clock.ff = true;
+    // onda vencida: todo mundo desce das torres e vai dormir até amanhecer
+    for (const p of G.pigs) {
+      if (p.dead) continue; p.forcedTower = null;
+      if (p.onTower) p.dismount();
+      if (!p.inHouse) { p.abortJob(); p.goHome(false); }
+    }
     UI.toast(`Onda ${n} vencida! O sol já vai nascer.`, 'good'); SFX.play('win');
     if (G.endless && n > endlessBest()) try { localStorage.setItem('tlp_endless_best', String(n)); } catch (e) { }
     if (G.endless || n < TOTAL_WAVES) Cards.offer(n);
@@ -2785,7 +2867,7 @@ function pickAt(wx, wy) {
     if (wx > px - 14 && wx < px + 14 && wy > py - 30 && wy < py + 12) consider(p, py + 1000);
   }
   if (best) return best;
-  for (const w of G.wolves) { if (w.dead) continue; if (wx > w.x - 22 && wx < w.x + 22 && wy > w.y - 24 && wy < w.y + 12) consider(w, w.y + 500); }
+  for (const w of G.wolves) { if (w.dead || !wolfSeen(w)) continue; if (wx > w.x - 22 && wx < w.x + 22 && wy > w.y - 24 && wy < w.y + 12) consider(w, w.y + 500); }
   if (best) return best;
   const c = G.camp; if (c && wx >= c.tx * TILE && wx < (c.tx + c.w) * TILE && wy >= c.ty * TILE - 16 && wy < (c.ty + c.h) * TILE) return c;
   if (best) return best;
@@ -2832,7 +2914,7 @@ const R = {
     for (const p of G.piles) if (inV(p.cx, p.cy)) L.push([p.ty * TILE + 20, 7, p]);
     for (const bd of G.buildings) if (bd.type !== 'farm' && inV(bd.cx, bd.cy)) L.push([bd.bottom - 1, 1, bd]);
     for (const p of G.pigs) if (!p.dead && !p.inHouse && !p.onTower) L.push([p.y + 8, 2, p]);
-    for (const w of G.wolves) L.push([w.y + 8, 3, w]);
+    for (const w of G.wolves) if (wolfSeen(w)) L.push([w.y + 8, 3, w]);
     for (const gr of G.graves) L.push([gr.y + 6, 4, gr]);
     for (const t of G.torches) L.push([t.y, 5, t]);
     if (G.camp) L.push([G.camp.cy + 10, 6, G.camp]);
@@ -3045,6 +3127,25 @@ const R = {
       const gr = lg.createRadialGradient(sx, sy, 0, sx, sy, r); gr.addColorStop(0, `rgba(0,0,0,${l.a})`); gr.addColorStop(0.55, `rgba(0,0,0,${l.a * 0.55})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
       lg.fillStyle = gr; lg.fillRect(sx - r, sy - r, r * 2, r * 2);
     }
+    const fog = clamp((d - 0.25) / 0.3, 0, 1);
+    if (fog > 0) {
+      // névoa: textura de nuvens presa ao mundo, andando devagar; só a luz das torres abre buraco nela
+      const F = this.fogLayer || (this.fogLayer = document.createElement('canvas')), fg = F.getContext('2d');
+      if (F.width !== L.width || F.height !== L.height) { F.width = L.width; F.height = L.height; }
+      fg.setTransform(1, 0, 0, 1, 0, 0); fg.globalCompositeOperation = 'source-over'; fg.clearRect(0, 0, F.width, F.height);
+      const o = this.w2s(0, 0), drift = this.t * 7;
+      fg.setTransform(z, 0, 0, z, o.x * this.dpr, o.y * this.dpr); fg.translate(drift % 512, (drift * 0.4) % 512);
+      fg.globalAlpha = 0.85 * fog; fg.fillStyle = fg.createPattern(fogTexture(), 'repeat');
+      const a0 = this.s2w(0, 0), a1 = this.s2w(this.W, this.H); fg.fillRect(a0.x - drift % 512 - 520, a0.y - (drift * 0.4) % 512 - 520, a1.x - a0.x + 1100, a1.y - a0.y + 1100);
+      fg.globalAlpha = 1; fg.setTransform(1, 0, 0, 1, 0, 0); fg.globalCompositeOperation = 'destination-out';
+      for (const l of lights) {
+        if (!l.tower && !l.camp) continue;
+        const s = this.w2s(l.x, l.y), sx = s.x * this.dpr, sy = s.y * this.dpr, r = (l.camp ? 400 : l.r) * z, k = l.camp ? 0.45 : 1;   // clareira: névoa mais rala
+        const gr = fg.createRadialGradient(sx, sy, 0, sx, sy, r); gr.addColorStop(0, `rgba(0,0,0,${k})`); gr.addColorStop(0.7, `rgba(0,0,0,${0.92 * k})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        fg.fillStyle = gr; fg.fillRect(sx - r, sy - r, r * 2, r * 2);
+      }
+      lg.globalCompositeOperation = 'source-over'; lg.drawImage(F, 0, 0);
+    }
     const g = this.g; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(L, 0, 0);
     g.globalCompositeOperation = 'lighter';
     for (const l of lights) {
@@ -3059,10 +3160,10 @@ const R = {
     const out = [];
     for (const t of G.torches) if (!(t.house && t.house.ruined)) out.push({ x: t.x, y: t.y - 32, r: 125, a: 0.95, warm: true });
     for (const b of G.buildings) {
-      if (b.type === 'tower' && b.complete) out.push({ x: b.cx, y: b.bottom - platH(b) - 10, r: 150, a: 0.9, warm: true });
+      if (b.type === 'tower' && b.complete) out.push({ x: b.cx, y: b.cy, r: towerLightR(b) * 1.15, a: 0.9, warm: true, tower: true });
       if (b.type === 'house' && b.complete && !b.ruined) out.push({ x: b.cx, y: b.bottom - 30, r: b.occupants.length ? 85 : 60, a: 0.75, warm: true });
     }
-    if (G.camp) out.push({ x: G.camp.cx, y: G.camp.cy - 4, r: 170, a: 0.95, warm: true });
+    if (G.camp) out.push({ x: G.camp.cx, y: G.camp.cy - 4, r: 170, a: 0.95, warm: true, camp: true });
     for (const p of G.projectiles) out.push({ x: p.x, y: p.y, r: 30, a: 0.7 });
     for (const p of G.pigs) if (!p.dead && !p.inHouse && !p.onTower) out.push({ x: p.x, y: p.y - 10, r: 45, a: 0.45 });
     return out;
@@ -3436,7 +3537,7 @@ const DEV = {
     const keys = Object.keys(World.entrances);
     for (let i = 0; i < this.count; i++) {
       const f = this.from === 'R' ? keys[Math.floor(Math.random() * keys.length)] : this.from, e = World.entrances[f];
-      G.wolves.push(new Wolf(this.wolfType, tc(e.x) + rnd(-8, 8) + (f === 'N' ? 16 : 0), tc(e.y) + rnd(-8, 8) + (f !== 'N' ? 16 : 0), this.mult()));
+      G.wolves.push(new Wolf(this.wolfType, tc(e.x) + rnd(-8, 8) + (f === 'N' || f === 'S' ? 16 : 0), tc(e.y) + rnd(-8, 8) + (f === 'N' || f === 'S' ? 0 : 16), this.mult()));
     }
     if (Waves.active) Waves.total += this.count;
     UI.toast(`DEV: ${this.count}× ${ENEMY_TYPES[this.wolfType].name} (${{ W: 'oeste', E: 'leste', N: 'norte', R: 'entradas aleatórias' }[this.from]})`, 'bad');
@@ -3453,7 +3554,7 @@ const DEV = {
       <div class="dev-sec"><b>Spawnar lobos</b>
         <label>Tipo <select id="dev-type">${Object.entries(ENEMY_TYPES).map(([k, d]) => opt(k, d.name, this.wolfType)).join('')}</select></label>
         <label>Quantos <select id="dev-count">${[1, 3, 5, 10, 20].map(n => opt(String(n), n, String(this.count))).join('')}</select></label>
-        <label>De onde <select id="dev-from">${opt('W', 'Oeste', this.from)}${opt('E', 'Leste', this.from)}${opt('N', 'Norte', this.from)}${opt('R', 'Aleatório', this.from)}</select></label>
+        <label>De onde <select id="dev-from">${opt('W', 'Oeste', this.from)}${opt('E', 'Leste', this.from)}${opt('N', 'Norte', this.from)}${opt('S', 'Sul', this.from)}${opt('R', 'Aleatório', this.from)}</select></label>
         <div class="dev-row"><button class="btn sm red" data-act="dev-spawn">Spawnar</button>
         <button class="btn sm ${this.clickSpawn ? 'green' : ''}" data-act="dev-click">${this.clickSpawn ? 'Clique no mapa…' : 'No clique do mapa'}</button></div>
         <div class="muted">Força dos lobos = onda atual (${G.endless ? G.wave : Math.min(G.wave, TOTAL_WAVES)}).</div></div>
@@ -3552,7 +3653,7 @@ const Bot = {
     return true;
   },
   towerSpot(i) {
-    const keys = ['W', 'E', 'N', 'W', 'E'], e = World.entrances[keys[i % keys.length]];
+    const keys = ['W', 'E', 'N', 'S', 'W', 'E'], e = World.entrances[keys[i % keys.length]];
     const cx = CAMP.tx + 1, cy = CAMP.ty + 1, dx = e.x - cx, dy = e.y - cy, d = Math.hypot(dx, dy) || 1, k = i < 3 ? 6 : 9;
     return [Math.round(cx + dx / d * k), Math.round(cy + dy / d * k)];
   },
