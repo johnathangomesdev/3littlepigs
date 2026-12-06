@@ -23,8 +23,13 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.46 · 06/12/2026';
+const GAME_VERSION = 'v0.47 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.47', d: '06/12/2026', items: [
+    'Cortar uma árvore ou quebrar uma pedra específica: clique nela e depois em Cortar/Quebrar. Quem tem Coleta de madeira/pedra vai nela antes das outras, mesmo com o armazém cheio (o recurso fica no chão). Um machado/picareta aparece em cima das marcadas',
+    'O robô usa a mesma marcação para abrir caminho pelas árvores até as pedras',
+    'Robô: com madeira ou palha cheia, faz mais um armazém (até 3), além de melhorar o que já existe',
+  ] },
   { v: 'v0.46', d: '06/12/2026', items: [
     'Novo recurso: PALHA. Cada colheita da horta dá 36 de comida + 10 de palha. Começa com 25 de palha',
     'A palha é ingrediente da casa de palha (12 madeira + 4 palha), da torre de gravetos (18 madeira + 3 palha) e do armazém de palha (12 madeira + 4 palha). O armazém guarda 40/80/150 de palha',
@@ -2547,8 +2552,8 @@ const Tasks = {
       case 'defend': return G.buildings.filter(b => b.type === 'tower' && b.complete && !b.removed).flatMap(b => b.posts.filter(s => s.crossbow && (!s.operator || s.operator === pig || s.operator.dead)));
       // estoque cheio → ninguém coleta (até construírem/melhorarem um armazém ou gastarem)
       // montes no chão primeiro (ver find); depois árvores/pedras inteiras para derrubar
-      case 'wood': return G.res.wood >= capOf('wood') ? [] : [...G.piles.filter(p => p.type === 'wood'), ...G.nodes.filter(n => n.kind === 'tree' && n.amount > 0)];
-      case 'stone': return G.res.stone >= capOf('stone') ? [] : [...G.piles.filter(p => p.type === 'stone'), ...G.nodes.filter(n => n.kind === 'rock' && n.amount > 0)];
+      case 'wood': return G.res.wood >= capOf('wood') ? G.nodes.filter(n => n.kind === 'tree' && n.amount > 0 && n.cut) : [...G.piles.filter(p => p.type === 'wood'), ...G.nodes.filter(n => n.kind === 'tree' && n.amount > 0)];
+      case 'stone': return G.res.stone >= capOf('stone') ? G.nodes.filter(n => n.kind === 'rock' && n.amount > 0 && n.cut) : [...G.piles.filter(p => p.type === 'stone'), ...G.nodes.filter(n => n.kind === 'rock' && n.amount > 0)];
       case 'farm': return G.buildings.filter(b => b.type === 'farm' && farmNeed(b) && !(farmNeed(b) === 'harvest' && G.res.food >= capOf('food') && G.res.straw >= capOf('straw')));
     }
     return [];
@@ -2577,7 +2582,7 @@ const Tasks = {
         if (type === 'repair') score += (t.urgent ? 50000 : 0) + (1 - t.hp / t.maxHp) * 400;
         if ((type === 'build' || type === 'repair') && t.prio) score += 150000;   // obra com Prioridade (botão no painel): passa na frente
         if (type === 'wood' || type === 'stone') score -= G.res[type] * 5 * (type === 'stone' ? 2 : 1);   // prefere o recurso mais escasso
-        if (type === 'wood' && t.cut) score += 60000;                       // árvore marcada para abrir caminho
+        if ((type === 'wood' || type === 'stone') && t.cut) score += 150000;   // árvore/pedra marcada (botão Cortar/Quebrar ou caminho do robô): vem antes
         if (t.kind === 'pile') score += 250;                                 // monte no chão: um pouco preferido a derrubar outra (sem passar na frente de outras tarefas)
         cands.push({ type, target: t, score });
       }
@@ -3430,6 +3435,7 @@ const R = {
     } else if (sel && sel.kind === 'wolf' && !sel.dead) { g.strokeStyle = '#ff6b6b'; g.lineWidth = 2; g.beginPath(); g.ellipse(sel.x, sel.y + 9, 22, 7, 0, 0, 7); g.stroke(); }
     else if (sel && sel.kind === 'camp') { g.strokeStyle = '#ffd55a'; g.lineWidth = 2; g.beginPath(); g.ellipse(sel.cx, sel.cy + 8, 34, 14, 0, 0, 7); g.stroke(); }
     else if (sel && (sel.kind === 'tree' || sel.kind === 'rock')) { g.strokeStyle = '#ffd55a'; g.lineWidth = 2; g.strokeRect(sel.tx * TILE + 1, sel.ty * TILE + 1, TILE - 2, TILE - 2); }
+    for (const n of G.nodes) if (n.cut && n.amount > 0) drawSpr(g, iconSpr(n.kind === 'tree' ? 'axe' : 'pick'), n.cx, n.ty * TILE - (n.kind === 'tree' ? 30 : 2), false, 1.1);   // marcada para cortar/quebrar
     // barras de vida
     for (const b of G.buildings) if (b.complete && b.bt.attackable && (b.hp < b.maxHp || b === sel)) { const top = b.ty * TILE - ({ house: 60, tower: 70, fence: 16, gate: 16 }[b.type] || 0); this.bar(b.cx, top, Math.min(60, b.w * 26), b.hp / b.maxHp); if (b.urgent) this.bubble(b.cx + 36, top + 8, '!', '#ff8a5a'); }
     for (const b of G.buildings) if (b.prio && !b.removed) { const top = b.ty * TILE - ({ house: 60, tower: 70, fence: 16, gate: 16, storage: 36 }[b.type] || 0); this.bubble(b.cx - 36, top + 8, '★', '#ffd34a'); }
@@ -3511,6 +3517,7 @@ const UI = {
 
       case 'urgent': if (G.selected) Actions.urgent(G.selected); break;
       case 'bprio': if (G.selected) Actions.prio(G.selected); break;
+      case 'cut': { const n = G.selected; if (n && (n.kind === 'tree' || n.kind === 'rock') && n.amount > 0) { n.cut = !n.cut; SFX.play('click'); if (n.cut) this.toast(n.kind === 'tree' ? 'Árvore marcada: quem tem Coleta de madeira vai cortá-la primeiro.' : 'Pedra marcada: quem tem Coleta de pedra vai quebrá-la primeiro.'); this.dirty(); } break; }
       case 'cart': Actions.orderCart(G.selected); break;
       case 'upgrade': if (G.selected) Actions.upgrade(G.selected, d.all === '1'); break;
       case 'demolish': if (G.selected) Actions.demolish(G.selected); break;
@@ -3761,6 +3768,7 @@ const UI = {
       const tree = s.kind === 'tree';
       return `<h2><img src="${ICON[tree ? 'wood' : 'stone']}" width="26" height="26" alt="">${s.name} ${close}</h2>
         ${s.hits !== undefined ? this.hpBar(s.hits / fellHits(s), 'prog') : ''}<div class="kv"><span>Rende</span><b>${s.amount} de ${tree ? 'madeira' : 'pedra'}</b></div>
+        <div class="btnrow"><button class="btn sm ${s.cut ? 'on' : ''}" data-act="cut" title="Porquinhos com ${tree ? 'Coleta de madeira' : 'Coleta de pedra'} vão ${tree ? 'cortar esta árvore' : 'quebrar esta pedra'} antes das outras (mesmo com o armazém cheio)">${s.cut ? (tree ? '✓ Marcada para cortar' : '✓ Marcada para quebrar') : (tree ? 'Cortar' : 'Quebrar')}</button></div>
         <div class="muted">${s.reservedBy ? `${s.reservedBy.name} está ${tree ? 'derrubando' : 'quebrando'}.` : `Porquinhos com ${tree ? 'Coleta de madeira' : 'Coleta de pedra'} vêm aqui durante o dia.`} ${tree ? 'A árvore cai' : 'A pedra se quebra'} de uma vez e ${tree ? 'a madeira' : 'as pedras'} ficam no chão até um porquinho levar ao armazém.</div>`;
     }
     if (s.kind === 'camp') {
@@ -3994,7 +4002,9 @@ const Bot = {
     this.wallDone = miss === 0; if (this.wallDone) this.wallClosed = G.seed;   // fechou uma vez: segue para a 2ª fase (o que cair é refeito antes)
     if (miss > 0 && Clock.min < 16 * 60 && (this.wallT || 0) <= G.time) G0.push({ name: `muralha (faltam ${miss} peças)`, cost: { wood: 14 }, run: () => { this.wallT = G.time + 20; return this.buildWall(); } });
     // armazém cheio trava tudo: melhora quando encostar no limite
-    for (const s of stor) if (s.complete && !s.upg && upgradeOf(s) && (nearCap('wood') || nearCap('stone'))) G0.push({ name: upgradeOf(s).name, cost: upgradeOf(s).cost, run: () => startUpgrade(s) });
+    for (const s of stor) if (s.complete && !s.upg && upgradeOf(s) && (nearCap('wood') || nearCap('stone') || nearCap('straw'))) G0.push({ name: upgradeOf(s).name, cost: upgradeOf(s).cost, run: () => startUpgrade(s) });
+    // madeira ou palha cheia: mais um armazém (até 3), além de melhorar o que já existe
+    if (stor.length && stor.length < 3 && stor.every(s => s.complete) && (nearCap('wood') || nearCap('straw'))) G0.push({ name: `armazém ${stor.length + 1}`, cost: BTYPES.storage.cost, run: () => this.place('storage', stor.length === 1 ? cx - 4 : cx + 4, stor.length === 1 ? cy - 3 : cy + 6) });
     // carrinhos de mão: mais carga por viagem (precisa de armazém de madeira; 2 com o de pedra)
     if (cartsOrdered() < cartLimit()) G0.push({ name: 'carrinho de mão', cost: CART.cost, run: () => Actions.orderCart() });
     const cl = cartLimit(); if (cl < 2 && day >= (cl ? 6 : 3)) for (const s of stor) if (s.complete && !s.upg && (s.lv || 0) === cl && upgradeOf(s)) G0.push({ name: upgradeOf(s).name + ' (para o carrinho)', cost: upgradeOf(s).cost, run: () => startUpgrade(s) });
