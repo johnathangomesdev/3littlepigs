@@ -23,8 +23,14 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.35 · 06/12/2026';
+const GAME_VERSION = 'v0.36 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.36', d: '06/12/2026', items: [
+    'Lobos vão atrás da casa ou torre onde está o porquinho: não param mais na primeira construção que aparece no caminho',
+    'Lobo comum só derruba cerca, portão ou casa quando ela fecha o caminho até os porquinhos (a primeira do caminho)',
+    'Lobo arqueiro atira de longe na torre ou casa do porquinho assim que ela entra no alcance',
+    'Porquinho fugindo sem casa por perto não corre mais para dentro da floresta',
+  ] },
   { v: 'v0.35', d: '06/12/2026', items: [
     'Robô (DEV): primeiro fecha a vila com cerca e portões, depois põe uma torre em cada entrada e melhora torres e armas',
     'Porquinho não foge de lobo que está do outro lado da cerca: dentro da vila fechada dá para trocar de torre com segurança',
@@ -222,6 +228,7 @@ const NODE_AMOUNT = { tree: 10, rock: 20 };   // recursos acabam: árvore/pedra 
 const FELL_HITS = 0.6, PILE_SIZE = 5;
 const CAMP = { tx: 31, ty: 21, w: 2, h: 2 };  // fogueira do acampamento (ponto de entrega e abrigo improvisado)
 const GUARD = { dmg: 9, rate: 0.9, reach: 26, sight: 330, leash: 420 };   // (sem uso desde a v0.34: porquinho não luta corpo a corpo)
+const FLEE_HOME = 11;            // fugindo sem abrigo, o porquinho não se afasta mais que isso (ladrilhos) da fogueira
 const FLEE_R = 120;              // lobo a menos disso (px do mundo) → o porquinho fora de casa/torre larga tudo e foge
 const TOWER_LIGHT = 1.0;         // à noite, luz da torre = alcance inteiro: só ali a névoa deixa ver (e a torre mirar) os lobos
 
@@ -1722,15 +1729,17 @@ class Pig {
     this.state = 'DEFENDING'; this.face(t.cx);
     j.climb -= dt; if (j.climb <= 0) this.mount(t);
   }
-  // Foge do lobo: casa mais perto que não fique para o lado do lobo; senão corre para longe dele.
+  // Foge do lobo: casa mais perto que não fique para o lado do lobo; senão corre para
+  // longe dele, mas sem sair da vila (até FLEE_HOME ladrilhos da fogueira: na floresta estão os outros lobos).
   startFlee(w) {
     dropCarry(this); this.abortJob();
     const dw = dist(this.x, this.y, w.x, w.y);
     const hs = G.buildings.filter(h => houseOk(h) && dist(h.cx, h.cy, w.x, w.y) > dw * 0.9).sort((a, b) => dist(this.x, this.y, a.cx, a.cy) - dist(this.x, this.y, b.cx, b.cy));
     for (const h of hs.slice(0, 3)) { const d = h.door; if (this.pathTo({ tx: d.x, ty: d.y }) || this.pathTo({ rect: h.rect })) { this.job = { type: 'flee', target: h, step: 'go', recheck: 1 }; this.state = 'FLEEING'; return; } }
-    const a0 = Math.atan2(this.y - w.y, this.x - w.x), t = this.tile();
-    for (const k of [6, 4, 3]) for (const da of [0, 0.6, -0.6, 1.2, -1.2]) {
+    const a0 = Math.atan2(this.y - w.y, this.x - w.x), t = this.tile(), ccx = CAMP.tx + CAMP.w / 2, ccy = CAMP.ty + CAMP.h / 2;
+    for (const k of [6, 4, 3]) for (const da of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
       const x = Math.round(t.x + Math.cos(a0 + da) * k), y = Math.round(t.y + Math.sin(a0 + da) * k);
+      if (Math.hypot(x + 0.5 - ccx, y + 0.5 - ccy) > FLEE_HOME && Math.hypot(x + 0.5 - ccx, y + 0.5 - ccy) > Math.hypot(t.x + 0.5 - ccx, t.y + 0.5 - ccy)) continue;   // não vai mais para a floresta
       if (World.inb(x, y) && pigCost(x, y) === 1 && this.pathTo({ tx: x, ty: y })) { this.job = { type: 'flee', target: null, step: 'go', recheck: 1 }; this.state = 'FLEEING'; return; }
     }
     this.job = { type: 'flee', target: null, step: 'work', recheck: 0.5 }; this.path = []; this.state = 'FLEEING';
@@ -2031,14 +2040,14 @@ class Wolf {
   }
   tile() { return { x: clamp(Math.floor(this.x / TILE), 0, MAP_W - 1), y: clamp(Math.floor(this.y / TILE), 0, MAP_H - 1) }; }
   distTo(t) { return t instanceof Building ? t.distFrom(this.x, this.y) : dist(this.x, this.y, ...pigPos(t)); }
-  // IA do lobo:
-  //  1. Sempre caça o porquinho mais próximo (presa). Se ele estiver dentro de casa ou na torre, o alvo vira essa construção.
-  //  2. Ataca a PRIMEIRA coisa que entrar no alcance (porquinho ou construção) e fica travado nela até destruí-la.
-  //  3. Cercas e construções no caminho até a presa bloqueiam a passagem: o lobo trava nelas e derruba uma por uma.
-  //  Um porquinho que entra no alcance tem preferência sobre uma construção travada.
-  //  Porquinho dentro de casa ou na torre não é alvo: enquanto houver porquinho exposto, o lobo caça o exposto mais perto
-  //  e só ataca construções que bloqueiam o caminho; se todos estiverem abrigados, ataca o abrigo do mais perto.
-  //  O lobo arqueiro (def.ranged) para no alcance e atira; o porquinho na torre está protegido (atira na torre, não nele).
+  // IA do lobo (v0.36):
+  //  1. Presa = porquinho exposto mais perto; se todos estão abrigados, a CONSTRUÇÃO ONDE ESTÁ o porquinho mais perto
+  //     (casa ou torre). Construção vazia não é alvo: o lobo não para mais na primeira coisa que entra no alcance.
+  //  2. Lobo corpo a corpo: segue o caminho até a presa. Se o caminho estiver fechado (cerca, portão, casa…), trava na
+  //     PRIMEIRA construção do caminho mais barato e derruba só ela, para abrir passagem.
+  //  3. Lobo arqueiro (def.ranged): atira na torre/casa do porquinho assim que ela entra no alcance (não precisa de caminho
+  //     livre até lá); porquinho exposto no alcance também leva flecha.
+  //  Porquinho exposto que entra no alcance tem preferência sobre a construção travada.
   targetValid(t) {
     if (t instanceof Pig) return !t.dead && !t.inHouse && !t.onTower;
     return !t.removed && t.complete && !t.ruined && t.bt.attackable;
@@ -2048,11 +2057,11 @@ class Wolf {
     const r = this.range + 4; let hunting = false;
     for (const p of G.pigs) { if (!this.targetValid(p)) continue; hunting = true; if (dist(this.x, this.y, ...pigPos(p)) <= r) return p; }
     if (hunting) return null;                       // há porquinho exposto: não perde tempo com construções fora do caminho
-    for (const b of G.buildings) if (b.complete && !b.ruined && b.bt.attackable && b.distFrom(this.x, this.y) <= r) {
-      return b;
-    }
-    return null;
+    const s = this.def.ranged && this.shelterOf(this.prey());   // arqueiro: abrigo da presa no alcance
+    return s && s.distFrom(this.x, this.y) <= this.range ? s : null;
   }
+  shelterOf(p) { return p && !p.dead ? (p.inHouse || p.onTower || null) : null; }
+  occupied(b) { return G.pigs.some(p => !p.dead && (p.inHouse === b || p.onTower === b)); }
   prey() {                                          // porquinho exposto mais próximo; se todos estão abrigados, o mais próximo
     let best = null, bd = Infinity, cov = null, cd = Infinity;
     for (const p of G.pigs) {
@@ -2078,7 +2087,9 @@ class Wolf {
     if (this.scanT <= 0) {
       this.scanT = 0.25;
       const t = this.firstInRange();
-      if (t && (!this.target || (this.target instanceof Building && t instanceof Pig))) this.lockOn(t);
+      if (t && t !== this.target && (!this.target || this.target instanceof Building)) this.lockOn(t, t instanceof Building ? 'shelter' : 'range');
+      // abrigo esvaziou (o porquinho saiu da casa/torre): procura a nova presa
+      else if (this.target instanceof Building && this.lockWhy === 'shelter' && !this.occupied(this.target)) { this.target = null; this.path = []; this.repathT = 0; }
       // apareceu porquinho exposto: larga o abrigo/construção (menos o que bloqueia o caminho) e vai caçar
       else if (this.target instanceof Building && this.lockWhy !== 'block' && this.exposedPig()) { this.target = null; this.path = []; this.repathT = 0; }
     }
