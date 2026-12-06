@@ -23,8 +23,15 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.34 · 06/12/2026';
+const GAME_VERSION = 'v0.35 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.35', d: '06/12/2026', items: [
+    'Robô (DEV): primeiro fecha a vila com cerca e portões, depois põe uma torre em cada entrada e melhora torres e armas',
+    'Porquinho não foge de lobo que está do outro lado da cerca: dentro da vila fechada dá para trocar de torre com segurança',
+    'Luz da torre na névoa = alcance inteiro (antes 80%): o lobo que morde a cerca perto da torre é visto e leva flechada',
+    'Cerca de gravetos com o dobro de vida (90) e portão de gravetos com 100',
+    'Corrigido: porquinho ferido parava de fugir para ir para casa e era pego no caminho',
+  ] },
   { v: 'v0.34', d: '06/12/2026', items: [
     'Quarta entrada: os lobos agora chegam também pela trilha do sul',
     'Névoa à noite: os lobos só aparecem quando chegam perto, na luz das torres (e as torres só atiram no que enxergam)',
@@ -216,7 +223,7 @@ const FELL_HITS = 0.6, PILE_SIZE = 5;
 const CAMP = { tx: 31, ty: 21, w: 2, h: 2 };  // fogueira do acampamento (ponto de entrega e abrigo improvisado)
 const GUARD = { dmg: 9, rate: 0.9, reach: 26, sight: 330, leash: 420 };   // (sem uso desde a v0.34: porquinho não luta corpo a corpo)
 const FLEE_R = 120;              // lobo a menos disso (px do mundo) → o porquinho fora de casa/torre larga tudo e foge
-const TOWER_LIGHT = 0.8;         // à noite, luz da torre = 80% do alcance: só ali a névoa deixa ver (e a torre mirar) os lobos
+const TOWER_LIGHT = 1.0;         // à noite, luz da torre = alcance inteiro: só ali a névoa deixa ver (e a torre mirar) os lobos
 
 const RES_NAMES = { wood: 'madeira', stone: 'pedra', food: 'comida' };
 
@@ -244,9 +251,9 @@ const STATE_LABEL = {
 const BTYPES = {
   tower:   { name: 'Torre de gravetos', w: 2, h: 2, cost: { wood: 18 }, hp: 110, work: 8, blocks: true, attackable: true, buildable: true, icon: 'tower',
              desc: 'Plataforma para 1 defensor. Equipe uma besta ou uma catapulta. Melhora para madeira e depois pedra (mais vida e alcance).' },
-  fence:   { name: 'Cerca de gravetos', w: 1, h: 1, cost: { wood: 2 }, hp: 45, work: 1.5, blocks: true, attackable: true, buildable: true, icon: 'fence',
+  fence:   { name: 'Cerca de gravetos', w: 1, h: 1, cost: { wood: 2 }, hp: 90, work: 1.5, blocks: true, attackable: true, buildable: true, icon: 'fence',
              desc: 'Ninguém passa: os lobos precisam derrubá-la. Arraste para desenhar uma linha (deixe um portão). Melhora para madeira e pedra.' },
-  gate:    { name: 'Portão de gravetos', w: 1, h: 1, cost: { wood: 4 }, hp: 50, work: 2, blocks: true, attackable: true, buildable: true, icon: 'gate',
+  gate:    { name: 'Portão de gravetos', w: 1, h: 1, cost: { wood: 4 }, hp: 100, work: 2, blocks: true, attackable: true, buildable: true, icon: 'gate',
              desc: 'Passagem na cerca: os porquinhos atravessam, os lobos precisam derrubá-lo. Melhora para madeira e pedra.' },
   farm:    { name: 'Horta', w: 2, h: 2, cost: { wood: 10 }, hp: 80, work: 6, blocks: false, attackable: false, buildable: true, icon: 'farm',
              desc: 'Plantar, regar e colher gera comida para os porquinhos.' },
@@ -260,10 +267,10 @@ const BLD_TIERS = {
   tower:   [{ name: 'Torre de gravetos', hp: 110, range: 230 },
             { name: 'Torre de madeira', hp: 240, range: 260, cost: { wood: 25, stone: 10 }, work: 10, desc: 'Vigas de madeira: mais resistente e alcance normal.' },
             { name: 'Torre de pedra', hp: 600, range: 308, cost: { stone: 30 }, work: 16, desc: 'Muito mais resistente e mais alta: alcance maior.' }],
-  fence:   [{ name: 'Cerca de gravetos', hp: 45 },
+  fence:   [{ name: 'Cerca de gravetos', hp: 90 },
             { name: 'Cerca de madeira', hp: 100, cost: { wood: 3 }, work: 2, desc: 'Tábuas e mourões: mais que o dobro da vida.' },
             { name: 'Muro de pedra', hp: 260, cost: { stone: 4 }, work: 3, desc: 'Quase 2,5× mais resistente.' }],
-  gate:    [{ name: 'Portão de gravetos', hp: 50 },
+  gate:    [{ name: 'Portão de gravetos', hp: 100 },
             { name: 'Portão de madeira', hp: 110, cost: { wood: 4 }, work: 2.5, desc: 'Mais que o dobro da vida.' },
             { name: 'Portão de pedra', hp: 260, cost: { stone: 5 }, work: 3.5, desc: 'Pilares de pedra e porta reforçada.' }],
   storage: [{ name: 'Armazém de palha', hp: 90 },
@@ -1626,11 +1633,11 @@ class Pig {
     this.blinkT -= dt; if (this.blinkT < -0.12) this.blinkT = 2 + Math.random() * 3;
     if (this.inHouse) return this.updateHouse(dt);
     if (this.onTower) return this.updateTower(dt);
-    if (this.hp < this.maxHp * 0.35 && !(this.job && (this.job.type === 'home' || this.job.type === 'camp'))) { this.abortJob(); this.goHome(true); }
+    if (this.hp < this.maxHp * 0.35 && !(this.job && (this.job.type === 'home' || this.job.type === 'camp' || this.job.type === 'flee'))) { this.abortJob(); this.goHome(true); }
     if (!(this.job && this.job.type === 'flee')) {                     // lobo perto: larga tudo e foge (nunca luta corpo a corpo)
       const w = nearestWolf(this.x, this.y, FLEE_R), j = this.job;
       const toTower = j && j.type === 'defend' && j.target && w && dist(this.x, this.y, j.target.cx, j.target.cy) < dist(this.x, this.y, w.x, w.y);
-      if (w && !toTower) this.startFlee(w);
+      if (w && !toTower && !wallBetween(this.x, this.y, w.x, w.y)) this.startFlee(w);
     }
     if (this.job) this.runJob(dt);
     else { this.state = 'IDLE'; this.thinkT -= dt; if (this.thinkT <= 0) { this.thinkT = 0.5; this.think(); } }
@@ -2357,6 +2364,16 @@ function dropCarry(p) {
   if (left > 0) G.piles.push(new Pile(c.type, t.x, t.y, left));
   floatText(p.x, p.y - 30, `Largou ${c.amount} ${RES_NAMES[c.type]}`, '#ffe08a', 11);
   p.carry = { type: null, amount: 0 }; return true;
+}
+// Há cerca/portão/construção de pé entre os dois pontos? (o lobo teria de derrubar antes de chegar)
+function wallBetween(ax, ay, bx, by) {
+  const n = Math.ceil(dist(ax, ay, bx, by) / 8), t0 = `${Math.floor(ax / TILE)},${Math.floor(ay / TILE)}`;
+  for (let i = 1; i < n; i++) {
+    const x = Math.floor((ax + (bx - ax) * i / n) / TILE), y = Math.floor((ay + (by - ay) * i / n) / TILE);
+    if (`${x},${y}` === t0) continue;
+    const b = buildingAt(x, y); if (b && b.complete && !b.ruined && b.bt.blocks) return true;
+  }
+  return false;
 }
 function nearestWolf(x, y, r) { let best = null, bd = r; for (const w of G.wolves) { if (w.dead || w.flee) continue; const d = dist(x, y, w.x, w.y); if (d < bd) { bd = d; best = w; } } return best; }
 
@@ -3641,6 +3658,7 @@ const Bot = {
       }
       if (type === 'hstraw' && ok && !this.free(tx + 1, ty + 2)) ok = false;   // porta livre
       if (ok && walled && !this.inWall(tx, ty, bt.w, bt.h)) ok = false;         // com muralha planejada: constrói do lado de dentro
+      if (ok && type !== 'tower' && this.onTowerSpot(tx, ty, bt.w, bt.h)) ok = false;   // lugar reservado para uma torre de entrada
       if (ok) return { tx, ty };
     }
     return walled ? this.spot(type, cx, cy, gap, true) : null;
@@ -3652,9 +3670,28 @@ const Bot = {
     if (sel && !sel.dead && !sel.removed) G.selected = sel; UI.panel = pan; UI.dirty();
     return true;
   },
+  // próxima torre: a 1ª entrada (W, E, N, S) sem torre perto do lugar dela; depois das 4, as extras mais perto do centro
+  placeTower() {
+    const towers = this.list('tower'), has = i => { const [x, y] = this.towerSpot(i); return towers.some(t => Math.abs(t.tx - x) <= 3 && Math.abs(t.ty - y) <= 3); };
+    let i = [0, 1, 2, 3].find(k => !has(k)); if (i === undefined) i = 4 + [4, 5].filter(has).length;
+    const [x, y] = this.towerSpot(i), s = this.spot('tower', x, y, 0);   // sem folga: fica bem no lugar, mesmo encostada na trilha
+    if (!s) return false;
+    const sel = G.selected, pan = UI.panel;
+    Build.begin('tower'); Build.pending = [s]; Build.confirm(); Build.cancel();
+    if (sel && !sel.dead && !sel.removed) G.selected = sel; UI.panel = pan; UI.dirty();
+    return true;
+  },
+  // as 4 torres de entrada (uma diante de cada portão) têm lugar reservado: nada mais é construído ali
+  onTowerSpot(tx, ty, w, h) {
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = this.towerSpot(i); if (this.list('tower').some(t => Math.abs(t.tx - x) <= 3 && Math.abs(t.ty - y) <= 3)) continue;
+      if (tx < x + 3 && tx + w > x - 1 && ty < y + 3 && ty + h > y - 1) return true;
+    }
+    return false;
+  },
   towerSpot(i) {
     const keys = ['W', 'E', 'N', 'S', 'W', 'E'], e = World.entrances[keys[i % keys.length]];
-    const cx = CAMP.tx + 1, cy = CAMP.ty + 1, dx = e.x - cx, dy = e.y - cy, d = Math.hypot(dx, dy) || 1, k = i < 3 ? 6 : 9;
+    const cx = CAMP.tx + 1, cy = CAMP.ty + 1, dx = e.x - cx, dy = e.y - cy, d = Math.hypot(dx, dy) || 1, k = i < 4 ? 6 : 4;
     return [Math.round(cx + dx / d * k), Math.round(cy + dy / d * k)];
   },
   // ---------- objetivos, em ordem de importância ----------
@@ -3665,23 +3702,38 @@ const Bot = {
     if (houses.length < pigs.length) G0.push({ name: 'casa de palha', cost: BTYPES.hstraw.cost, run: () => this.place('hstraw', cx - 1 + (houses.length % 3 - 1) * 4, cy + 4 + Math.floor(houses.length / 3) * 3) });
     if (!farms.length) G0.push({ name: 'horta', cost: BTYPES.farm.cost, run: () => this.place('farm', cx + 5, cy + 3) });
     if (farms.length && !this.list('well').length) G0.push({ name: 'poço', cost: BTYPES.well.cost, run: () => this.place('well', cx - 6, cy + 1) });
-    if (!towers.length) G0.push({ name: 'torre 1', cost: BTYPES.tower.cost, run: () => this.place('tower', ...this.towerSpot(0)) });
+    if (!towers.length) G0.push({ name: 'torre 1', cost: BTYPES.tower.cost, run: () => this.placeTower() });
     if (!stor.length && (day >= 2 || nearCap('wood') || nearCap('stone'))) G0.push({ name: 'armazém', cost: BTYPES.storage.cost, run: () => this.place('storage', cx + 4, cy - 3) });
     if (farms.length < 2 && day >= 2) G0.push({ name: 'horta 2', cost: BTYPES.farm.cost, run: () => this.place('farm', cx + 7, cy + 3) });
-    const wantTowers = Math.min(5, 1 + Math.floor(day / 2));
-    if (towers.length < wantTowers) G0.push({ name: `torre ${towers.length + 1}`, cost: BTYPES.tower.cost, run: () => this.place('tower', ...this.towerSpot(towers.length)) });
-    // muralha em volta de TODAS as construções (com portões): os porquinhos trocam de torre por dentro, sem cruzar com os lobos.
-    // Só com madeira sobrando (40+), de manhã/começo da tarde (ninguém fica lá fora ao anoitecer) e no máximo 8 peças a cada 45 s.
-    if (day >= 3 && towers.filter(t => t.complete).length >= 2 && Clock.min < 15 * 60 && G.res.wood >= 40 && (this.wallT || 0) <= G.time) { const miss = this.wallMissing(); if (miss) G0.push({ name: `muralha (faltam ${miss} peças)`, cost: { wood: 30 }, run: () => { this.wallT = G.time + 45; return this.buildWall(); } }); }
-
-    // melhorias: casa de palha → madeira tira o "sem bônus" e dá +5%
+    // torres no ritmo de antes (uma a cada 2 dias, até uma por entrada): elas seguram as mordidas enquanto a muralha sobe
+    if (towers.length < Math.min(4, 1 + Math.floor(day / 2))) G0.push({ name: `torre ${towers.length + 1}`, cost: BTYPES.tower.cost, run: () => this.placeTower() });
+    // 1º FOCO: muralha em volta de TODAS as construções (com um portão por lado). Fechada, os porquinhos trocam de torre
+    // por dentro sem cruzar com os lobos. Começa assim que há uma torre pronta; até 14 peças a cada 20 s, de dia (até 16:00).
+    const miss = towers.some(t => t.complete) ? this.wallMissing() : -1;
+    this.wallDone = miss === 0; if (this.wallDone) this.wallClosed = G.seed;   // fechou uma vez: segue para a 2ª fase (o que cair é refeito antes)
+    if (miss > 0 && Clock.min < 16 * 60 && (this.wallT || 0) <= G.time) G0.push({ name: `muralha (faltam ${miss} peças)`, cost: { wood: 14 }, run: () => { this.wallT = G.time + 20; return this.buildWall(); } });
+    // armazém cheio trava tudo: melhora quando encostar no limite
+    for (const s of stor) if (s.complete && !s.upg && upgradeOf(s) && (nearCap('wood') || nearCap('stone'))) G0.push({ name: upgradeOf(s).name, cost: upgradeOf(s).cost, run: () => startUpgrade(s) });
+    // 2º FOCO (vila fechada): uma torre por entrada e melhorar as torres e as armas
+    if (this.wallClosed === G.seed) {
+      const wantTowers = Math.min(6, 4 + Math.floor(Math.max(0, day - 6) / 3));
+      if (towers.length < 4) G0.push({ name: `torre ${towers.length + 1}`, cost: BTYPES.tower.cost, run: () => this.placeTower() });
+      // torre e arma intercaladas: primeiro o que está mais atrasado (nível da torre + nível da arma)
+      const ups = [];
+      for (const t of towers) {
+        if (!t.complete || t.upg) continue;
+        const u = upgradeOf(t), w = t.crossbow && WEAPONS[t.weapon].ups[t.wlv || 1], k = (t.lv || 0) + (t.wlv || 1);
+        if (u) ups.push({ k: k + 0.1, name: u.name.toLowerCase(), cost: u.cost, run: () => startUpgrade(t) });
+        if (w && (t.wlv || 1) <= (t.lv || 0)) ups.push({ k, now: true, name: `${WEAPONS[t.weapon].name.toLowerCase()} nível ${(t.wlv || 1) + 1}`, cost: w.cost, run: () => Actions.weaponUp(t) });
+      }
+      ups.sort((a, b) => a.k - b.k).forEach(u => G0.push(u));
+      if (towers.length >= 4 && towers.length < wantTowers) G0.push({ name: `torre ${towers.length + 1}`, cost: BTYPES.tower.cost, run: () => this.placeTower() });
+      for (const type of ['fence', 'gate']) { const f = this.list(type).find(o => o.complete && !o.upg && !o.ruined && upgradeOf(o) && (o.lv || 0) < (day >= 7 ? 2 : 1)); if (f && day >= 4) G0.push({ name: upgradeOf(f).name.toLowerCase() + ' (todas)', cost: upgradeOf(f).cost, run: () => { Actions.upgrade(f, true); return true; } }); }
+    }
+    // depois: casas e armazém melhores, mais horta
     for (const h of houses) if (h.complete && !h.ruined && !h.upg && h.style === 'straw') G0.push({ name: 'casa de madeira', cost: UPGRADES.straw.cost, run: () => startUpgrade(h) });
-    for (const s of stor) if (s.complete && !s.upg && upgradeOf(s) && (nearCap('wood') || nearCap('stone') || day >= 4)) G0.push({ name: upgradeOf(s).name, cost: upgradeOf(s).cost, run: () => startUpgrade(s) });
+    for (const s of stor) if (s.complete && !s.upg && upgradeOf(s) && day >= 4 && !(nearCap('wood') || nearCap('stone'))) G0.push({ name: upgradeOf(s).name, cost: upgradeOf(s).cost, run: () => startUpgrade(s) });
     if (farms.length < 3 && day >= 5) G0.push({ name: 'horta 3', cost: BTYPES.farm.cost, run: () => this.place('farm', cx + 5, cy + 6) });
-    for (const t of towers) { const u = upgradeOf(t); if (u && t.complete && !t.upg && day >= (t.lv ? 4 : 2)) G0.push({ name: u.name.toLowerCase(), cost: u.cost, run: () => startUpgrade(t) }); }
-    for (const t of towers) { const u = t.crossbow && WEAPONS[t.weapon].ups[t.wlv || 1]; if (u && day >= 3) G0.push({ name: `${WEAPONS[t.weapon].name.toLowerCase()} nível ${(t.wlv || 1) + 1}`, cost: u.cost, run: () => Actions.weaponUp(t) }); }
-    for (const type of ['fence', 'gate']) { const f = this.list(type).find(o => o.complete && !o.upg && !o.ruined && upgradeOf(o) && (o.lv || 0) < (day >= 7 ? 2 : 1)); if (f && day >= 4) G0.push({ name: upgradeOf(f).name.toLowerCase() + ' (todas)', cost: upgradeOf(f).cost, run: () => { Actions.upgrade(f, true); return true; } }); }
-
     for (const h of houses) if (h.complete && !h.ruined && !h.upg && h.style === 'wood') G0.push({ name: 'casa de tijolos', cost: UPGRADES.wood.cost, run: () => startUpgrade(h) });
     return G0;
   },
@@ -3696,7 +3748,7 @@ const Bot = {
     const pts = [], m = 1, cx = CAMP.tx, cy = CAMP.ty;
     const add = (x0, y0, w, h) => pts.push([x0 - m, y0 - m], [x0 + w + m, y0 - m], [x0 - m, y0 + h + m], [x0 + w + m, y0 + h + m]);
     for (const b of G.buildings) if (!b.removed && b.type !== 'fence' && b.type !== 'gate') add(b.tx, b.ty, b.w, b.h);
-    for (let i = 0; i < 3; i++) { const [x, y] = this.towerSpot(i); add(x - 1, y - 1, 2, 2); }   // as torres 4 e 5 vão para dentro
+    for (let i = 0; i < 4; i++) { const [x, y] = this.towerSpot(i); add(x - 1, y - 1, 2, 2); }   // uma torre por entrada; as extras vão para dentro
     for (const [x, y] of [[cx + 5, cy + 3], [cx + 7, cy + 3], [cx + 5, cy + 6], [cx - 6, cy + 1]]) add(x, y, 2, 2);
     add(cx, cy, CAMP.w, CAMP.h);
     const P = pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
@@ -3737,7 +3789,7 @@ const Bot = {
     const W = this.planWall(), sel = G.selected, pan = UI.panel; let n = 0;
     for (const gt of W.gates) if (Build.canPlace('gate', gt.tx, gt.ty, true) && Build.affordable(BTYPES.gate.cost)) { Build.begin('gate'); Build.pending = [{ tx: gt.tx, ty: gt.ty }]; Build.confirm(); Build.cancel(); n++; }
     const can = Math.floor((G.res.wood - 10) / BTYPES.fence.cost.wood);   // deixa 10 de madeira para reparos
-    const list = W.ring.filter(p => !this.isGateTile(p) && Build.canPlace('fence', p.tx, p.ty, true)).slice(0, Math.min(can, 8)).map(p => ({ tx: p.tx, ty: p.ty }));
+    const list = W.ring.filter(p => !this.isGateTile(p) && Build.canPlace('fence', p.tx, p.ty, true)).slice(0, Math.min(can, 14)).map(p => ({ tx: p.tx, ty: p.ty }));
     if (list.length) { Build.begin('fence'); Build.pending = list; Build.confirm(); Build.cancel(); n += list.length; }
     if (sel && !sel.dead && !sel.removed) G.selected = sel; UI.panel = pan; UI.dirty();
     return n > 0;
@@ -3759,14 +3811,18 @@ const Bot = {
     // quem o robô trocou de torre já subiu: solta a "ordem" (assim, ferido, ele desce para se curar como os outros)
     for (const p of this.alive()) if (p.botForced && p.onTower) { p.botForced = false; p.forcedTower = null; }
     // destino seguro: nenhum lobo de mordida colado na base da torre (senão o porquinho é pego ao chegar)
-    const safe = t => !wolves.some(w => !w.def.ranged && t.distFrom(w.x, w.y) < 70);
+    const safe = t => !wolves.some(w => !w.def.ranged && t.distFrom(w.x, w.y) < 70 && !(walled(t) && !inWall(w)));
+    // muralha fechada: torre e lobo de lados diferentes = o lobo não alcança o porquinho
+    const inWall = w => { const t = w.tile(); return !!(this.wall && World.inb(t.x, t.y) && this.wall.inside[World.idx(t.x, t.y)]); };
+    const walled = t => !!(this.wallClosed === G.seed && this.wall && this.wall.inside[World.idx(t.tx, t.ty)]);
+    const inner = wolves.filter(inWall);
     for (const hot of T.filter(o => o.th >= 1 && !o.op && !o.coming && safe(o.t)).sort((a, b) => b.th - a.th)) {
       let best = null, bd = Infinity;
       for (const o of T) {
         const p = o.op; if (!p || p.dead || (this.moveT[p.id] || 0) > G.time || p.hp < p.maxHp * 0.4) continue;
         if (o.th > 0.5 && o.th * 2 > hot.th) continue;                     // a torre dele também está apanhando
-        const d = dist(o.t.cx, o.t.cy, hot.t.cx, hot.t.cy);
-        if (d < bd && d <= 8 * TILE && this.pathClear(o.t, hot.t, wolves)) { bd = d; best = o; }   // só torre perto e caminho sem lobo
+        const d = dist(o.t.cx, o.t.cy, hot.t.cx, hot.t.cy), safeWay = walled(o.t) && walled(hot.t);
+        if (d < bd && d <= (safeWay ? 16 : 8) * TILE && this.pathClear(o.t, hot.t, safeWay ? inner : wolves)) { bd = d; best = o; }   // vila fechada: caminho por dentro
       }
       if (!best) continue;
       const p = best.op;
@@ -3810,14 +3866,15 @@ const Bot = {
     // à noite: reparo urgente no que está apanhando
     for (const b of G.buildings) if (b.complete && !b.removed && b.bt.attackable && !b.ruined) { const low = b.hp < b.maxHp * 0.5; if (low !== !!b.urgent && (low || Clock.phase === 'day')) b.urgent = low; }
     if (Clock.phase !== 'day') { this.shiftDefenders(); return this.setStatus(`Noite: defendendo (${Waves.alive()} lobo(s) vivos; trocas de torre: ${G.botShifts || 0}).`); }
-    const goals = this.goals();
+    this.noSpot = this.noSpot || {};
+    const goals = this.goals().filter(o => (this.noSpot[o.name] || 0) <= G.time);   // obra sem lugar fica 30 s de lado
     if (!goals.length) return this.setStatus('Tudo construído; juntando recursos.');
     let g = goals[0];
     if (!Build.affordable(g.cost)) { this.waitT = (this.waitT || 0) + 1; if (this.waitT > 40) { const alt = goals.find(o => Build.affordable(o.cost)); if (alt) g = alt; } } else this.waitT = 0;
-    if (this.busy() >= (G.res.wood > 60 ? 2 : 1)) return this.setStatus(`Esperando a obra terminar. Próximo: ${g.name}.`);
+    if (!g.now && this.busy() >= (G.res.wood > 60 ? 3 : 2)) return this.setStatus(`Esperando a obra terminar. Próximo: ${g.name}.`);
     if (!Build.affordable(g.cost)) return this.setStatus(`Juntando ${costText(g.cost)} para: ${g.name}.`);
     if (g.run()) { this.waitT = 0; this.setStatus(`Mandou fazer: ${g.name}.`); }
-    else this.setStatus(`Sem lugar para: ${g.name}.`);
+    else { this.noSpot[g.name] = G.time + 30; this.setStatus(`Sem lugar para: ${g.name} (tenta outra obra).`); }
   },
   // ---------- cartas: escolhe a que mais ajuda o papel do porquinho ----------
   W: {
@@ -3855,6 +3912,7 @@ function boot() {
   Game.newGame();
   UI.showScreen('start');
   if (qs.has('autotest')) return runAutotest(+qs.get('autotest') || 1500, qs.has('shot'));
+  if (qs.has('bottest')) return runBotTest((qs.get('bottest') || '1,2,3').split(',').map(Number));
   if (qs.has('wolftest')) return runWolfTest();
   let last = performance.now();
   function frame(now) {
@@ -3867,7 +3925,26 @@ function boot() {
   requestAnimationFrame(frame);
 }
 
-// Teste automático (sem timers): ?autotest=SEGUNDOS[&shot] — simula o jogo e registra o resultado na página.
+// Teste do robô (sem timers): ?bottest=1,2,3 — uma partida inteira por semente com o Robô ligado; resultado na página.
+function runBotTest(seeds) {
+  const out = [], log = document.getElementById('testlog');
+  for (const seed of seeds) {
+    try {
+      Game.fixedSeed = seed; Game.newGame(); UI.showScreen(null); G.running = true; G.paused = false;
+      Bot.on = false; Bot.toggle(); Bot.wall = null; Bot.wallDone = false; Bot.wallClosed = null; Bot.wallT = 0; Bot.noSpot = {}; Cards.auto = true;
+      let wallDay = 0, lastDay = 0, flee = 0; const notes = [];
+      for (let i = 0; i < 100000 && !G.over; i++) {
+        Game.update(0.05);
+        if (!wallDay && Bot.wallDone) wallDay = Clock.day + Clock.min / 1440;
+        for (const p of G.pigs) { const f = p.job && p.job.type === 'flee'; if (f && !p._f) flee++; p._f = f; }
+        if (Clock.day !== lastDay && Clock.phase === 'day') { lastDay = Clock.day; notes.push(`d${Clock.day}: torres ${Bot.list('tower').map(t => (t.lv || 0) + '/' + (t.wlv || 1) + (t.weapon === 'cata' ? 'c' : 'b')).join(' ')} muro-falta ${Bot.wall ? Bot.wallMissing() : '-'} mad ${Math.floor(G.res.wood)} ped ${Math.floor(G.res.stone)} vivos ${G.pigs.filter(p => !p.dead).length}`); }
+      }
+      out.push(`SEED ${seed}: ${G.over ? (G.pigs.some(p => !p.dead) ? 'VITORIA' : 'DERROTA') : 'tempo'} onda ${G.wave} dia ${Clock.day} vivos ${G.pigs.filter(p => !p.dead).length} kills ${G.kills} muralha fechada no dia ${wallDay ? wallDay.toFixed(2) : 'nunca'} fugas ${flee} trocas ${G.botShifts || 0} mordidas ${JSON.stringify(G.bites)} erros ${ERRORS.length}`);
+      out.push('   ' + notes.join('\n   '));
+    } catch (e) { out.push(`SEED ${seed} EXCEPTION ${e.message}\n${e.stack}`); }
+  }
+  log.textContent = out.join('\n'); document.title = 'TEST DONE';
+}// Teste automático (sem timers): ?autotest=SEGUNDOS[&shot] — simula o jogo e registra o resultado na página.
 function runAutotest(secs, shot) {
   const log = [], out = document.getElementById('testlog');
   const snap = tag => {

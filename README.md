@@ -18,7 +18,7 @@ Feito só com HTML5, CSS3, JavaScript puro e Canvas 2D, sem bibliotecas nem buil
 - **Anoitecer (18:00):** o ataque começa na hora. Quem não tem Defesa nem Reparação se abriga em casa; quem não tem casa dorme ao relento na fogueira, exposto. Vencida a onda, o tempo acelera até o amanhecer.
 - **Comida:** a cada amanhecer cada porquinho come 1 comida (3 no total). Faltando comida, eles acordam fracos.
 - **Os lobos já atacam na primeira noite** (1 lobo) e as ondas crescem a cada noite. Eles chegam pelas **4 trilhas** (oeste, leste, norte e sul).
-- **Névoa:** à noite a floresta fica coberta de névoa. Os lobos só aparecem quando entram na **luz de uma torre** (80% do alcance dela), e a torre só atira no que enxerga.
+- **Névoa:** à noite a floresta fica coberta de névoa. Os lobos só aparecem quando entram na **luz de uma torre** (o alcance inteiro dela), e a torre só atira no que enxerga.
 - **Sem briga corpo a corpo:** os porquinhos não lutam com os lobos. Quando um lobo chega perto, o porquinho larga o que carrega e **foge** (para uma casa longe do lobo, se der). Defender é só de cima das torres.
 - **Começo do ataque:** quem estiver carregando madeira ou pedra larga a carga no chão (vira monte) e vai para a sua tarefa da noite. **Onda vencida:** todos descem das torres e vão dormir até amanhecer.
 - **Modo Infinito** (botão na tela inicial): as noites não acabam. Depois da 11ª, cada onda traz mais lobos (de 27 até 150), mais fortes, com um terço de arqueiros e um Lobo Alfa a cada 5 noites (mais de um nas noites altas). O recorde de noites fica salvo no navegador.
