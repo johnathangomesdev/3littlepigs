@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.40 · 06/12/2026';
+const GAME_VERSION = 'v0.41 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.41', d: '06/12/2026', items: [
+    'Os lobos atacam 1 noite a cada 2 dias (noites dos dias 2, 4, 6…). Nas outras noites todos vão dormir e a noite passa rápido',
+  ] },
   { v: 'v0.40', d: '06/12/2026', items: [
     'Torres com postos: gravetos 1, madeira 2, pedra 3. Cada posto leva 1 porquinho e 1 arma própria (besta ou catapulta, com nível próprio)',
     'No painel da torre, cada posto tem os botões Equipar, Melhorar e Remover. Mandar um porquinho para a torre ocupa um posto livre',
@@ -242,6 +245,8 @@ const WEAPONS = {
 };
 function weaponEff(k, lv) { return k === 'cata' ? `pedra em área (dano ${CATA.dmg}, raio ${(CATA.radius[lv - 1] / TILE).toFixed(1)} quadros)` : `${lv} flecha${lv > 1 ? 's' : ''} por disparo (dano ${TOWER.dmg} cada)`; }
 const START_RES = { wood: 0, stone: 0, food: 20 };   // começo humilde: só uma clareira na floresta
+const ATTACK_EVERY = 2;   // os lobos atacam 1 noite a cada 2 dias (noites dos dias 2, 4, 6…); nas outras a noite é tranquila
+const attackDay = d => d % ATTACK_EVERY === 0;
 const TOTAL_WAVES = 11;   // a 11ª noite traz o Lobo Alfa
 const FIRST_WAVE_NIGHT = 1;       // a onda 1 (1 lobo) já vem na primeira noite
 const NODE_AMOUNT = { tree: 10, rock: 20 };   // recursos acabam: árvore/pedra esgotada some do mapa
@@ -1992,7 +1997,7 @@ class Pig {
     j.wait -= dt; if (j.wait > 0) return; j.wait = 1.5;
     if (nearestHouse(this.x, this.y)) return this.finishJob();             // uma casa ficou pronta
     if (!night) { if (this.hp >= this.maxHp * 0.7) this.finishJob(); return; }
-    if (this.hp < this.maxHp * 0.5 || G.waveCleared) return;
+    if (this.hp < this.maxHp * 0.5 || G.waveCleared || G.quiet) return;
     if ((this.prio.repair > 0 && Tasks.has(this, 'repair')) || (this.prio.defend > 0 && Waves.alive() > 0)) this.finishJob();
   }
   jobHome(dt, j) {
@@ -2013,7 +2018,7 @@ class Pig {
     if (this.stayT > 0) { this.stayT -= dt; return; }
     this.exitT -= dt; if (this.exitT > 0) return; this.exitT = 1.2;
     if (!night) { if (f >= 0.7) { this.leaveHouse(); this.think(); } return; }
-    if (f < 0.5 || G.waveCleared || nearestWolf(this.x, this.y, FLEE_R * 1.6)) return;   // dormindo, ou lobo na porta
+    if (f < 0.5 || G.waveCleared || G.quiet || nearestWolf(this.x, this.y, FLEE_R * 1.6)) return;   // dormindo, ou lobo na porta
     if ((this.prio.repair > 0 && Tasks.has(this, 'repair')) || (this.prio.defend > 0 && Tasks.has(this, 'defend'))) {
       this.leaveHouse(); const c = Tasks.find(this);
       if (c) this.startJob(c); else { const h = nearestHouse(this.x, this.y); if (h) this.enterHouse(h); else this.goCamp(false); }
@@ -2514,7 +2519,7 @@ const Tasks = {
   },
   find(pig) {
     const night = Clock.isNight(), wolves = Waves.alive() > 0, cands = [];
-    if (night && G.waveCleared) return null;                             // onda vencida: hora de dormir
+    if (night && (G.waveCleared || G.quiet)) return null;                             // onda vencida: hora de dormir
     for (const type of TASK_ORDER) {
       const pr = pig.prio[type]; if (!pr) continue;
       if (night && !TASKS[type].night) continue;
@@ -2559,7 +2564,12 @@ const Clock = {
   },
   isNight() { return this.phase !== 'day'; },
   period() { const m = this.min; if (m >= DAY_START && m < NOON) return 'Manhã'; if (m >= NOON && m < PREP_START) return 'Tarde'; return 'Noite'; },
-  untilAttack() { if (this.phase === 'attack') return 0; let d = ATTACK_START - this.min; if (d < 0) d += 1440; return d / MIN_PER_SEC; },
+  untilAttack() {
+    if (this.phase === 'attack' && !G.quiet) return 0;
+    let d = ATTACK_START - this.min, dd = this.day; if (this.phase === 'attack') { if (d <= 0) d += 1440; dd++; } else if (d < 0) d += 1440;
+    while (!attackDay(dd)) { d += 1440; dd++; }
+    return d / MIN_PER_SEC;
+  },
   darkness() { const h = this.min / 60, D = 0.62; if (h >= 7 && h < 17) return 0; if (h >= 17 && h < 19.5) return (h - 17) / 2.5 * D; if (h >= 5 && h < 7) return (7 - h) / 2 * D; return D; },
 };
 
@@ -2697,7 +2707,7 @@ const G = {
   running: false, paused: false, speed: 1, over: false, started: false, time: 0,
   res: { ...START_RES }, wstock: { xbow: [1], cata: [] }, maxTier: {}, carts: [], pigs: [], wolves: [], buildings: [], bmap: new Map(), nodes: [], piles: [],
   projectiles: [], particles: [], texts: [], graves: [], torches: [], guardPosts: [],
-  wave: 1, waveCleared: false, kills: 0, selected: null, camp: null, msgT: {},
+  wave: 1, waveCleared: false, quiet: false, kills: 0, selected: null, camp: null, msgT: {},
   msgOnce(key, msg, kind) { if ((this.msgT[key] || 0) > this.time) return; this.msgT[key] = this.time + 6; UI.toast(msg, kind); },
 };
 const Game = {
@@ -2706,7 +2716,7 @@ const Game = {
     Object.assign(G, {
       running: false, paused: false, speed: 1, over: false, time: 0, res: { ...START_RES }, wstock: { xbow: [1], cata: [] }, maxTier: {}, carts: [],
       pigs: [], wolves: [], buildings: [], bmap: new Map(), nodes: [], piles: [], projectiles: [], particles: [], texts: [], graves: [], torches: [],
-      wave: 1, waveCleared: false, kills: 0, selected: null, msgT: {}, bites: {}, endless: !!endless,
+      wave: 1, waveCleared: false, quiet: false, kills: 0, selected: null, msgT: {}, bites: {}, endless: !!endless,
     });
     Clock.reset(); Waves.reset(); Build.cancel();
     G.seed = Game.fixedSeed || ((Math.random() * 2147483646) | 0) + 1;   // mapa novo a cada partida (?seed=N fixa o mapa)
@@ -2764,6 +2774,11 @@ const Game = {
         if (p.dead || p.inHouse || p.onTower || !p.job) continue;
         if (!['home', 'repair', 'defend', 'guard'].includes(p.job.type)) { p.abortJob(); p.thinkT = rnd(0, 0.4); }
       }
+    } else if (np === 'attack' && !attackDay(Clock.day)) {
+      // noite tranquila: sem lobos; todo mundo vai dormir e a noite passa rápido
+      G.quiet = true; Clock.ff = true;
+      for (const p of G.pigs) { if (p.dead) continue; p.forcedTower = null; if (p.onTower) p.dismount(); if (!p.inHouse) { dropCarry(p); p.abortJob(); p.goHome(false); } }
+      UI.banner('Noite tranquila — os lobos atacam amanhã à noite', 'blue');
     } else if (np === 'attack') {
       // anoiteceu: o ataque começa na hora; quem não tem Defesa nem Reparação vai se abrigar
       UI.toast('Anoiteceu! Porquinhos sem Defesa ou Reparação voltam para casa.');
@@ -2774,14 +2789,14 @@ const Game = {
       }
       Waves.start(G.wave);
     } else if (np === 'day') {
-      Clock.day++;
+      Clock.day++; G.quiet = false;
       for (const p of G.pigs) p.forcedTower = null;           // amanheceu: quem foi mandado para a torre está liberado
       if (G.waveCleared) { G.wave++; G.waveCleared = false; }
       if (!G.endless && G.wave > TOTAL_WAVES) return this.end(true);
       const need = foodNeed();
       if (G.res.food >= need) { G.res.food -= need; UI.toast(`Os porquinhos comeram ${need} de comida.`); }
       else { G.res.food = 0; for (const p of G.pigs) if (!p.dead) p.hp = Math.max(10, p.hp - 25); UI.toast('Faltou comida! Os porquinhos acordaram fracos.', 'bad'); }
-      UI.banner(`Amanheceu — Dia ${Clock.day}`, 'gold'); SFX.play('bell');
+      UI.banner(`Amanheceu — Dia ${Clock.day}${attackDay(Clock.day) ? ' · ataque hoje à noite!' : ' · noite tranquila'}`, 'gold'); SFX.play('bell');
       const sem = G.pigs.filter(p => !p.dead && homeKind(p) === 'none'); if (sem.length) UI.toast('Sem teto: ' + sem.map(p => p.name).join(', ') + ' (−10% em tudo). Construa uma casa!', 'bad');
     }
   },
@@ -3543,10 +3558,10 @@ const UI = {
     s('r-pigs', `${G.pigs.filter(p => !p.dead).length}/3`); s('r-xbow', G.wstock.xbow.length); s('r-cata', G.wstock.cata.length);
     s('c-time', fmtClock(Clock.min)); s('c-period', Clock.period()); s('c-day', Clock.day);
     s('w-num', G.endless ? G.wave : Math.min(G.wave, TOTAL_WAVES)); s('w-total', G.endless ? '∞' : TOTAL_WAVES);
-    const st = this.el('w-state'), ph = Clock.phase, lbl = ph === 'day' ? 'Dia' : ph === 'prep' ? 'Preparação' : 'Ataque';
+    const st = this.el('w-state'), ph = Clock.phase, lbl = ph === 'day' ? 'Dia' : ph === 'prep' ? 'Preparação' : G.quiet ? 'Noite' : 'Ataque';
     if (st.textContent !== lbl) { st.textContent = lbl; st.className = 'badge ' + ph; }
     let info;
-    const calm = false;
+    const calm = G.quiet;
     if (ph === 'attack') info = Waves.active ? `Lobos restantes: ${Waves.remaining()}` : (calm ? 'Noite tranquila…' : (Clock.ff ? 'Onda vencida! Amanhecendo…' : '—'));
     else if (calm) info = `Lobos só a partir da noite ${FIRST_WAVE_NIGHT}`;
     else info = `Ataque em ${fmtSecs(Clock.untilAttack())} · ${Waves.sizeOf(G.wave)} lobos`;
@@ -4122,7 +4137,7 @@ function runBotTest(seeds) {
       Game.fixedSeed = seed; Game.newGame(); UI.showScreen(null); G.running = true; G.paused = false;
       Bot.on = false; Bot.toggle(); Bot.wall = null; Bot.wallDone = false; Bot.wallClosed = null; Bot.wallT = 0; Bot.noSpot = {}; Cards.auto = true;
       let wallDay = 0, lastDay = 0, flee = 0; const notes = [];
-      for (let i = 0; i < 100000 && !G.over; i++) {
+      for (let i = 0; i < 250000 && !G.over; i++) {
         Game.update(0.05);
         if (!wallDay && Bot.wallDone) wallDay = Clock.day + Clock.min / 1440;
         for (const p of G.pigs) { const f = p.job && p.job.type === 'flee'; if (f && !p._f) flee++; p._f = f; }
