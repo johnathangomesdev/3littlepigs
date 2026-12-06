@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.39 · 06/12/2026';
+const GAME_VERSION = 'v0.40 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.40', d: '06/12/2026', items: [
+    'Torres com postos: gravetos 1, madeira 2, pedra 3. Cada posto leva 1 porquinho e 1 arma própria (besta ou catapulta, com nível próprio)',
+    'No painel da torre, cada posto tem os botões Equipar, Melhorar e Remover. Mandar um porquinho para a torre ocupa um posto livre',
+  ] },
   { v: 'v0.39', d: '06/12/2026', items: [
     'Carrinho de mão (menu Construções ou no armazém; 20 madeira + 5 pedra): quem vai coletar madeira ou pedra pega um no armazém antes, carrega 12 em vez de 5 e anda 15% mais rápido. 1 carrinho com armazém de madeira, 2 com armazém de pedra',
     'A horta rende 20% menos comida (36 por colheita)',
@@ -275,7 +279,7 @@ const STATE_LABEL = {
 
 const BTYPES = {
   tower:   { name: 'Torre de gravetos', w: 2, h: 2, cost: { wood: 18 }, hp: 110, work: 8, blocks: true, attackable: true, buildable: true, icon: 'tower',
-             desc: 'Plataforma para 1 defensor. Equipe uma besta ou uma catapulta. Melhora para madeira e depois pedra (mais vida e alcance).' },
+             desc: 'Postos de defesa: gravetos 1, madeira 2, pedra 3 (cada posto = 1 porquinho + 1 arma: besta ou catapulta). Melhorar dá mais vida, alcance e um posto.' },
   fence:   { name: 'Cerca de gravetos', w: 1, h: 1, cost: { wood: 2 }, hp: 90, work: 1.5, blocks: true, attackable: true, buildable: true, icon: 'fence',
              desc: 'Ninguém passa: os lobos precisam derrubá-la. Arraste para desenhar uma linha (deixe um portão). Melhora para madeira e pedra.' },
   gate:    { name: 'Portão de gravetos', w: 1, h: 1, cost: { wood: 4 }, hp: 100, work: 2, blocks: true, attackable: true, buildable: true, icon: 'gate',
@@ -292,8 +296,8 @@ const BTYPES = {
 // 3 níveis para torre, cerca, portão e armazém: palha e gravetos → madeira → pedra (o 1º é o que se constrói).
 const BLD_TIERS = {
   tower:   [{ name: 'Torre de gravetos', hp: 110, range: 230 },
-            { name: 'Torre de madeira', hp: 240, range: 260, cost: { wood: 25, stone: 10 }, work: 10, desc: 'Vigas de madeira: mais resistente e alcance normal.' },
-            { name: 'Torre de pedra', hp: 600, range: 308, cost: { stone: 30 }, work: 16, desc: 'Muito mais resistente e mais alta: alcance maior.' }],
+            { name: 'Torre de madeira', hp: 240, range: 260, cost: { wood: 25, stone: 10 }, work: 10, desc: 'Vigas de madeira: mais resistente, alcance normal e 2 postos (2 porquinhos e 2 armas).' },
+            { name: 'Torre de pedra', hp: 600, range: 308, cost: { stone: 30 }, work: 16, desc: 'Muito mais resistente e mais alta: alcance maior e 3 postos (3 porquinhos e 3 armas).' }],
   fence:   [{ name: 'Cerca de gravetos', hp: 90 },
             { name: 'Cerca de madeira', hp: 100, cost: { wood: 3 }, work: 2, desc: 'Tábuas e mourões: mais que o dobro da vida.' },
             { name: 'Muro de pedra', hp: 260, cost: { stone: 4 }, work: 3, desc: 'Quase 2,5× mais resistente.' }],
@@ -1527,8 +1531,8 @@ class Building {
     this.cost = type === 'house' ? HOUSE_STYLES[this.style].cost : this.bt.cost;
     this.complete = !!o.complete; this.hp = this.complete ? this.maxHp : 1; this.progress = 0; this.work = type === 'house' ? HOUSE_STYLES[this.style].work : this.bt.work;
     this.removed = false; this.ruined = false; this.reservedBy = null; this.urgent = false; this.shake = 0;
-    // crossbow = torre armada (com qualquer arma); weapon = 'xbow' | 'cata'; wlv = nível da arma (1-3)
-    this.crossbow = false; this.weapon = null; this.wlv = 0; this.operator = null; this.cool = 0; this.target = null; this.aim = 0; this.firing = 0;
+    // torre: postos (TowerSlot) = nível + 1; cada posto tem a sua arma e o seu defensor (ver `posts`)
+    this._posts = null;
     this.occupants = []; this.owner = null;
     this.lv = 0; this.tier = 0; this.upg = null;   // lv: 0 palha/gravetos, 1 madeira, 2 pedra (tier = 1 quando é de pedra); upg = melhoria em andamento
     this.stage = 'empty'; this.growth = 0; this.dry = false; this.dryT = 0;   // horta
@@ -1540,6 +1544,14 @@ class Building {
   get bottom() { return (this.ty + this.h) * TILE; }
   get door() { return { x: this.tx + 1, y: this.ty + this.h }; }
   get dmgLvl() { const f = this.hp / this.maxHp; return f > 0.66 ? 0 : f > 0.33 ? 1 : 2; }
+  // postos da torre: gravetos 1, madeira 2, pedra 3 (criados quando a torre melhora)
+  get posts() { if (this.type !== 'tower') return []; const n = clamp((this.lv || 0) + 1, 1, 3); if (!this._posts) this._posts = []; while (this._posts.length < n) this._posts.push(new TowerSlot(this, this._posts.length)); return this._posts; }
+  get armedPosts() { return this.posts.filter(s => s.crossbow); }
+  get crossbow() { return this.posts.some(s => s.crossbow); }                  // torre com pelo menos uma arma
+  get mainPost() { return this.posts.find(s => s.crossbow) || this.posts[0] || null; }
+  get weapon() { const s = this.mainPost; return s ? s.weapon : null; }
+  get wlv() { const s = this.mainPost; return s ? s.wlv : 0; }
+  get operator() { const s = this.posts.find(o => o.operator); return s ? s.operator : null; }
   blocksNow() { return this.bt.blocks && this.complete && !this.ruined && !this.removed; }
   distFrom(x, y) { return rectDist(x, y, this.tx * TILE, this.ty * TILE, this.w * TILE, this.h * TILE); }
   damage(a) {
@@ -1563,11 +1575,22 @@ class Building {
       this.smokeT -= dt; if (this.smokeT <= 0) { this.smokeT = 0.5; const p = housePngXY(this) || houseArtXY(this, 35, 2); G.particles.push({ x: p.x + rnd(-2, 2), y: p.y, vx: rnd(-4, 6), vy: -18, life: 2.2, max: 2.2, c: '#d9d9e0', s: 4, g: -2, smoke: true }); }
     }
   }
-  updateTower(dt) {
+  updateTower(dt) { for (const s of this.posts) s.update(dt); }
+}
+// Posto de defesa numa torre: 1 arma (besta/catapulta) + 1 porquinho. Fica lado a lado na plataforma.
+const POST_DX = [[0], [-13, 13], [-21, 0, 21]];
+class TowerSlot {
+  constructor(t, i) { this.t = t; this.i = i; this.id = NEXT_ID++; this.kind = 'slot'; this.crossbow = false; this.weapon = null; this.wlv = 0; this.operator = null; this.cool = 0; this.target = null; this.aim = 0; this.firing = 0; this.reservedBy = null; }
+  get dx() { const n = this.t.posts.length; return (POST_DX[n - 1] || [0])[this.i] || 0; }
+  get cx() { return this.t.cx + this.dx; } get cy() { return this.t.cy; } get bottom() { return this.t.bottom; } get rect() { return this.t.rect; }
+  get tx() { return this.t.tx; } get ty() { return this.t.ty; } get w() { return this.t.w; } get h() { return this.t.h; } get lv() { return this.t.lv; }
+  get complete() { return this.t.complete; } get removed() { return this.t.removed; } get ruined() { return this.t.ruined; } get name() { return this.t.name; }
+  distFrom(x, y) { return this.t.distFrom(x, y); }
+  update(dt) {
     this.cool -= dt; this.firing = Math.max(0, this.firing - dt);
     const op = this.operator;
-    if (!this.complete || !this.crossbow || !op || op.onTower !== this) { this.target = null; return; }
-    const range = towerRange(this), inR = w => !w.dead && !w.flee && dist(this.cx, this.cy, w.x, w.y) <= range && wolfSeen(w);
+    if (!this.complete || !this.crossbow || !op || op.slot !== this) { this.target = null; return; }
+    const range = towerRange(this.t), inR = w => !w.dead && !w.flee && dist(this.cx, this.cy, w.x, w.y) <= range && wolfSeen(w);
     if (this.target && !inR(this.target)) this.target = null;
     if (!this.target) { let bd = Infinity; for (const w of G.wolves) { if (!inR(w)) continue; const d = dist(this.cx, this.cy, w.x, w.y); if (d < bd) { bd = d; this.target = w; } } }
     if (!this.target) return;
@@ -1576,7 +1599,7 @@ class Building {
       const r = CATA.radius[lv - 1]; let bn = -1;
       for (const w of G.wolves) { if (!inR(w)) continue; let n = 0; for (const o of G.wolves) if (!o.dead && !o.flee && dist(w.x, w.y, o.x, o.y) <= r) n++; if (n > bn) { bn = n; this.target = w; } }
     }
-    const ox = this.cx + op.dir * 12, oy = this.bottom - platH(this) - 18;
+    const ox = this.cx + op.dir * 12, oy = this.bottom - platH(this.t) - 18;
     this.aim = Math.atan2(this.target.y - 12 - oy, this.target.x - ox); op.dir = this.target.x < this.cx ? -1 : 1;
     if (this.cool > 0) return;
     if (cata) {
@@ -1647,7 +1670,7 @@ class Pig {
     this.maxHp = def.hp; this.hp = def.hp; this.speed = def.speed; this.prio = { ...def.prio };
     this.bon = {}; this.carryCap = CARRY_CAP; this.food = FOOD_PER_PIG; this.cards = [];   // melhorias das cartas (roguelike)
     this.state = 'IDLE'; this.job = null; this.path = []; this.goal = null; this.carry = { type: null, amount: 0 };
-    this.inHouse = null; this.onTower = null; this.dir = 1; this.walkT = 0; this.animT = 0; this.movingT = 0; this.fxT = 0;
+    this.inHouse = null; this.onTower = null; this.slot = null; this.dir = 1; this.walkT = 0; this.animT = 0; this.movingT = 0; this.fxT = 0;
     this.thinkT = 0.3 + Math.random() * 0.6; this.hurtT = 0; this.blinkT = 2 + Math.random() * 3; this.dead = false;
     this.unreach = new Map(); this.atkCool = 0; this.attackFx = 0; this.repairDebt = 0; this.exitT = 1;
     this.stats = { gathered: 0, built: 0, repaired: 0, kills: 0 };
@@ -1714,7 +1737,7 @@ class Pig {
     const j = this.job; if (!j) return;
     if (j.cart && j.cart.res === this) j.cart.res = null;
     if (j.target && j.target.reservedBy === this) j.target.reservedBy = null;
-    if (j.type === 'defend' && j.target && j.target.operator === this && this.onTower !== j.target) j.target.operator = null;
+    if (j.type === 'defend' && j.target && j.target.operator === this && this.slot !== j.target) j.target.operator = null;
   }
   finishJob() { this.release(); this.job = null; this.path = []; this.thinkT = 0.05; }
   abortJob() { this.release(); this.job = null; this.path = []; this.thinkT = 0.15; }
@@ -1807,18 +1830,18 @@ class Pig {
     if (w && (r !== 'moving' || !h)) { if (r !== 'moving') this.startFlee(w); return; }
     if (!w && r !== 'moving') this.finishJob();
   }
-  mount(t) { this.onTower = t; t.operator = this; this.job = null; this.path = []; this.state = 'DEFENDING'; }
+  mount(s) { this.onTower = s.t; this.slot = s; s.operator = this; this.job = null; this.path = []; this.state = 'DEFENDING'; }
   updateTower(dt) {
-    const t = this.onTower;
-    this.x = t.cx; this.y = t.cy;
-    this.state = t.firing > 0 ? 'ATTACKING' : 'DEFENDING';
-    // mandado para a torre pelo jogador: fica até amanhecer (ou até a besta sair)
-    if (!t.crossbow || (this.forcedTower !== t && (this.prio.defend === 0 || (!Clock.isNight() && Waves.alive() === 0)))) this.dismount();
+    const t = this.onTower, s = this.slot;
+    this.x = s ? s.cx : t.cx; this.y = t.cy;
+    this.state = s && s.firing > 0 ? 'ATTACKING' : 'DEFENDING';
+    // mandado para a torre pelo jogador: fica até amanhecer (ou até a arma sair)
+    if (!s || !s.crossbow || s.operator !== this || (this.forcedTower !== s && (this.prio.defend === 0 || (!Clock.isNight() && Waves.alive() === 0)))) this.dismount();
   }
   dismount(fall = false) {
     const t = this.onTower; if (!t) return;
-    if (t.operator === this) t.operator = null; if (t.reservedBy === this) t.reservedBy = null; this.forcedTower = null;
-    this.onTower = null; this.job = null; this.path = []; this.thinkT = 0.1;
+    const s = this.slot; if (s) { if (s.operator === this) s.operator = null; if (s.reservedBy === this) s.reservedBy = null; } this.forcedTower = null;
+    this.onTower = null; this.slot = null; this.job = null; this.path = []; this.thinkT = 0.1;
     const spot = safeExit(t); this.x = tc(spot.x); this.y = tc(spot.y);          // desce pelo lado oposto ao lobo mais perto
     if (fall) this.damage(15, null);
   }
@@ -2009,20 +2032,25 @@ class Pig {
   // jogador manda o porquinho para uma torre: quem estava lá desce e vai procurar outra tarefa
   orderTower(t) {
     if (this.dead) return false;
-    if (!t.complete || t.removed) { UI.toast('A torre ainda não está pronta.', 'bad'); return false; }
-    if (!t.crossbow) { UI.toast('Essa torre não tem arma. Equipe uma besta ou uma catapulta primeiro.', 'bad'); return false; }
-    if (this.onTower === t) { UI.toast(`${this.name} já está nessa torre.`); return false; }
+    const tw = t.kind === 'slot' ? t.t : t;
+    if (!tw.complete || tw.removed) { UI.toast('A torre ainda não está pronta.', 'bad'); return false; }
+    if (!tw.crossbow) { UI.toast('Essa torre não tem arma. Equipe uma besta ou uma catapulta primeiro.', 'bad'); return false; }
+    const armed = tw.armedPosts, freeOf = s => (!s.operator || s.operator === this || s.operator.dead) && (!s.reservedBy || s.reservedBy === this || s.reservedBy.dead);
+    if (t.kind !== 'slot' && this.slot && armed.includes(this.slot)) { UI.toast(`${this.name} já está nessa torre.`); return false; }
+    const s = t.kind === 'slot' ? t : (armed.find(freeOf) || armed[0]);
+    if (this.slot === s) { UI.toast(`${this.name} já está nesse posto.`); return false; }
+    t = tw;
     if (this.inHouse) this.leaveHouse();
     if (this.onTower) this.dismount();
     this.abortJob();
     if (!this.pathTo({ rect: t.rect })) { UI.toast('Não há caminho até a torre.', 'bad'); return false; }
-    for (const o of [t.operator, t.reservedBy]) {
+    for (const o of [s.operator, s.reservedBy]) {
       if (!o || o === this) continue;
-      if (o.onTower === t) o.dismount(); else o.abortJob();
+      if (o.slot === s) o.dismount(); else o.abortJob();
       o.thinkT = 0.3; UI.toast(`${o.name} desceu da torre para dar lugar a ${this.name}.`);
     }
-    t.operator = null; t.reservedBy = this; this.forcedTower = t;
-    this.job = { type: 'defend', target: t, step: 'go', hitT: 0, prog: 0, rethink: 2, forced: true, chaseT: 0 };
+    s.operator = null; s.reservedBy = this; this.forcedTower = s;
+    this.job = { type: 'defend', target: s, step: 'go', hitT: 0, prog: 0, rethink: 2, forced: true, chaseT: 0 };
     return true;
   }
   // jogador manda o porquinho a um ponto (ou para perto de uma construção/recurso: rect). Vale de dia e de noite.
@@ -2064,7 +2092,7 @@ class Pig {
   }
   die() {
     this.hp = 0; this.dead = true; this.state = 'DEAD'; this.release(); this.job = null; this.path = []; this.parkCart();
-    if (this.onTower) { this.onTower.operator = null; this.onTower = null; }
+    if (this.onTower) { if (this.slot && this.slot.operator === this) this.slot.operator = null; this.onTower = null; this.slot = null; }
     G.graves.push({ x: this.x, y: this.y, name: this.name });
     UI.toast(`${this.name} foi pego pelos lobos!`, 'bad'); SFX.play('lose');
     if (G.selected === this) Actions.deselect();
@@ -2074,7 +2102,7 @@ class Pig {
     if (this.dead) return 'Eliminado';
     if (this.inHouse) return Clock.isNight() ? 'Abrigado dentro de casa' : 'Descansando em casa';
     if (this.job && this.job.type === 'camp') return Clock.isNight() ? 'Dormindo ao relento na fogueira' : 'Descansando na fogueira';
-    if (this.onTower) return `Operando a ${this.onTower.weapon === 'cata' ? 'catapulta' : 'besta'} na torre`;
+    if (this.onTower) return `Operando a ${this.slot && this.slot.weapon === 'cata' ? 'catapulta' : 'besta'} na torre${this.onTower.posts.length > 1 && this.slot ? ` (posto ${this.slot.i + 1})` : ''}`;
     const j = this.job; if (!j) return 'Procurando trabalho…';
     const t = j.target;
     switch (j.type) {
@@ -2238,7 +2266,7 @@ class Bolt {
 }
 
 // posição de um porquinho no mundo (em cima da torre fica na plataforma)
-function pigPos(p) { return p.onTower ? [p.onTower.cx, p.onTower.bottom - platH(p.onTower)] : [p.x, p.y]; }
+function pigPos(p) { return p.onTower ? [p.slot ? p.slot.cx : p.onTower.cx, p.onTower.bottom - platH(p.onTower)] : [p.x, p.y]; }
 // Flecha do lobo arqueiro: voa em arco até o alvo; em construção causa metade do dano.
 class WolfArrow {
   constructor(w, t) {
@@ -2300,8 +2328,7 @@ function removeBuilding(b) {
   b.removed = true;
   for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) { const k = World.idx(b.tx + i, b.ty + j); if (World.bgrid[k] === b.id) World.bgrid[k] = 0; }
   G.buildings = G.buildings.filter(x => x !== b); G.bmap.delete(b.id);
-  if (b.operator && b.operator.onTower === b) b.operator.dismount(true);
-  b.operator = null;
+  for (const s of b.posts) { if (s.operator && s.operator.slot === s) s.operator.dismount(true); s.operator = null; }
   if (b.owner && b.owner.home === b) b.owner.home = null;
   if (G.selected === b) Actions.deselect();
 }
@@ -2466,7 +2493,7 @@ const Tasks = {
     switch (type) {
       case 'build': return G.buildings.filter(b => !b.complete || (b.upg && !b.ruined) || (b.cartJob && !b.ruined && !b.removed));
       case 'repair': return G.res.wood > 0 ? G.buildings.filter(b => b.complete && b.bt.attackable && b.hp < b.maxHp - 0.5) : [];
-      case 'defend': return G.buildings.filter(b => b.type === 'tower' && b.complete && b.crossbow && (!b.operator || b.operator === pig));
+      case 'defend': return G.buildings.filter(b => b.type === 'tower' && b.complete && !b.removed).flatMap(b => b.posts.filter(s => s.crossbow && (!s.operator || s.operator === pig || s.operator.dead)));
       // estoque cheio → ninguém coleta (até construírem/melhorarem um armazém ou gastarem)
       // montes no chão primeiro (ver find); depois árvores/pedras inteiras para derrubar
       case 'wood': return G.res.wood >= capOf('wood') ? [] : [...G.piles.filter(p => p.type === 'wood'), ...G.nodes.filter(n => n.kind === 'tree' && n.amount > 0)];
@@ -2854,34 +2881,42 @@ const Actions = {
   select(e) { G.selected = e; UI.moveMode = false; UI.dirty(); },
   deselect() { G.selected = null; if (typeof UI !== 'undefined') { UI.moveMode = false; if (UI.ready) UI.dirty(); } },
   setPrio(pig, task, v) { pig.prio[task] = v; pig.onPrioChanged(task); UI.dirty(); },
-  equip(t, kind = 'xbow') {
-    if (t.crossbow) return;
-    if (!t.complete) { UI.toast('Termine a construção da torre primeiro.', 'bad'); return; }
+  // t = torre (usa o 1º posto vazio, ou o posto i) ou um posto
+  equip(t, kind = 'xbow', i) {
+    const tw = t.kind === 'slot' ? t.t : t;
+    if (!tw.complete) { UI.toast('Termine a construção da torre primeiro.', 'bad'); return; }
+    const s = t.kind === 'slot' ? t : (i !== undefined ? tw.posts[i] : tw.posts.find(o => !o.crossbow));
+    if (!s) { UI.toast('Todos os postos desta torre já têm arma. Melhore a torre para ganhar outro posto.', 'bad'); return; }
+    if (s.crossbow) return;
+    t = s;
     // armas guardadas mantêm o nível: usa a melhor do estoque; sem nenhuma, fabrica uma nova (nível 1)
     const W = WEAPONS[kind], st = G.wstock[kind]; let lv = 1;
     if (st.length) { const i = st.indexOf(Math.max(...st)); lv = st[i]; st.splice(i, 1); }
     else if (Build.affordable(W.cost)) { for (const k in W.cost) G.res[k] -= W.cost[k]; UI.toast(`Uma nova ${W.name.toLowerCase()} foi fabricada.`); }
     else { UI.toast(`Sem ${W.plural} guardadas. Fabricar custa ${costText(W.cost)}.`, 'bad'); SFX.play('bad'); return; }
     t.crossbow = true; t.weapon = kind; t.wlv = lv; t.cool = 0; SFX.play('build');
+    for (const p of G.pigs) if (!p.dead && p.job && (p.job.type === 'guard' || p.job.type === 'idle')) p.abortJob();   // posto novo: quem está sem torre pode subir
     if (!G.pigs.some(p => !p.dead && p.prio.defend > 0)) UI.toast(`${W.name} instalada! Ligue a tarefa Defesa em algum porquinho para operá-la.`, 'bad');
     else UI.toast(`${W.name} instalada! O defensor sobe na torre ao anoitecer.`, 'good');
     UI.dirty();
   },
-  unequip(t) {
-    if (!t.crossbow) return;
+  unequip(t, i) {
+    if (t.kind !== 'slot') t = i !== undefined ? t.posts[i] : t.mainPost;
+    if (!t || !t.crossbow) return;
     const W = WEAPONS[t.weapon] || WEAPONS.xbow;
     G.wstock[t.weapon || 'xbow'].push(t.wlv || 1); t.crossbow = false; t.weapon = null; t.wlv = 0;
-    if (t.operator && t.operator.onTower === t) t.operator.dismount();
+    if (t.operator && t.operator.slot === t) t.operator.dismount(); else if (t.operator) { t.operator.abortJob(); t.operator = null; }
     UI.toast(`${W.name} removida e guardada (mantém o nível).`); UI.dirty();
   },
   // melhoria da arma: na hora (besta: +1 flecha por disparo; catapulta: área maior)
-  weaponUp(t) {
-    if (!t.crossbow) return false;
+  weaponUp(t, i) {
+    if (t.kind !== 'slot') t = i !== undefined ? t.posts[i] : t.mainPost;
+    if (!t || !t.crossbow) return false;
     const W = WEAPONS[t.weapon], u = W.ups[t.wlv || 1]; if (!u) return false;
     if (!Build.affordable(u.cost)) { UI.toast(`Recursos insuficientes: precisa de ${costText(u.cost)}.`, 'bad'); SFX.play('bad'); return false; }
     for (const k in u.cost) G.res[k] -= u.cost[k];
     t.wlv = (t.wlv || 1) + 1; SFX.play('build');
-    for (let i = 0; i < 8; i++) spark(t.cx + rnd(-20, 20), t.bottom - platH(t) - rnd(0, 20), '#ffe08a');
+    for (let i = 0; i < 8; i++) spark(t.cx + rnd(-12, 12), t.bottom - platH(t.t) - rnd(0, 20), '#ffe08a');
     UI.toast(`${W.name} nível ${t.wlv}: ${weaponEff(t.weapon, t.wlv)}.`, 'good'); UI.dirty();
     return true;
   },
@@ -2912,7 +2947,7 @@ const Actions = {
     if (b.occupants.length) { UI.toast('Tem porquinho dentro da casa!', 'bad'); return; }
     const frac = b.complete ? 0.5 : 1; let back = [];
     for (const k in b.cost) { const v = Math.floor(b.cost[k] * frac); G.res[k] += v; if (v) back.push(`${v} ${RES_NAMES[k]}`); }
-    if (b.crossbow) { G.wstock[b.weapon || 'xbow'].push(b.wlv || 1); b.crossbow = false; b.weapon = null; }
+    for (const s of b.posts) if (s.crossbow) { G.wstock[s.weapon || 'xbow'].push(s.wlv || 1); s.crossbow = false; s.weapon = null; s.wlv = 0; }
     removeBuilding(b);
     UI.toast(`${b.complete ? 'Demolido' : 'Obra cancelada'}. Devolvido: ${back.join(', ') || 'nada'}.`);
   },
@@ -2976,7 +3011,7 @@ function pickAt(wx, wy) {
   const consider = (e, y) => { if (y > by) { by = y; best = e; } };
   for (const p of G.pigs) {
     if (p.dead || p.inHouse) continue;
-    let px = p.x, py = p.y; if (p.onTower) { px = p.onTower.cx; py = p.onTower.bottom - platH(p.onTower); }
+    let px = p.x, py = p.y; if (p.onTower) { px = p.slot ? p.slot.cx : p.onTower.cx; py = p.onTower.bottom - platH(p.onTower); }
     if (wx > px - 14 && wx < px + 14 && wy > py - 30 && wy < py + 12) consider(p, py + 1000);
   }
   if (best) return best;
@@ -3187,23 +3222,24 @@ const R = {
     const sp = Math.floor((wt || 0) * 10) % 2;
     R(8, -6, 8, 8, '#23171a'); R(10, -4, 4, 4, sp ? '#6b6f7a' : '#8f949f'); R(11, -3, 2, 2, '#3f434c');   // roda
   },
-  drawTowerTop(b) {
-    const g = this.g, platY = b.bottom - platH(b), op = b.operator && b.operator.onTower === b ? b.operator : null;
-    if (b.crossbow && b.weapon === 'cata') {        // catapulta: o porquinho fica atrás dela
-      const dir = op ? op.dir : 1, fired = b.firing > 0.25;
-      if (op) this.drawPig(op, b.cx - dir * 12, platY);
-      drawSpr(g, sprite('cata|' + (fired ? 1 : 0), () => mk(artCatapult(fired), 10, 15)), b.cx + dir * 8, platY + 2, dir < 0);
+  drawTowerTop(b) { for (const s of b.posts) this.drawTowerSlot(b, s); },
+  drawTowerSlot(b, s) {
+    const g = this.g, platY = b.bottom - platH(b), op = s.operator && s.operator.slot === s ? s.operator : null, cx = s.cx;
+    if (s.crossbow && s.weapon === 'cata') {        // catapulta: o porquinho fica atrás dela
+      const dir = op ? op.dir : 1, fired = s.firing > 0.25;
+      if (op) this.drawPig(op, cx - dir * 12, platY);
+      drawSpr(g, sprite('cata|' + (fired ? 1 : 0), () => mk(artCatapult(fired), 10, 15)), cx + dir * 8, platY + 2, dir < 0);
       return;
     }
     // besta no mesmo estilo da catapulta: cavalete de madeira fixo + besta que gira para mirar (1, 2 ou 3 virotes)
-    const dir = op ? op.dir : 1, bx = b.cx + dir * 12;
-    if (b.crossbow) drawSpr(g, sprite('xstand', () => mk(artXbowStand(), 6, 9)), bx, platY + 2);
-    if (op) this.drawPig(op, b.cx - dir * 2, platY);
-    if (b.crossbow) {
-      const n = clamp(b.wlv || 1, 1, 3), fired = b.firing > 0.12, s = sprite(`txbow|${n}|${fired ? 1 : 0}`, () => mk(artTowerXbow(n, fired), 6, 7)), sc = ART;
-      const y = platY - 18, ang = op && b.target ? b.aim : (dir < 0 ? Math.PI : 0);
-      g.save(); g.translate(bx, y); g.rotate(ang); if (Math.cos(ang) < 0) g.scale(1, -1); g.drawImage(s.cv, -s.ax * sc, -s.ay * sc, s.cv.width * sc, s.cv.height * sc); g.restore();
-      if (b.firing > 0.2) { g.fillStyle = '#fff3c0'; g.fillRect(bx + Math.cos(ang) * 30 - 2, y + Math.sin(ang) * 30 - 2, 4, 4); }
+    const dir = op ? op.dir : 1, bx = cx + dir * 12;
+    if (s.crossbow) drawSpr(g, sprite('xstand', () => mk(artXbowStand(), 6, 9)), bx, platY + 2);
+    if (op) this.drawPig(op, cx - dir * 2, platY);
+    if (s.crossbow) {
+      const n = clamp(s.wlv || 1, 1, 3), fired = s.firing > 0.12, sp = sprite(`txbow|${n}|${fired ? 1 : 0}`, () => mk(artTowerXbow(n, fired), 6, 7)), sc = ART;
+      const y = platY - 18, ang = op && s.target ? s.aim : (dir < 0 ? Math.PI : 0);
+      g.save(); g.translate(bx, y); g.rotate(ang); if (Math.cos(ang) < 0) g.scale(1, -1); g.drawImage(sp.cv, -sp.ax * sc, -sp.ay * sc, sp.cv.width * sc, sp.cv.height * sc); g.restore();
+      if (s.firing > 0.2) { g.fillStyle = '#fff3c0'; g.fillRect(bx + Math.cos(ang) * 30 - 2, y + Math.sin(ang) * 30 - 2, 4, 4); }
     }
   },
   drawSiteBits(b) {
@@ -3322,7 +3358,7 @@ const R = {
     const g = this.g, sel = G.selected;
     // anel e caminho do selecionado
     if (sel && sel.kind === 'pig' && !sel.dead && !sel.inHouse) {
-      const x = sel.onTower ? sel.onTower.cx : sel.x, y = sel.onTower ? sel.onTower.bottom - platH(sel.onTower) : sel.y + 9;
+      const x = sel.onTower ? (sel.slot ? sel.slot.cx : sel.onTower.cx) : sel.x, y = sel.onTower ? sel.onTower.bottom - platH(sel.onTower) : sel.y + 9;
       g.strokeStyle = '#ffd55a'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 16, 6, 0, 0, 7); g.stroke();
       if (sel.path.length) { g.strokeStyle = 'rgba(255,213,90,.7)'; g.setLineDash([4, 6]); g.beginPath(); g.moveTo(sel.x, sel.y + 6); for (const [tx, ty] of sel.path) g.lineTo(tc(tx), tc(ty) + 6); g.stroke(); g.setLineDash([]); const [lx, ly] = sel.path[sel.path.length - 1]; g.strokeRect(lx * TILE + 6, ly * TILE + 6, 20, 20); }
     } else if (sel && sel.kind === 'building') {
@@ -3344,7 +3380,7 @@ const R = {
     g.font = 'bold 11px Trebuchet MS'; g.textAlign = 'center';
     for (const p of G.pigs) {
       if (p.dead || p.inHouse) continue;
-      const x = p.onTower ? p.onTower.cx : p.x, y = p.onTower ? p.onTower.bottom - platH(p.onTower) - 40 : p.y - 38;
+      const x = p.onTower ? (p.slot ? p.slot.cx : p.onTower.cx) : p.x, y = p.onTower ? p.onTower.bottom - platH(p.onTower) - 40 : p.y - 38;
       if (p.hp < p.maxHp || p === sel) this.bar(x, y + 4, 28, p.hp / p.maxHp);
       g.lineWidth = 3; g.strokeStyle = '#24151c'; g.strokeText(p.name, x, y); g.fillStyle = p === sel ? '#ffd55a' : '#ffffff'; g.fillText(p.name, x, y);
     }
@@ -3406,9 +3442,9 @@ const UI = {
       case 'selpig': { const p = G.pigs.find(q => q.id === +d.id); if (p) { Actions.select(p); const x = p.inHouse ? p.inHouse.cx : p.x, y = p.inHouse ? p.inHouse.cy : p.y; Cam.x = x; Cam.y = y; Cam.clampPos(); } break; }
       case 'prio': { const p = G.pigs.find(q => q.id === +d.id); if (p) Actions.setPrio(p, d.task, +d.v); break; }
       case 'prio-cycle': { const p = G.pigs.find(q => q.id === +d.id); if (p) Actions.setPrio(p, d.task, (p.prio[d.task] + 1) % 4); break; }
-      case 'equip': if (G.selected) Actions.equip(G.selected, d.w || 'xbow'); break;
-      case 'wup': if (G.selected) Actions.weaponUp(G.selected); break;
-      case 'unequip': if (G.selected) Actions.unequip(G.selected); break;
+      case 'equip': if (G.selected) Actions.equip(G.selected, d.w || 'xbow', d.slot !== undefined ? +d.slot : undefined); break;
+      case 'wup': if (G.selected) Actions.weaponUp(G.selected, d.slot !== undefined ? +d.slot : undefined); break;
+      case 'unequip': if (G.selected) Actions.unequip(G.selected, d.slot !== undefined ? +d.slot : undefined); break;
 
       case 'urgent': if (G.selected) Actions.urgent(G.selected); break;
       case 'bprio': if (G.selected) Actions.prio(G.selected); break;
@@ -3605,17 +3641,20 @@ const UI = {
       let state = !b.complete ? `Em construção (${Math.floor(frac * 100)}%)` : b.ruined ? 'Em ruínas — repare para reerguer' : b.hp >= b.maxHp ? 'Intacta' : (b.dmgLvl === 2 ? 'Muito danificada' : 'Danificada');
       let extra = '';
       if (b.type === 'tower') {
-        const op = b.operator && b.operator.onTower === b ? b.operator : null;
-        const W = b.crossbow ? WEAPONS[b.weapon] : null, wl = b.wlv || 1, nx = W ? W.ups[wl] : null, stock = k => k === 'cata' ? G.wstock.cata.length : G.wstock.xbow.length;
-        const eqBtn = k => `<button class="btn sm green" data-act="equip" data-w="${k}" ${b.complete ? '' : 'disabled'}>${WEAPONS[k].name} ${stock(k) > 0 ? `(guardadas: ${stock(k)})` : `(${costText(WEAPONS[k].cost)})`}</button>`;
-        extra = `<div class="inset"><div class="kv"><span>Arma</span><b class="${W ? 'ok' : 'warn'}">${W ? `${W.name} nível ${wl}/3` : 'Nenhuma'}</b></div>
-          ${W ? `<div class="muted">${weaponEff(b.weapon, wl)}</div>` : ''}
-          <div class="kv"><span>Defensor</span><b>${op ? op.name : (b.operator ? b.operator.name + ' (a caminho)' : '—')}</b></div>
+        const stock = k => k === 'cata' ? G.wstock.cata.length : G.wstock.xbow.length, PS = b.posts, nA = b.armedPosts.length;
+        const eqBtn = (k, i) => `<button class="btn sm green" data-act="equip" data-w="${k}" data-slot="${i}" ${b.complete ? '' : 'disabled'}>${WEAPONS[k].name} ${stock(k) > 0 ? `(guardadas: ${stock(k)})` : `(${costText(WEAPONS[k].cost)})`}</button>`;
+        extra = `<div class="inset"><div class="kv"><span>Postos</span><b>${nA} com arma de ${PS.length} (gravetos 1 · madeira 2 · pedra 3)</b></div>
           <div class="kv"><span>Alcance</span><b>${Math.round(towerRange(b) / TILE)} quadros</b></div>
           ${b.crossbow && !G.pigs.some(p => !p.dead && p.prio.defend > 0) ? '<p class="warn">Ninguém tem a tarefa Defesa ligada.</p>' : ''}
-          ${b.crossbow && !op ? '<p class="muted">O defensor sobe ao anoitecer ou quando houver lobos. Sem defensor a torre não dispara.</p>' : ''}
-          ${W && nx ? `<p class="muted">Nível ${wl + 1}: ${weaponEff(b.weapon, wl + 1)}. Custo: ${this.costHtml(nx.cost)}</p>` : (W ? '<p class="muted">Arma no nível máximo.</p>' : '<p class="muted">Equipar: <b>Besta</b> (tiro rápido; níveis com 2 e 3 flechas) ou <b>Catapulta</b> (pedra com dano em área; níveis aumentam a área).</p>')}
-          <div class="btnrow">${W ? `${nx ? `<button class="btn sm green" data-act="wup" ${Build.affordable(nx.cost) ? '' : 'disabled'}>Melhorar ${W.name.toLowerCase()}</button>` : ''}<button class="btn sm" data-act="unequip">Remover</button>` : eqBtn('xbow') + eqBtn('cata')}</div></div>`;
+          <p class="muted">Cada posto leva 1 porquinho e 1 arma. O defensor sobe ao anoitecer ou quando houver lobos; posto sem defensor não dispara.${PS.length < 3 ? ' Melhore a torre para ganhar mais um posto.' : ''}</p>
+          ${!nA ? '<p class="muted">Equipar: <b>Besta</b> (tiro rápido; níveis com 2 e 3 flechas) ou <b>Catapulta</b> (pedra com dano em área; níveis aumentam a área).</p>' : ''}</div>`
+          + PS.map((s, i) => {
+            const op = s.operator && s.operator.slot === s ? s.operator : null, W = s.crossbow ? WEAPONS[s.weapon] : null, wl = s.wlv || 1, nx = W ? W.ups[wl] : null;
+            return `<div class="inset"><div class="kv"><span>Posto ${i + 1}</span><b class="${W ? 'ok' : 'warn'}">${W ? `${W.name} nível ${wl}/3` : 'Sem arma'}</b></div>
+              ${W ? `<div class="muted">${weaponEff(s.weapon, wl)}</div><div class="kv"><span>Defensor</span><b>${op ? op.name : (s.operator ? s.operator.name + ' (a caminho)' : '—')}</b></div>` : ''}
+              ${W && nx ? `<p class="muted">Nível ${wl + 1}: ${weaponEff(s.weapon, wl + 1)}. Custo: ${this.costHtml(nx.cost)}</p>` : (W ? '<p class="muted">Arma no nível máximo.</p>' : '')}
+              <div class="btnrow">${W ? `${nx ? `<button class="btn sm green" data-act="wup" data-slot="${i}" ${Build.affordable(nx.cost) ? '' : 'disabled'}>Melhorar ${W.name.toLowerCase()}</button>` : ''}<button class="btn sm" data-act="unequip" data-slot="${i}">Remover</button>` : eqBtn('xbow', i) + eqBtn('cata', i)}</div></div>`;
+          }).join('');
       } else if (b.type === 'storage') {
         extra = `<div class="inset"><div class="kv"><span>Guarda</span><b>${STORAGE_CAPS[b.lv || 0].wood} madeira · ${STORAGE_CAPS[b.lv || 0].stone} pedra · ${STORAGE_CAPS[b.lv || 0].food} comida</b></div>
           <div class="kv"><span>Estoque total</span><b>${G.res.wood}/${capOf('wood')} mad · ${G.res.stone}/${capOf('stone')} ped · ${G.res.food}/${capOf('food')} com</b></div>
@@ -3956,7 +3995,7 @@ const Bot = {
     const wolves = G.wolves.filter(w => !w.dead && !w.flee); if (!wolves.length) return 0;
     const towers = this.list('tower').filter(t => t.complete && t.crossbow && !t.ruined); if (towers.length < 2) return 0;
     const threat = t => wolves.reduce((s, w) => { const d = dist(t.cx, t.cy, w.x, w.y), r = towerRange(t); return s + (d <= r ? 1 : d <= r + 140 ? 0.4 : 0) * (w.def.boss ? 3 : 1); }, 0);
-    const T = towers.map(t => ({ t, th: threat(t), op: t.operator && t.operator.onTower === t ? t.operator : null, coming: t.reservedBy && !t.reservedBy.dead && t.reservedBy.job && t.reservedBy.job.target === t }));
+    const T = towers.map(t => ({ t, th: threat(t), op: t.operator && t.operator.onTower === t ? t.operator : null, coming: t.posts.some(s => s.reservedBy && !s.reservedBy.dead && s.reservedBy.job && s.reservedBy.job.target === s) }));
     this.moveT = this.moveT || {}; let moved = 0;
     // quem o robô trocou de torre já subiu: solta a "ordem" (assim, ferido, ele desce para se curar como os outros)
     for (const p of this.alive()) if (p.botForced && p.onTower) { p.botForced = false; p.forcedTower = null; }
