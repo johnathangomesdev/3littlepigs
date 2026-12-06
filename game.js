@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.29 · 06/12/2026';
+const GAME_VERSION = 'v0.30 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.30', d: '06/12/2026', items: [
+    'Torre de palha nova (desenho ajustado à mão, refeito no Sprite Forge): postes com amarras, janelinhas, plataforma de palha e escada de gravetos; contorno reto',
+  ] },
   { v: 'v0.29', d: '06/12/2026', items: [
     'Armazém de palha novo (desenho ajustado à mão): telhado de palha reto, pilhas de lenha e montes de pedra',
   ] },
