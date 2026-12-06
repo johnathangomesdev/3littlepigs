@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.28 · 06/12/2026';
+const GAME_VERSION = 'v0.29 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.29', d: '06/12/2026', items: [
+    'Armazém de palha novo (desenho ajustado à mão): telhado de palha reto, pilhas de lenha e montes de pedra',
+  ] },
   { v: 'v0.28', d: '06/12/2026', items: [
     'Casa de pedra com a mesma chaminé e as mesmas vigas da frente da casa de madeira (travessa no alto da empena e dois montantes)',
   ] },
