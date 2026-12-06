@@ -23,8 +23,13 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.47 · 06/12/2026';
+const GAME_VERSION = 'v0.48 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.48', d: '06/12/2026', items: [
+    'Cada lobo tem vida e dano fixos (os do seu tipo) em todas as ondas: o que aumenta é a quantidade de lobos',
+    'Ondas com mais lobos para compensar: 1, 3, 5, 10, 18, 16, 24, 30, 38, 59 e, na 11ª, 50 lobos + 2 Lobos Alfa',
+    'Modo Infinito: 60 lobos na 12ª onda e +8 por onda (até 150); Alfas a cada 5 ondas (2, e mais um a cada 5)',
+  ] },
   { v: 'v0.47', d: '06/12/2026', items: [
     'Cortar uma árvore ou quebrar uma pedra específica: clique nela e depois em Cortar/Quebrar. Quem tem Coleta de madeira/pedra vai nela antes das outras, mesmo com o armazém cheio (o recurso fica no chão). Um machado/picareta aparece em cima das marcadas',
     'O robô usa a mesma marcação para abrir caminho pelas árvores até as pedras',
@@ -407,40 +412,42 @@ const ENEMY_TYPES = {
   // arqueiro: atira flechas de longe; não alcança o porquinho na torre (flecha em construção causa só 50%)
   archer: { name: 'Lobo arqueiro', hp: 32, dmg: 7, speed: 44, range: 150, atkInterval: 2.2, detect: 200, look: 'archer', ranged: true },
 };
+// v0.48: cada lobo tem vida e dano fixos (os do tipo); a onda fica mais difícil só pelo NÚMERO de lobos
+// (quantidades = as antigas × o antigo multiplicador de vida; a onda 11 traz 2 Alfas)
 const WAVES = [
-  { hp: 1.00, dmg: 1.0, groups: [{ t: 0, from: 'W', type: 'wolf', n: 1 }] },
-  { hp: 1.00, dmg: 1.0, groups: [{ t: 0, from: 'W', type: 'wolf', n: 2 }, { t: 8, from: 'N', type: 'wolf', n: 1 }] },
-  { hp: 1.15, dmg: 1.05, groups: [{ t: 0, from: 'W', type: 'wolf', n: 2 }, { t: 6, from: 'E', type: 'wolf', n: 2 }, { t: 14, from: 'N', type: 'wolf', n: 1 }] },
-  { hp: 1.35, dmg: 1.15, groups: [{ t: 0, from: 'E', type: 'wolf', n: 3 }, { t: 7, from: 'W', type: 'wolf', n: 2 }, { t: 14, from: 'N', type: 'wolf', n: 2 }] },
-  { hp: 1.60, dmg: 1.3, groups: [{ t: 0, from: 'W', type: 'wolf', n: 4 }, { t: 5, from: 'E', type: 'wolf', n: 4 }, { t: 10, from: 'N', type: 'wolf', n: 2 }, { t: 16, from: 'N', type: 'wolf', n: 2 }] },
+  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'W', type: 'wolf', n: 1 }] },
+  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'W', type: 'wolf', n: 2 }, { t: 8, from: 'N', type: 'wolf', n: 1 }] },
+  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'W', type: 'wolf', n: 2 }, { t: 6, from: 'E', type: 'wolf', n: 2 }, { t: 14, from: 'N', type: 'wolf', n: 1 }] },
+  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'E', type: 'wolf', n: 4 }, { t: 7, from: 'W', type: 'wolf', n: 3 }, { t: 14, from: 'N', type: 'wolf', n: 3 }] },
+  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'W', type: 'wolf', n: 6 }, { t: 5, from: 'E', type: 'wolf', n: 6 }, { t: 10, from: 'N', type: 'wolf', n: 3 }, { t: 16, from: 'N', type: 'wolf', n: 3 }] },
   // ondas 6-10: chegam os lobos arqueiros
-  { hp: 1.75, dmg: 1.35, groups: [{ t: 0, from: 'W', type: 'wolf', n: 4 }, { t: 6, from: 'E', type: 'archer', n: 2 }, { t: 12, from: 'N', type: 'wolf', n: 3 }] },
-  { hp: 1.95, dmg: 1.4, groups: [{ t: 0, from: 'E', type: 'wolf', n: 4 }, { t: 5, from: 'N', type: 'archer', n: 3 }, { t: 12, from: 'W', type: 'wolf', n: 4 }, { t: 16, from: 'W', type: 'archer', n: 1 }] },
-  { hp: 2.15, dmg: 1.5, groups: [{ t: 0, from: 'W', type: 'wolf', n: 5 }, { t: 6, from: 'W', type: 'archer', n: 3 }, { t: 12, from: 'N', type: 'wolf', n: 4 }, { t: 18, from: 'E', type: 'archer', n: 2 }] },
-  { hp: 2.35, dmg: 1.6, groups: [{ t: 0, from: 'W', type: 'wolf', n: 5 }, { t: 4, from: 'E', type: 'wolf', n: 5 }, { t: 10, from: 'N', type: 'archer', n: 4 }, { t: 18, from: 'W', type: 'archer', n: 2 }] },
-  { hp: 2.6, dmg: 1.75, groups: [{ t: 0, from: 'W', type: 'wolf', n: 6 }, { t: 5, from: 'E', type: 'archer', n: 4 }, { t: 10, from: 'N', type: 'wolf', n: 5 }, { t: 16, from: 'W', type: 'archer', n: 4 }, { t: 22, from: 'E', type: 'wolf', n: 4 }] },
+  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'W', type: 'wolf', n: 7 }, { t: 6, from: 'E', type: 'archer', n: 4 }, { t: 12, from: 'N', type: 'wolf', n: 5 }] },
+  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'E', type: 'wolf', n: 8 }, { t: 5, from: 'N', type: 'archer', n: 6 }, { t: 12, from: 'W', type: 'wolf', n: 8 }, { t: 16, from: 'W', type: 'archer', n: 2 }] },
+  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'W', type: 'wolf', n: 11 }, { t: 6, from: 'W', type: 'archer', n: 6 }, { t: 12, from: 'N', type: 'wolf', n: 9 }, { t: 18, from: 'E', type: 'archer', n: 4 }] },
+  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'W', type: 'wolf', n: 12 }, { t: 4, from: 'E', type: 'wolf', n: 12 }, { t: 10, from: 'N', type: 'archer', n: 9 }, { t: 18, from: 'W', type: 'archer', n: 5 }] },
+  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'W', type: 'wolf', n: 16 }, { t: 5, from: 'E', type: 'archer', n: 10 }, { t: 10, from: 'N', type: 'wolf', n: 13 }, { t: 16, from: 'W', type: 'archer', n: 10 }, { t: 22, from: 'E', type: 'wolf', n: 10 }] },
   // onda 11: o Lobo Alfa vem pelo norte no meio da matilha
-  { hp: 2.38, dmg: 1.57, groups: [{ t: 0, from: 'W', type: 'wolf', n: 6 }, { t: 4, from: 'E', type: 'wolf', n: 5 }, { t: 8, from: 'N', type: 'archer', n: 3 }, { t: 14, from: 'N', type: 'alpha', n: 1 }, { t: 20, from: 'E', type: 'archer', n: 3 }, { t: 24, from: 'W', type: 'wolf', n: 4 }] },
+  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'W', type: 'wolf', n: 14 }, { t: 4, from: 'E', type: 'wolf', n: 12 }, { t: 8, from: 'N', type: 'archer', n: 7 }, { t: 14, from: 'N', type: 'alpha', n: 2 }, { t: 20, from: 'E', type: 'archer', n: 7 }, { t: 24, from: 'W', type: 'wolf', n: 10 }] },
 ];
 // Modo Infinito (G.endless): ondas 1-11 iguais; da 12ª em diante são geradas, cada vez maiores e mais fortes.
-// k = noites depois da 11ª: vida +0.22·k (+1.5%/noite composto), dano +0.1·k, lobos 24 + 3·k (teto 150), ~30% arqueiros,
-// Lobo Alfa nas noites 16, 21, 26... (mais um a cada 10 noites). Entram em levas de até 5, alternando oeste/leste/norte.
+// k = noites depois da 11ª: vida e dano fixos; lobos 60 + 8·k (teto 150), ~30% arqueiros,
+// Lobos Alfa nas noites 16, 21, 26... (2, mais um a cada 5 noites). Entram em levas de até 5, alternando oeste/leste/norte.
 // 4ª entrada (sul, v0.34): da onda 3 em diante o último grupo de cada onda (fora o Alfa) vem pelo sul; ondas grandes mandam mais um
 WAVES.forEach((w, i) => { if (i < 2) return; const gs = w.groups.filter(g => g.type !== 'alpha'); gs[gs.length - 1].from = 'S'; if (gs.length >= 5) gs[1].from = 'S'; });
 const ENDLESS_MAX_WOLVES = 150;
 const ENDLESS_CACHE = new Map();
 function endlessWave(n) {
   if (ENDLESS_CACHE.has(n)) return ENDLESS_CACHE.get(n);
-  const k = n - TOTAL_WAVES, comp = Math.pow(1.015, k);
-  const total = Math.min(ENDLESS_MAX_WOLVES, 24 + 3 * k), archers = Math.round(total * 0.3);
-  const alphas = (n - 1) % 5 === 0 ? 1 + Math.floor(k / 10) : 0;
+  const k = n - TOTAL_WAVES;
+  const total = Math.min(ENDLESS_MAX_WOLVES, 60 + 8 * k), archers = Math.round(total * 0.3);
+  const alphas = (n - 1) % 5 === 0 ? 2 + Math.floor(k / 5) : 0;
   const kinds = []; let a = archers, w = total - archers - alphas;
   while (a + w > 0) { const take = Math.min(5, w > 0 ? w : a); if (w > 0 && (kinds.length % 3 !== 1 || a === 0)) { kinds.push(['wolf', take]); w -= take; } else { const t2 = Math.min(4, a); kinds.push(['archer', t2]); a -= t2; } }
   const dirs = ['W', 'E', 'N', 'S'], step = Math.max(2.5, 5 - k * 0.05), groups = [];
   kinds.forEach(([type, c], i) => groups.push({ t: Math.round(i * step * 10) / 10, from: dirs[i % 4], type, n: c }));
   for (let i = 0; i < alphas; i++) groups.push({ t: 12 + i * 8, from: dirs[(i + 2) % 4], type: 'alpha', n: 1 });
   groups.sort((x, y) => x.t - y.t);
-  const def = { hp: +((2.8 + 0.22 * k) * comp).toFixed(2), dmg: +(1.85 + 0.1 * k).toFixed(2), groups };
+  const def = { hp: 1, dmg: 1, groups };
   ENDLESS_CACHE.set(n, def); return def;
 }
 const waveDef = n => (G.endless && n > TOTAL_WAVES) ? endlessWave(n) : WAVES[n - 1];
