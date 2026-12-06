@@ -23,8 +23,13 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.43 · 06/12/2026';
+const GAME_VERSION = 'v0.44 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.44', d: '06/12/2026', items: [
+    'Ainda mais pedras no mapa: 16 a 18 grupos (8 na borda da clareira) e 20 pedras soltas — o dobro da v0.42',
+    'Robô: quando falta só pedra para a próxima obra, não fica esperando — faz na hora outra obra só de madeira (sem gastar a madeira da obra principal)',
+    'Robô: com madeira sobrando, faz torres extras (até 8); a arma entra quando chegar pedra',
+  ] },
   { v: 'v0.43', d: '06/12/2026', items: [
     'Mais pedras no mapa (+50%): 12 a 14 grupos (6 na borda da clareira) e 14 pedras soltas. A pedra não acaba mais no fim da partida',
   ] },
@@ -1371,13 +1376,13 @@ const World = {
       if (!ok(x, y) || rr(x, y) <= 6.5 || camp(x, y)) return false;
       const n = addNode('rock', x, y); n.variant = Math.floor(R() * 3); n.max = n.amount = 16 + Math.floor(R() * 9); n.flip = R() < 0.5; return true;
     };
-    // pedras: grupos de 3 a 6 em lugares sorteados (os 6 primeiros na borda da clareira) + algumas soltas (v0.43: +50% de pedra)
-    const nc = 12 + Math.floor(R() * 3);
+    // pedras: grupos de 3 a 6 em lugares sorteados (os 8 primeiros na borda da clareira) + algumas soltas (v0.44: o dobro da v0.42)
+    const nc = 16 + Math.floor(R() * 3);
     for (let c = 0; c < nc; c++) {
-      const a = R() * Math.PI * 2, d = 8 + R() * (c < 6 ? 4 : 13), cx = Math.round(32 + Math.cos(a) * d * 1.25), cy = Math.round(22 + Math.sin(a) * d), k = 3 + Math.floor(R() * 4);
+      const a = R() * Math.PI * 2, d = 8 + R() * (c < 8 ? 4 : 13), cx = Math.round(32 + Math.cos(a) * d * 1.25), cy = Math.round(22 + Math.sin(a) * d), k = 3 + Math.floor(R() * 4);
       for (let i = 0, put = 0; i < 14 && put < k; i++) if (rock(cx + Math.round(R() * 4 - 2), cy + Math.round(R() * 4 - 2))) put++;
     }
-    for (let i = 0; i < 14; i++) rock(1 + Math.floor(R() * (MAP_W - 2)), 1 + Math.floor(R() * (MAP_H - 2)));
+    for (let i = 0; i < 20; i++) rock(1 + Math.floor(R() * (MAP_W - 2)), 1 + Math.floor(R() * (MAP_H - 2)));
     // árvores: manchas de carvalho, pinheiro e outono (ruído) + mistura aleatória, quantidade e lado sorteados
     for (let y = 1; y < MAP_H - 1; y++) for (let x = 1; x < MAP_W - 1; x++) {
       if (!ok(x, y) || camp(x, y)) continue;
@@ -3975,6 +3980,8 @@ const Bot = {
     for (const h of houses) if (h.complete && !h.ruined && !h.upg && h.style === 'wood') G0.push({ name: 'casa de tijolos', cost: UPGRADES.wood.cost, run: () => startUpgrade(h) });
     // caminhos de terra → madeira (todos de uma vez), quando sobra madeira
     const dirt = this.list('road').filter(r => r.complete && !r.upg && (r.lv || 0) === 0);
+    // madeira sobrando (perto do limite): mais torres (só madeira; a arma entra quando houver pedra)
+    if (this.wallClosed === G.seed && towers.length < 8 && G.res.wood >= Math.min(200, capOf('wood') * 0.6)) G0.push({ name: `torre extra ${towers.length + 1}`, cost: BTYPES.tower.cost, run: () => this.placeTower() });
     if (dirt.length >= 6 && day >= 5) G0.push({ name: `caminho de madeira (${dirt.length})`, cost: { wood: BLD_TIERS.road[1].cost.wood * dirt.length + 30 }, run: () => { Actions.upgrade(dirt[0], true); return true; } });
     return G0;
   },
@@ -4150,6 +4157,11 @@ const Bot = {
     if (this.noStone()) goals = goals.filter(o => !((o.cost || {}).stone > G.res.stone));   // sem pedra no mapa: só o que dá para pagar
     if (!goals.length) return this.setStatus('Tudo construído; juntando recursos.');
     let g = goals[0];
+    const gc = g.cost || {};
+    if (!Build.affordable(gc) && (gc.stone || 0) > G.res.stone && (gc.wood || 0) <= G.res.wood) {   // falta só pedra: não fica parado, gasta a madeira que sobra
+      const spare = G.res.wood - (gc.wood || 0), alt = goals.find(o => o !== g && !((o.cost || {}).stone) && ((o.cost || {}).wood || 0) <= spare && Build.affordable(o.cost));
+      if (alt) g = alt;
+    }
     if (!Build.affordable(g.cost)) { this.waitT = (this.waitT || 0) + 1; if (this.waitT > 40) { const alt = goals.find(o => Build.affordable(o.cost)); if (alt) g = alt; } } else this.waitT = 0;
     if (!g.now && this.busy() >= (G.res.wood > 60 ? 3 : 2)) return this.setStatus(`Esperando a obra terminar. Próximo: ${g.name}.`);
     if (!Build.affordable(g.cost)) return this.setStatus(`Juntando ${costText(g.cost)} para: ${g.name}.`);
