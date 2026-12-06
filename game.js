@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.27 · 06/12/2026';
+const GAME_VERSION = 'v0.28 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.28', d: '06/12/2026', items: [
+    'Casa de pedra com a mesma chaminé e as mesmas vigas da frente da casa de madeira (travessa no alto da empena e dois montantes)',
+  ] },
   { v: 'v0.27', d: '06/12/2026', items: [
     'Casas novas em pixel art (Sprite Forge + ajustes à mão): palha 2x3, madeira 3x4 (tábuas verticais, enxaimel) e pedra 4x5 (tijolos horizontais); mesma fundação, mesma porta e chaminé sempre à direita',
     'Torres novas: palha 2x3 com escada de gravetos, madeira 2x4 com escada de tábuas, pedra 2x4 com porta; altura da plataforma medida nas artes novas',
@@ -451,7 +454,7 @@ function stripSpr(n, mask, dl) {
 const HOUSE_PNG = {
   straw: { win: [[4, 35, 6, 6], [22, 35, 6, 6]], chimney: [22, 4] },                     // 32x48 (2x3 ladrilhos)
   wood:  { win: [[9, 48, 5, 5], [35, 48, 5, 5], [21, 34, 5, 5]], chimney: [36, 5] },      // 48x64 (3x4)
-  brick: { win: [[13, 58, 6, 5], [47, 58, 6, 5], [29, 39, 6, 5]], chimney: [50, 8] },     // casa de pedra 64x80 (4x5)
+  brick: { win: [[13, 58, 6, 5], [47, 58, 6, 5], [29, 39, 6, 5]], chimney: [50, 11] },     // casa de pedra 64x80 (4x5)
 };
 function drawSpr(g, s, x, y, flip = false, scale = ART) {
   const w = s.cv.width * scale, h = s.cv.height * scale;
