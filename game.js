@@ -23,8 +23,14 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.24 · 05/12/2026';
+const GAME_VERSION = 'v0.25 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.25', d: '06/12/2026', items: [
+    'Sprites novos de árvores, pedras, torres, casas, armazéns e poço (novo ângulo), todos com o contorno escuro das outras peças',
+    'Poço agora em PNG; armazém de palha também em PNG',
+    'Sombras projetadas no chão pelas árvores, pedras e construções',
+    'Porquinho e arma ficam na altura certa da plataforma em cada nível de torre; janelas das casas acendem no lugar certo',
+  ] },
   { v: 'v0.24', d: '05/12/2026', items: [
     'Nova coleta: o porquinho derruba a árvore inteira (ou quebra a pedra inteira) e todo o recurso cai no chão em montes de troncos/pedras',
     'Os porquinhos com Coleta recolhem os montes do chão (pegam o que cabe e o monte ao lado) e levam ao armazém',
@@ -151,7 +157,10 @@ const CARRY_CAP = 5, FOOD_HARVEST = 45, FOOD_PER_PIG = 1;
 // de dia antes de secar (à noite não seca); seca, para de crescer até alguém regar com água do poço.
 const FARM_GROW_DAYS = 3, FARM_WET_MIN = [360, 480];
 const REPAIR_RATE = 14, HP_PER_WOOD = 15;
-const TOWER = { range: 260, rate: 1.0, dmg: 15, platform: 94 };
+const TOWER = { range: 260, rate: 1.0, dmg: 15, platform: 66 };
+// altura do piso da plataforma (px do mundo acima da base) em cada nível de torre, medida nas artes tower0..2.png
+const TOWER_PLAT = [62, 74, 58];
+const platH = b => TOWER_PLAT[(b && b.lv) || 0] || TOWER.platform;
 const HOLD_LIMIT = 45;            // segundos presos às 05:30 antes dos lobos restantes fugirem
 const CROSSBOW_COST = { wood: 15, stone: 10 };
 // Armas da torre: besta (1/2/3 flechas por disparo) e catapulta (pedra com dano em área; o nível aumenta a área).
@@ -369,7 +378,7 @@ function mk(A, ax, ay, outline, flash) { return { cv: A.render(outline === undef
 // Enquanto a imagem não carrega, propSpr devolve null e o jogo usa o desenho procedural antigo.
 const PROP_IMG = {};
 for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
-for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2',
+for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2', 'well',
   'fence_sticks', 'fence_wood', 'fence_stone', 'gate_sticks', 'gate', 'gate_stone', 'farm']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
 // Lagos (arte inteira em PNG, desenhada no chão). ax/ay = canto da imagem em pixels de arte (16 por ladrilho);
 // rows = ladrilhos de água a partir de (tx, ty), medidos na imagem (tools: pond_mask.py).
@@ -432,9 +441,9 @@ function stripSpr(n, mask, dl) {
 }
 // janelas (luz à noite) e chaminé das casas novas, em pixels do PNG
 const HOUSE_PNG = {
-  straw: { win: [[10, 26, 6, 5], [34, 26, 6, 5]] },
-  wood:  { win: [[11, 30, 5, 5], [34, 30, 5, 5]], chimney: [35, 1] },
-  brick: { win: [[10, 30, 6, 5], [34, 30, 6, 5]], chimney: [35, 1] },
+  straw: { win: [[33, 32, 5, 5]] },   // (+1: os PNGs ganharam 1 px de margem com o contorno)
+  wood:  { win: [[10, 39, 4, 5], [36, 39, 5, 5]], chimney: [38, 2] },
+  brick: { win: [[9, 42, 8, 8], [39, 42, 7, 8], [25, 23, 6, 7]], chimney: [42, 2] },
 };
 function drawSpr(g, s, x, y, flip = false, scale = ART) {
   const w = s.cv.width * scale, h = s.cv.height * scale;
@@ -1441,7 +1450,7 @@ class Building {
       const r = CATA.radius[lv - 1]; let bn = -1;
       for (const w of G.wolves) { if (!inR(w)) continue; let n = 0; for (const o of G.wolves) if (!o.dead && !o.flee && dist(w.x, w.y, o.x, o.y) <= r) n++; if (n > bn) { bn = n; this.target = w; } }
     }
-    const ox = this.cx + op.dir * 12, oy = this.bottom - TOWER.platform - 18;
+    const ox = this.cx + op.dir * 12, oy = this.bottom - platH(this) - 18;
     this.aim = Math.atan2(this.target.y - 12 - oy, this.target.x - ox); op.dir = this.target.x < this.cx ? -1 : 1;
     if (this.cool > 0) return;
     if (cata) {
@@ -2042,7 +2051,7 @@ class Bolt {
 }
 
 // posição de um porquinho no mundo (em cima da torre fica na plataforma)
-function pigPos(p) { return p.onTower ? [p.onTower.cx, p.onTower.bottom - TOWER.platform] : [p.x, p.y]; }
+function pigPos(p) { return p.onTower ? [p.onTower.cx, p.onTower.bottom - platH(p.onTower)] : [p.x, p.y]; }
 // Flecha do lobo arqueiro: voa em arco até o alvo; em construção causa metade do dano.
 class WolfArrow {
   constructor(w, t) {
@@ -2626,7 +2635,7 @@ const Actions = {
     if (!Build.affordable(u.cost)) { UI.toast(`Recursos insuficientes: precisa de ${costText(u.cost)}.`, 'bad'); SFX.play('bad'); return false; }
     for (const k in u.cost) G.res[k] -= u.cost[k];
     t.wlv = (t.wlv || 1) + 1; SFX.play('build');
-    for (let i = 0; i < 8; i++) spark(t.cx + rnd(-20, 20), t.bottom - TOWER.platform - rnd(0, 20), '#ffe08a');
+    for (let i = 0; i < 8; i++) spark(t.cx + rnd(-20, 20), t.bottom - platH(t) - rnd(0, 20), '#ffe08a');
     UI.toast(`${W.name} nível ${t.wlv}: ${weaponEff(t.weapon, t.wlv)}.`, 'good'); UI.dirty();
     return true;
   },
@@ -2709,7 +2718,7 @@ function pickAt(wx, wy) {
   const consider = (e, y) => { if (y > by) { by = y; best = e; } };
   for (const p of G.pigs) {
     if (p.dead || p.inHouse) continue;
-    let px = p.x, py = p.y; if (p.onTower) { px = p.onTower.cx; py = p.onTower.bottom - TOWER.platform; }
+    let px = p.x, py = p.y; if (p.onTower) { px = p.onTower.cx; py = p.onTower.bottom - platH(p.onTower); }
     if (wx > px - 14 && wx < px + 14 && wy > py - 30 && wy < py + 12) consider(p, py + 1000);
   }
   if (best) return best;
@@ -2765,6 +2774,7 @@ const R = {
     for (const t of G.torches) L.push([t.y, 5, t]);
     if (G.camp) L.push([G.camp.cy + 10, 6, G.camp]);
     L.sort((p, q) => p[0] - q[0]);
+    this.drawCastShadows(L);
     for (const [, k, e] of L) {
       if (k === 0) this.drawNode(e); else if (k === 1) this.drawBuilding(e); else if (k === 2) this.drawPig(e, e.x, e.y + 10);
       else if (k === 3) this.drawWolf(e); else if (k === 4) drawSpr(g, sprite('grave', () => mk(artGrave(), 6, 13)), e.x, e.y + 8);
@@ -2803,10 +2813,29 @@ const R = {
     g.globalAlpha = 1;
     this.drawOverlays();
   },
+  // Sombras projetadas no chão (luz vinda da direita): a silhueta do próprio sprite, achatada e inclinada para a esquerda.
+  // Todas vão numa camada só, desenhada antes dos objetos, para sombras sobrepostas não escurecerem em dobro.
+  drawCastShadows(L) {
+    const g = this.g, cv = g.canvas;
+    if (!this.shCv || this.shCv.width !== cv.width || this.shCv.height !== cv.height) { this.shCv = document.createElement('canvas'); this.shCv.width = cv.width; this.shCv.height = cv.height; }
+    const S = this.shCv.getContext('2d'); S.setTransform(1, 0, 0, 1, 0, 0); S.clearRect(0, 0, cv.width, cv.height); S.setTransform(g.getTransform()); S.imageSmoothingEnabled = false;
+    let any = false;
+    for (const [, k, e] of L) {
+      let s = null, x = 0, y = 0, flip = false;
+      if (k === 0 && e.amount > 0) { const t = e.kind === 'tree'; s = t ? propSpr('tree' + e.variant) : propSpr('rock' + e.variant + (e.amount > e.max * 0.5 ? '' : 's')); x = e.cx; y = e.ty * TILE + TILE - (t ? 1 : 2); flip = !!e.flip; }
+      else if (k === 1 && e.complete) { s = this.buildingSprite(e); x = e.cx; y = e.bottom; }
+      if (!s) continue;
+      if (!s.sil) { const c = document.createElement('canvas'); c.width = s.cv.width; c.height = s.cv.height; const q = c.getContext('2d'); q.drawImage(s.cv, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#000'; q.fillRect(0, 0, c.width, c.height); s.sil = c; }
+      S.save(); S.translate(Math.round(x), Math.round(y)); S.transform(1, 0, -0.55, 0.32, 0, 0); if (flip) S.scale(-1, 1);
+      S.drawImage(s.sil, -s.ax * ART, -s.ay * ART, s.cv.width * ART, s.cv.height * ART); S.restore(); any = true;
+    }
+    if (!any) return;
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.24; g.drawImage(this.shCv, 0, 0); g.restore();
+  },
   drawNode(n) {
     const g = this.g, x = n.cx + (n.shake > 0 ? Math.sin(n.shake * 60) * 2 : 0);
     if (n.kind === 'tree') {
-      if (n.amount > 0) { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(n.cx, n.ty * TILE + 28, 18, 6, 0, 0, 7); g.fill(); drawSpr(g, propSpr('tree' + n.variant) || sprite('tree' + n.variant, () => mk(artTree(n.variant), 15, 39)), x, n.ty * TILE + TILE - 1, !!n.flip); }
+      if (n.amount > 0) { if (!imgReady('tree' + n.variant)) { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(n.cx, n.ty * TILE + 28, 18, 6, 0, 0, 7); g.fill(); } drawSpr(g, propSpr('tree' + n.variant) || sprite('tree' + n.variant, () => mk(artTree(n.variant), 15, 39)), x, n.ty * TILE + TILE - 1, !!n.flip); }
       else drawSpr(g, sprite('stump', () => mk(artStump(), 7, 9)), n.cx, n.ty * TILE + 26, !!n.flip);
     } else {
       const big = n.amount > n.max * 0.5;
@@ -2835,9 +2864,9 @@ const R = {
   buildingSprite(b) {
     if (b.type === 'house') return this.houseSprite(b);
     const dl = b.complete ? b.dmgLvl : 0, lv = b.lv || 0;   // nível: 0 palha/gravetos, 1 madeira, 2 pedra (PNG; sem PNG, desenho procedural)
-    if (b.type === 'well') return sprite(`well|${dl}`, () => mk(artWell(dl), 15, 35));
+    if (b.type === 'well') return bldSpr('well', dl) || sprite(`well|${dl}`, () => mk(artWell(dl), 15, 35));
     if (b.type === 'tower') return bldSpr('tower' + lv, dl) || sprite(`tower|${lv}|${dl}`, () => mk([artTwigTower, artTower, artStoneTower][lv](dl), 17, 64));
-    if (b.type === 'storage') return lv === 0 ? sprite(`storage0|${dl}`, () => mk(artStorageSmall(dl), 16, 34)) : (bldSpr('storage' + lv, dl) || sprite(`storage|${lv}|${dl}`, () => mk(artStorage(lv === 2, dl), 18, 46)));
+    if (b.type === 'storage') return bldSpr('storage' + lv, dl) || (lv === 0 ? sprite(`storage0|${dl}`, () => mk(artStorageSmall(dl), 16, 34)) : sprite(`storage|${lv}|${dl}`, () => mk(artStorage(lv === 2, dl), 18, 46)));
     if (b.type === 'gate') { const m = b.complete ? fenceMask(b) : 0; return stripSpr(['gate_sticks', 'gate', 'gate_stone'][lv], m, dl) || sprite(`gate|${lv}|${m}|${dl}`, () => mk([artTwigGate, artGate, artStoneGate][lv](m, dl), 8, 22)); }
     if (b.type === 'fence') { const m = b.complete ? fenceMask(b) : 0; return stripSpr('fence_' + ['sticks', 'wood', 'stone'][lv], m, dl) || sprite(`fence|${lv}|${m}|${dl}`, () => mk([artTwigFence, artFence, artStoneWall][lv](m, dl), 8, 22)); }
     return null;
@@ -2851,7 +2880,7 @@ const R = {
       g.save(); g.beginPath(); g.rect(sx - s.ax * ART, cut, s.cv.width * ART, sy - cut + 2); g.clip(); drawSpr(g, s, sx, sy); g.restore();
       this.drawSiteBits(b); return;
     }
-    if (b.type !== 'fence' && b.type !== 'gate' && b.type !== 'house') { g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(b.tx * TILE + 4, b.bottom - 8, b.w * TILE - 8, 8); }
+    // (sombra no chão: drawCastShadows)
     drawSpr(g, s, sx, sy);
     if (b.type === 'house' && !b.ruined) {
       const d = Clock.darkness();
@@ -2865,7 +2894,7 @@ const R = {
     if (b.type === 'tower') this.drawTowerTop(b);
   },
   drawTowerTop(b) {
-    const g = this.g, platY = b.bottom - TOWER.platform, op = b.operator && b.operator.onTower === b ? b.operator : null;
+    const g = this.g, platY = b.bottom - platH(b), op = b.operator && b.operator.onTower === b ? b.operator : null;
     if (b.crossbow && b.weapon === 'cata') {        // catapulta: o porquinho fica atrás dela
       const dir = op ? op.dir : 1, fired = b.firing > 0.25;
       if (op) this.drawPig(op, b.cx - dir * 12, platY);
@@ -2967,7 +2996,7 @@ const R = {
     const out = [];
     for (const t of G.torches) if (!(t.house && t.house.ruined)) out.push({ x: t.x, y: t.y - 32, r: 125, a: 0.95, warm: true });
     for (const b of G.buildings) {
-      if (b.type === 'tower' && b.complete) out.push({ x: b.cx, y: b.bottom - TOWER.platform - 10, r: 150, a: 0.9, warm: true });
+      if (b.type === 'tower' && b.complete) out.push({ x: b.cx, y: b.bottom - platH(b) - 10, r: 150, a: 0.9, warm: true });
       if (b.type === 'house' && b.complete && !b.ruined) out.push({ x: b.cx, y: b.bottom - 30, r: b.occupants.length ? 85 : 60, a: 0.75, warm: true });
     }
     if (G.camp) out.push({ x: G.camp.cx, y: G.camp.cy - 4, r: 170, a: 0.95, warm: true });
@@ -2979,7 +3008,7 @@ const R = {
     const g = this.g, sel = G.selected;
     // anel e caminho do selecionado
     if (sel && sel.kind === 'pig' && !sel.dead && !sel.inHouse) {
-      const x = sel.onTower ? sel.onTower.cx : sel.x, y = sel.onTower ? sel.onTower.bottom - TOWER.platform : sel.y + 9;
+      const x = sel.onTower ? sel.onTower.cx : sel.x, y = sel.onTower ? sel.onTower.bottom - platH(sel.onTower) : sel.y + 9;
       g.strokeStyle = '#ffd55a'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 16, 6, 0, 0, 7); g.stroke();
       if (sel.path.length) { g.strokeStyle = 'rgba(255,213,90,.7)'; g.setLineDash([4, 6]); g.beginPath(); g.moveTo(sel.x, sel.y + 6); for (const [tx, ty] of sel.path) g.lineTo(tc(tx), tc(ty) + 6); g.stroke(); g.setLineDash([]); const [lx, ly] = sel.path[sel.path.length - 1]; g.strokeRect(lx * TILE + 6, ly * TILE + 6, 20, 20); }
     } else if (sel && sel.kind === 'building') {
@@ -3000,7 +3029,7 @@ const R = {
     g.font = 'bold 11px Trebuchet MS'; g.textAlign = 'center';
     for (const p of G.pigs) {
       if (p.dead || p.inHouse) continue;
-      const x = p.onTower ? p.onTower.cx : p.x, y = p.onTower ? p.onTower.bottom - TOWER.platform - 40 : p.y - 38;
+      const x = p.onTower ? p.onTower.cx : p.x, y = p.onTower ? p.onTower.bottom - platH(p.onTower) - 40 : p.y - 38;
       if (p.hp < p.maxHp || p === sel) this.bar(x, y + 4, 28, p.hp / p.maxHp);
       g.lineWidth = 3; g.strokeStyle = '#24151c'; g.strokeText(p.name, x, y); g.fillStyle = p === sel ? '#ffd55a' : '#ffffff'; g.fillText(p.name, x, y);
     }
