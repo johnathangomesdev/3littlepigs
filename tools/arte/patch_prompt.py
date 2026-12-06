@@ -1,0 +1,10 @@
+﻿import sys, re
+p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+s = s.replace('another character of the same game', 'another object of the same game')
+s = s.replace('the character of the SECOND image', 'the object of the SECOND image')
+s = re.sub(r'The face reads at this size.*?one pixel\.', 'It is a building or an object, NOT a creature: it has NO face, NO eyes, NO mouth, NO ears, nothing alive. It keeps the shape of the SECOND image.', s, flags=re.S)
+s = s.replace('the soles of its feet are on the same horizontal line as the first figure\'s', 'its bottom edge is on the same horizontal line as the first figure\'s bottom edge')
+s = s.replace('the top of its head and the soles of its feet are on the same two horizontal lines as the first figure\'s head and feet', 'its top edge and bottom edge are on the same two horizontal lines as the first figure\'s top and bottom edges')
+s = re.sub(r' Only what it holds.*?above that line\.', '', s)
+s = s.replace('the same kind of body build and head size as the first figure, ', '')
+open(p, 'w', encoding='utf-8').write(s); print('patched', p, 'face' in s.lower() and 'NO face' in s)

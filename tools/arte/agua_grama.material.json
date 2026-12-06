@@ -1,0 +1,31 @@
+﻿{
+  "schema": "codeart2d.material_spec.v1",
+  "tile_size": 16,
+  "variants": 4,
+  "seed": 11,
+  "materials": {
+    "water": {
+      "ramp": ["#1e2a4a", "#2f437a", "#3b5697", "#4265b3", "#4a77cc", "#7fa6e6"],
+      "walkable": false,
+      "texture": {
+        "base": 3,
+        "marks": [{"rows": ["4444"], "weight": 3}, {"rows": ["444"], "weight": 3}, {"rows": ["55"], "weight": 1}, {"rows": ["22"], "weight": 1}],
+        "marks_per_tile": [2, 3]
+      },
+      "edge": {"colors": [2], "against": ["grass"]},
+      "shadow": {"colors": [0, 0, 1, 2], "from": ["grass"]}
+    },
+    "grass": {
+      "ramp": ["#25422c", "#437739", "#5ea848", "#8aaa48", "#a3bd4b", "#dadc4a"],
+      "texture": {
+        "base": 2,
+        "marks": [{"rows": ["3.3", ".3."], "weight": 3}, {"rows": ["4", "3"], "weight": 2}, {"rows": ["1"], "weight": 1}],
+        "marks_per_tile": [2, 4]
+      },
+      "edge": {"colors": [0, 5, 4, 3], "against": ["water"]}
+    }
+  },
+  "sets": [{"kind": "wang_corner", "materials": ["water", "grass"], "id": "agua-grama-wang16", "wobble": 0.85, "plateau": 6}]
+}
+
+

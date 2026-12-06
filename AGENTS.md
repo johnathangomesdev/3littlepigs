@@ -21,7 +21,7 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 | `index.html` | HUD (barra de recursos, relógio, onda `x/11`), menus, telas (início, pausa, cartas, fim), painel DEV. |
 | `style.css` | Visual dos painéis (madeira), botões, toasts. |
 | `game.js` | Todo o jogo (~3700 linhas). Seções numeradas no cabeçalho (1 CONFIG … 14 BOOT). |
-| `assets/props/` | Árvores `tree0-2`, pedras `rock0-2(s)`, lagos `pond0-1` (PNG). |
+| `assets/props/` | Árvores `tree0-2` (32×48), pedras `rock0-2(s)`, lagos `pond0-1` (PNG). |
 | `assets/buildings/` | Casas, torres `tower0-2`, armazéns `storage0-2`, cercas `fence_sticks/wood/stone`, portões `gate_sticks`/`gate`/`gate_stone` (tiras 16×18×24, um quadro por máscara de vizinhos N=1 E=2 S=4 W=8, igual às cercas), horta `farm.png` (8 quadros 32×32). Toda arte PNG tem contorno `#24151c`. `xbow1-3.png` não são mais usados (v0.22). |
 | `assets/ground/deco.png` | Flores e capim do chão. |
 
@@ -45,6 +45,14 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 - **Armazém:** a fogueira não guarda nada; começa com armazém de palha ao lado (`CAMP.tx - 3`).
 - **Coleta (v0.24):** `jobGather` bate (0,75 s por golpe ÷ coleta) até `n.hits` (= `fellHits` = ⌈recurso × `FELL_HITS` 0,6⌉) chegar a 0; `fellNode` remove o nó (`depleteNode`) e cria `Pile`s (`G.piles`, até `PILE_SIZE` 5 cada, no ladrilho e em volta). `jobPickup` (mesmo tipo de tarefa `wood`/`stone`, alvo `kind: 'pile'`, objetivo `inside: true`) pega até `carryCap`, junta o monte vizinho (≤ 2,6 ladrilhos) e chama `startDeliver`. `Tasks.targets` lista montes + árvores/pedras; monte ganha só +250 de pontuação (com +40000 o robô largava as obras para recolher e perdia todas). `Build.canPlace` recusa ladrilho com monte. Arte `artGroundLogs`/`artGroundStones` (cuidado: já existe uma `artLogPile` antiga no arquivo — nome repetido de `function` sobrescreve em silêncio).
 
+## 4b. Arte das construções (v0.27–v0.31)
+
+- **Tamanhos atuais (px da arte; 16 px = 1 ladrilho):** `house_straw` 32×48 (2×3), `house_wood` 48×64 (3×4), `house_brick` = casa de pedra 64×80 (4×5); `tower0` 32×48 (2×3), `tower1`/`tower2` 32×64 (2×4); `storage0` 38×31; árvores 32×48. A **área ocupada no mapa não mudou** (`BTYPES` w/h: casas 3×2, torres 2×2) — a arte maior só passa para os lados/para cima.
+- **Padrão pedido pelo usuário:** pixel art nativa (nunca gerar grande e reduzir), contorno escuro `#23171a` de 1 px **sempre reto**, sem serrilhado, luz de cima à esquerda. Casas: mesma fundação (4 linhas), mesma porta de tábuas 8 px no centro, chaminé sempre à direita, paredes até a borda do telhado; madeira = tábuas verticais + enxaimel, pedra = tijolos horizontais com as mesmas vigas/chaminé da casa de madeira. Torres: retângulo cheio, laterais retas, vão aberto só no topo; palha = escada de gravetos, madeira = escada de tábuas, pedra = porta (sem bandeira).
+- **Ao trocar arte de casa/torre, remeça no código:** `HOUSE_PNG` (janelas que acendem à noite `[x, y, w, h]` e boca da chaminé `[x, y]`, em px do PNG) e `TOWER_PLAT` (altura do piso da plataforma em px do mundo = (altura−2 − linha do piso) × 2). Âncora de `bldSpr`/`propSpr`: centro, `altura − 2`.
+- **Como foi feito (Sprite Forge, plugin agent-sprite-forge 0.7.0):** `generate2dsprite/scripts/pixel_look.py ask-cast` (régua = sprite nativo no tamanho exato + referência do usuário) → `generate2dmedia/scripts/route_media.py image` → `pixel_look.py cast --colors 16` (lê 1 pixel por bloco, sem mistura). O prompt do ask-cast fala de personagem: passe `tools/arte/patch_prompt.py` (tira olhos/rosto). Saiu mais largo que a régua → `tools/arte/narrow.py` (apaga colunas internas repetidas, nunca redimensiona). Mais estreito → duplica colunas internas (`tools/arte/tw0fix.py`, que também limpa o cinza de print e fecha as laterais).
+- **Edições à mão do usuário chegam como print ampliado:** `tools/arte/unzoom.py <print> <saida> W H` acha escala/deslocamento e lê os pixels nativos; o xadrez cinza do editor (128/192) = transparente.
+- **Pendente (aprovado só como prévia, fora do jogo):** armazéns novos `storage0-2` 48×32/48×48/64×48, muro de pedra 16×32, cerca de madeira 16×32, portão de frente e de lado 32×32 (quadros soltos — para o jogo precisam virar tiras de 16 máscaras como `fence_*`/`gate*`); **água em autotile** Wang-16 (`codeart2d/scripts/autotile_build.py --material-spec tools/arte/agua_grama.material.json --kind wang_corner`; emendas verificadas, 16 peças × 4 variações) para trocar os lagos PNG `pond0-1` por lagos de qualquer formato. Prévias no Desktop do usuário: `tres_porquinhos_16px\props_forge\` (`grade_assets_atualizada.png`, `lagos\autotile_agua\`).
 ## 5. Robô (`Bot`)
 
 - `setPrios` (papéis: Prático constrói, Valente defende, Esperto cultiva), `goals()` (lista em ordem de importância; o 1º acessível é feito; esperando >40 s pega outro acessível), `think()` a cada 1 s.
@@ -61,6 +69,7 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 - Aberto via `file://`, o navegador bloqueia `getImageData` em PNG: `damagedCanvas` tem `try/catch` (fica sem rachaduras).
 
 ## 7. Histórico (o que mudou e como)
+- **docs (sem versão nova):** seção 4b (arte das construções, padrão visual, Sprite Forge, pendências) e scripts em `tools/arte/` (`unzoom.py`, `narrow.py`, `patch_prompt.py`, `tw0fix.py`, `agua_grama.material.json`).
 - **v0.31:** ssets/props/tree0..2.png trocadas pelas árvores da grade v8 aprovada pelo usuário (32×48 cada, tufo de grama na base). Mesma âncora de propSpr (centro, altura−2); sombra projetada vem da silhueta, sem mudança de código.
 - **v0.30:** 	ower0.png (torre de palha, 32×48) refeita no Sprite Forge (pixel_look ask-cast/cast: régua = torre anterior, referência = edição à mão do usuário). Cinza do print (xadrez de transparência no topo e nas janelinhas) virou transparente; alargada de 30 para 32 duplicando colunas internas repetidas (sem redimensionar); laterais e base com contorno escuro reto. Plataforma na mesma altura (TOWER_PLAT[0] = 56).
 - **v0.29:** storage0.png (armazém de palha, 38×31) = edição à mão do usuário (print convertido em pixels nativos por leitura de 1 pixel por bloco) + dois montes de pedra de 3 pedras (8×6 px, cinzas com luz em cima à esquerda) no pé das pilhas de lenha.
