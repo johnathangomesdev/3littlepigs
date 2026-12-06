@@ -23,8 +23,13 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.32 · 06/12/2026';
+const GAME_VERSION = 'v0.33 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.33', d: '06/12/2026', items: [
+    'Lagos montados com ladrilhos de água (autotile): forma nova sorteada a cada partida',
+    'Armazéns de madeira e de pedra com a arte nova',
+    'Árvores sem o tufo de mato na base do tronco; corrigida a linha do topo da torre de palha',
+  ] },
   { v: 'v0.32', d: '06/12/2026', items: [
     'Modo Infinito: as noites não acabam; depois da 11ª cada onda traz mais lobos, mais fortes, e um Lobo Alfa a cada 5 noites (recorde salvo)',
   ] },
@@ -423,23 +428,29 @@ const PROP_IMG = {};
 for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
 for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2', 'well',
   'fence_sticks', 'fence_wood', 'fence_stone', 'gate_sticks', 'gate', 'gate_stone', 'farm']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
-// Lagos (arte inteira em PNG, desenhada no chão). ax/ay = canto da imagem em pixels de arte (16 por ladrilho);
-// rows = ladrilhos de água a partir de (tx, ty), medidos na imagem (tools: pond_mask.py).
-const PONDS = [
-  { img: 'pond0', ax: 72, ay: 488, tx: 5, ty: 32, rows: ['#######.', '########', '########', '..####..'] },
-  { img: 'pond1', ax: 820, ay: 104, tx: 52, ty: 7, rows: ['..###.', '######', '######', '######'] },
-];
+// Lagos: forma sorteada a cada partida e desenhada com o autotile de água (assets/ground/water.png: Wang de cantos,
+// 16 combinações × 4 variações; feito no codeart2d autotile_build, com a grama do atlas apagada para aparecer a do chão).
+// Índice da coluna = 8·TL + 4·TR + 2·BL + BR (1 = grama), linha = variação. Um canto é água se os 4 ladrilhos em volta são água.
+const LAKES = [{ w: 9, h: 6, tx: 5, ty: 32 }, { w: 7, h: 5, tx: 52, ty: 7 }];
 // arte que vai pintada no chão: ao carregar depois do mapa, redesenha o chão
-for (const [n, src] of [...PONDS.map(p => [p.img, 'assets/props/' + p.img + '.png']), ['deco', 'assets/ground/deco.png']]) {
+for (const [n, src] of [['water', 'assets/ground/water.png'], ['deco', 'assets/ground/deco.png']]) {
   const im = new Image(); im.onload = () => { if (World.tiles && World.ground) World.renderGround(); }; im.src = src; PROP_IMG[n] = im;
 }
 const imgReady = n => { const im = PROP_IMG[n]; return !!(im && im.complete && im.naturalWidth); };
-// Sorteia onde cada lago fica nesta partida (mantém o desenho; só desloca). Caixa da arte em ladrilhos: de (tx-1, ty-2) até (tx+w, ty+h+2).
-// Longe da clareira, das trilhas (roadPts) e dos outros lagos; sem lugar livre, fica na posição original.
+// Forma do lago: elipse com borda ondulada; tira água que não fecha um bloco 2x2 (sem canto de água ela não apareceria).
+function lakeShape(R, w, h) {
+  const cx = (w - 1) / 2, cy = (h - 1) / 2, p1 = R() * 6.28, p2 = R() * 6.28, g = [];
+  for (let j = 0; j < h; j++) { let row = ''; for (let i = 0; i < w; i++) { const a = Math.atan2(j - cy, i - cx), r = Math.hypot((i - cx) / (w / 2), (j - cy) / (h / 2)); row += r <= 1.02 + 0.16 * Math.sin(a * 2 + p1) + 0.1 * Math.sin(a * 3 + p2) ? '#' : '.'; } g.push(row); }
+  const wt = (i, j) => g[j] && g[j][i] === '#';
+  const ok = (i, j) => [[-1, -1], [0, -1], [-1, 0], [0, 0]].some(([a, b]) => wt(i + a, j + b) && wt(i + a + 1, j + b) && wt(i + a, j + b + 1) && wt(i + a + 1, j + b + 1));
+  return g.map((row, j) => [...row].map((c, i) => c === '#' && ok(i, j) ? '#' : '.').join(''));
+}
+// Sorteia forma e lugar de cada lago. Caixa em ladrilhos: de (tx-1, ty-2) até (tx+w, ty+h+2).
+// Longe da clareira, das trilhas (roadPts) e dos outros lagos; sem lugar livre, fica na posição padrão.
 function placePonds(R, roadPts) {
   const out = [], box = (p, tx, ty) => ({ x0: tx - 1, y0: ty - 2, x1: tx + p.rows[0].length, y1: ty + p.rows.length + 2 });
-  for (const p of PONDS) {
-    const w = p.rows[0].length, h = p.rows.length; let got = null;
+  for (const L of LAKES) {
+    const p = { rows: lakeShape(R, L.w, L.h) }, w = L.w, h = L.h; let got = null;
     for (let k = 0; k < 300 && !got; k++) {
       const tx = 2 + Math.floor(R() * (MAP_W - w - 4)), ty = 3 + Math.floor(R() * (MAP_H - h - 7)), b = box(p, tx, ty);
       let bad = false;
@@ -448,8 +459,7 @@ function placePonds(R, roadPts) {
       if (out.some(o => { const c = box(o, o.tx, o.ty); return b.x0 <= c.x1 + 3 && b.x1 >= c.x0 - 3 && b.y0 <= c.y1 + 3 && b.y1 >= c.y0 - 3; })) continue;
       got = { tx, ty };
     }
-    const t = got || { tx: p.tx, ty: p.ty };
-    out.push({ ...p, tx: t.tx, ty: t.ty, ax: p.ax + (t.tx - p.tx) * 16, ay: p.ay + (t.ty - p.ty) * 16 });
+    out.push({ ...p, ...(got || { tx: L.tx, ty: L.ty }) });
   }
   return out;
 }
@@ -1255,7 +1265,7 @@ const World = {
     for (let x = 0; x <= 23; x++) W.push([x, 21 + Math.round(Math.sin(x * 0.22 + ph[0]) * 2.2 * Math.min(1, (23 - x) / 8))]);
     for (let x = 41; x < MAP_W; x++) E.push([x, 21 + Math.round(Math.sin(x * 0.19 + ph[1]) * 2.2 * Math.min(1, (x - 41) / 8))]);
     for (let y = 0; y <= 13; y++) Nn.push([31 + Math.round(Math.sin(y * 0.26 + ph[2]) * 2 * Math.min(1, (13 - y) / 7)), y]);
-    // lagos: a arte é fixa (assets/props/pondN.png), mas a posição é sorteada a cada partida; a água bloqueada segue o desenho
+    // lagos: forma e posição sorteadas a cada partida (desenho em autotile no renderGround)
     this.ponds = placePonds(R, [...W, ...E, ...Nn]);
     for (const p of this.ponds) p.rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') { const x = p.tx + i, y = p.ty + j; if (this.inb(x, y)) T[this.idx(x, y)] = T_WATER; } });
     road(W); road(E); road(Nn);
@@ -1270,7 +1280,7 @@ const World = {
     const ok = (x, y) => this.inb(x, y) && x > 0 && y > 0 && x < MAP_W - 1 && y < MAP_H - 1 && this.tiles[this.idx(x, y)] === T_GRASS && !this.bgrid[this.idx(x, y)] && !this.ngrid[this.idx(x, y)]
       && !this.nearType(x, y, 1, T_PATH) && !this.nearType(x, y, 1, T_WATER) && !this.noBuild[this.idx(x, y)] && !nearPond(x, y);
     // árvores na frente (embaixo) do lago cobririam a água: deixa a área da arte + 2 linhas abaixo livres
-    function nearPond(x, y) { return World.ponds.some(p => { const x0 = Math.floor(p.ax / 16), y0 = Math.floor(p.ay / 16), x1 = p.tx + p.rows[0].length, y1 = p.ty + p.rows.length + 2; return x >= x0 && x <= x1 && y >= y0 && y <= y1; }); }
+    function nearPond(x, y) { return World.ponds.some(p => { const x0 = p.tx - 1, y0 = p.ty - 2, x1 = p.tx + p.rows[0].length, y1 = p.ty + p.rows.length + 2; return x >= x0 && x <= x1 && y >= y0 && y <= y1; }); }
     // clareira elíptica no centro; fora dela, floresta fechada
     const rr = (x, y) => Math.sqrt(((x + 0.5 - 32) / 1.25) ** 2 + (y + 0.5 - 22) ** 2);
     const camp = (x, y) => x >= CAMP.tx - 5 && x < CAMP.tx + CAMP.w + 2 && y >= CAMP.ty - 2 && y < CAMP.ty + CAMP.h + 2;   // fogueira + armazém inicial
@@ -1307,8 +1317,8 @@ const World = {
     const PL = ['#bc8450', '#c58c55', '#d59d61', '#e0ad70'].map(hexRGB);          // praça (terra batida mais clara)
     const PEB = hexRGB('#9a8f84'), PEBD = hexRGB('#7d7168');
     const WA = hexRGB('#3f8fd0'), WL = hexRGB('#8cc8f0'), SAND = hexRGB('#d8c68f');
-    // com a arte do lago pronta, o chão embaixo dele é grama (a imagem cobre por cima); sem ela, água procedural antiga
-    const pondArt = this.ponds.every(p => imgReady(p.img));
+    // com o autotile da água pronto, o chão embaixo do lago é grama (os ladrilhos de água cobrem por cima); sem ele, água procedural antiga
+    const pondArt = imgReady('water');
     const tileAt = (x, y) => { x = clamp(x, 0, MAP_W - 1); y = clamp(y, 0, MAP_H - 1); const t = this.tiles[y * MAP_W + x]; return pondArt && t === T_WATER ? T_GRASS : t; };
     const isDirt = t => t === T_PATH || t === T_PLAZA;
     // campo de terra: interpolação bilinear entre os centros dos ladrilhos + ruído = bordas arredondadas e onduladas
@@ -1365,7 +1375,16 @@ const World = {
         else { g.fillStyle = ['#ffffff', '#ffe066', '#ff8fb1', '#9fc8ff'][Math.floor(R() * 4)]; g.fillRect(px, py, 1, 1); g.fillRect(px + 1, py + 1, 1, 1); g.fillRect(px - 1, py + 1, 1, 1); g.fillRect(px, py + 2, 1, 1); g.fillStyle = '#f7c948'; g.fillRect(px, py + 1, 1, 1); }
       }
     }
-    if (pondArt) for (const p of this.ponds) g.drawImage(PROP_IMG[p.img], p.ax, p.ay);
+    if (pondArt) {
+      const wat = (x, y) => this.inb(x, y) && this.tiles[y * MAP_W + x] === T_WATER;
+      const corner = (x, y) => wat(x - 1, y - 1) && wat(x, y - 1) && wat(x - 1, y) && wat(x, y) ? 0 : 1;   // 0 = água, 1 = grama
+      for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+        if (!wat(x, y)) continue;
+        const k = 8 * corner(x, y) + 4 * corner(x + 1, y) + 2 * corner(x, y + 1) + corner(x + 1, y + 1);
+        if (k === 15) continue;
+        g.drawImage(PROP_IMG.water, k * 16, Math.floor(hash2(x, y, 7) * 4) * 16, 16, 16, x * 16, y * 16, 16, 16);
+      }
+    }
     this.ground = cv;
   },
 };
@@ -2770,7 +2789,7 @@ function pickAt(wx, wy) {
   if (best) return best;
   const c = G.camp; if (c && wx >= c.tx * TILE && wx < (c.tx + c.w) * TILE && wy >= c.ty * TILE - 16 && wy < (c.ty + c.h) * TILE) return c;
   if (best) return best;
-  const tall = { house: 56, tower: 64, storage: 28, fence: 12, gate: 12, farm: 0, well: 30 };
+  const tall = { house: 56, tower: 64, storage: 34, fence: 12, gate: 12, farm: 0, well: 30 };
   for (const b of G.buildings) {
     const x0 = b.tx * TILE, y0 = b.ty * TILE - (b.ruined ? 0 : tall[b.type] || 0), x1 = (b.tx + b.w) * TILE, y1 = (b.ty + b.h) * TILE;
     if (wx >= x0 && wx < x1 && wy >= y0 && wy < y1) consider(b, b.bottom);
@@ -3064,7 +3083,7 @@ const R = {
     // barras de vida
     for (const b of G.buildings) if (b.complete && b.bt.attackable && (b.hp < b.maxHp || b === sel)) { const top = b.ty * TILE - ({ house: 60, tower: 70, fence: 16, gate: 16 }[b.type] || 0); this.bar(b.cx, top, Math.min(60, b.w * 26), b.hp / b.maxHp); if (b.urgent) this.bubble(b.cx + 36, top + 8, '!', '#ff8a5a'); }
     for (const b of G.buildings) if (b.upg) {
-      const top = b.ty * TILE - ({ house: 60, tower: 70, fence: 16, gate: 16, storage: 30 }[b.type] || 0) - 10;
+      const top = b.ty * TILE - ({ house: 60, tower: 70, fence: 16, gate: 16, storage: 36 }[b.type] || 0) - 10;
       g.strokeStyle = '#c9ced6'; g.setLineDash([4, 3]); g.lineWidth = 1.5; g.strokeRect(b.tx * TILE + 1, b.ty * TILE + 1, b.w * TILE - 2, b.h * TILE - 2); g.setLineDash([]);
       this.bar(b.cx, top, Math.min(60, Math.max(26, b.w * 26)), b.upg.progress / b.upg.def.work, '#9aa3ad');
     }
