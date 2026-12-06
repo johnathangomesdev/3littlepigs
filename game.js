@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.44 · 06/12/2026';
+const GAME_VERSION = 'v0.45 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.45', d: '06/12/2026', items: [
+    'Robô: depois das 4 torres de entrada, as torres novas ficam FORA da muralha, espalhadas pelas diagonais (até 6 externas), em vez de amontoadas lá dentro',
+    'Robô: sem pedra, continua fazendo torres (a torre é só madeira); a arma entra quando chegar pedra',
+  ] },
   { v: 'v0.44', d: '06/12/2026', items: [
     'Ainda mais pedras no mapa: 16 a 18 grupos (8 na borda da clareira) e 20 pedras soltas — o dobro da v0.42',
     'Robô: quando falta só pedra para a próxima obra, não fica esperando — faz na hora outra obra só de madeira (sem gastar a madeira da obra principal)',
@@ -334,7 +338,8 @@ const BLD_TIERS = {
 const TIER_MAT = ['palha e gravetos', 'madeira', 'pedra'];
 const ROAD_MAT = ['terra', 'madeira', 'pedra'];
 const ROAD_SPEED = [1.2, 1.35, 1.5];
-const ROAD_HEAT = 5;   // robô: segundos de porquinho andando num ladrilho (com decaimento diário) para virar caminho   // velocidade dos porquinhos em cima do caminho (terra, madeira, pedra)
+const ROAD_HEAT = 5;
+const EXT_TOWERS = 6;   // robô: até 4 de entrada + 6 externas (fora da muralha, nas diagonais)   // robô: segundos de porquinho andando num ladrilho (com decaimento diário) para virar caminho   // velocidade dos porquinhos em cima do caminho (terra, madeira, pedra)
 // Construir direto num nível já alcançado por melhoria: custo e trabalho = o da obra + o de cada melhoria até lá
 function tierCost(type, k) { const c = { ...BTYPES[type].cost }, T = BLD_TIERS[type]; for (let i = 1; i <= k; i++) for (const r in T[i].cost) c[r] = (c[r] || 0) + T[i].cost[r]; return c; }
 function tierWork(type, k) { let w = BTYPES[type].work; const T = BLD_TIERS[type]; for (let i = 1; i <= k; i++) w += T[i].work; return w; }
@@ -3911,9 +3916,14 @@ const Bot = {
   },
   // próxima torre: a 1ª entrada (W, E, N, S) sem torre perto do lugar dela; depois das 4, as extras mais perto do centro
   placeTower() {
-    const towers = this.list('tower'), has = i => { const [x, y] = this.towerSpot(i); return towers.some(t => Math.abs(t.tx - x) <= 3 && Math.abs(t.ty - y) <= 3); };
-    let i = [0, 1, 2, 3].find(k => !has(k)); if (i === undefined) i = 4 + [4, 5].filter(has).length;
-    const [x, y] = this.towerSpot(i), s = this.spot('tower', x, y, 0);   // sem folga: fica bem no lugar, mesmo encostada na trilha
+    const towers = this.list('tower'), near = (x, y) => towers.some(t => Math.abs(t.tx - x) <= 3 && Math.abs(t.ty - y) <= 3), has = i => near(...this.towerSpot(i));
+    const i = [0, 1, 2, 3].find(k => !has(k));
+    let s = null;
+    if (i !== undefined) { const [x, y] = this.towerSpot(i); s = this.spot('tower', x, y, 0); }   // sem folga: fica bem no lugar, mesmo encostada na trilha
+    else {   // torres externas: fora da muralha, espalhadas pelas diagonais (cobrem os lados entre os portões)
+      for (let k = 0; k < EXT_TOWERS && !s; k++) { const e = this.extSpot(k); if (!e || near(e[0], e[1]) || (this.extFail || {})[k] > G.time) continue; s = this.extPlace(e[0], e[1]); if (!s) (this.extFail = this.extFail || {})[k] = G.time + 60; }
+      if (!s) { const [x, y] = this.towerSpot(4 + towers.length % 2); s = this.spot('tower', x, y, 0); }   // sem lugar fora: dentro, como antes
+    }
     if (!s) return false;
     const sel = G.selected, pan = UI.panel;
     Build.begin('tower'); Build.pending = [s]; Build.confirm(); Build.cancel();
@@ -3928,6 +3938,28 @@ const Bot = {
       if (tx < x + 3 && tx + w > x - 1 && ty < y + 3 && ty + h > y - 1) return true;
     }
     return false;
+  },
+  // lugar da k-ésima torre externa: 2–3 ladrilhos fora do anel da muralha, no ângulo da diagonal k
+  extSpot(k) {
+    if (!this.wall || !this.wall.ring.length) return null;
+    const A = [-Math.PI * 3 / 4, Math.PI / 4, -Math.PI / 4, Math.PI * 3 / 4, -Math.PI * 7 / 8, Math.PI / 8, -Math.PI / 8, Math.PI * 7 / 8][k], ccx = CAMP.tx + 1, ccy = CAMP.ty + 1;
+    let best = null, bd = 9;
+    for (const r of this.wall.ring) { let d = Math.abs(r.a - A); if (d > Math.PI) d = Math.PI * 2 - d; if (d < bd) { bd = d; best = r; } }
+    if (!best) return null;
+    const dx = best.tx + 0.5 - ccx, dy = best.ty + 0.5 - ccy, L = Math.hypot(dx, dy) || 1;
+    return [Math.round(best.tx + dx / L * 3 - 0.5), Math.round(best.ty + dy / L * 3 - 0.5)];
+  },
+  // procura perto do ponto um lugar de torre fora da muralha (com 1 ladrilho livre em volta, para não colar na cerca)
+  extPlace(cx, cy) {
+    const W = this.wall;
+    for (let r = 0; r < 4; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+      if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
+      const tx = cx + i, ty = cy + j; if (!Build.canPlace('tower', tx, ty, true)) continue;
+      let ok = true;
+      for (let y = ty - 1; y < ty + 3 && ok; y++) for (let x = tx - 1; x < tx + 3; x++) { if (!World.inb(x, y) || W.inside[World.idx(x, y)] || (!(x >= tx && x < tx + 2 && y >= ty && y < ty + 2) && !this.free(x, y))) { ok = false; break; } }
+      if (ok) return { tx, ty };
+    }
+    return null;
   },
   towerSpot(i) {
     const keys = ['W', 'E', 'N', 'S', 'W', 'E'], e = World.entrances[keys[i % keys.length]];
@@ -3981,7 +4013,7 @@ const Bot = {
     // caminhos de terra → madeira (todos de uma vez), quando sobra madeira
     const dirt = this.list('road').filter(r => r.complete && !r.upg && (r.lv || 0) === 0);
     // madeira sobrando (perto do limite): mais torres (só madeira; a arma entra quando houver pedra)
-    if (this.wallClosed === G.seed && towers.length < 8 && G.res.wood >= Math.min(200, capOf('wood') * 0.6)) G0.push({ name: `torre extra ${towers.length + 1}`, cost: BTYPES.tower.cost, run: () => this.placeTower() });
+    if (this.wallClosed === G.seed && towers.length >= 4 && towers.length < 4 + EXT_TOWERS && (G.res.wood >= Math.min(200, capOf('wood') * 0.6) || G.res.stone < 10)) G0.push({ name: `torre externa ${towers.length + 1}`, cost: BTYPES.tower.cost, run: () => this.placeTower() });   // torre é só madeira: sem pedra, faz torre
     if (dirt.length >= 6 && day >= 5) G0.push({ name: `caminho de madeira (${dirt.length})`, cost: { wood: BLD_TIERS.road[1].cost.wood * dirt.length + 30 }, run: () => { Actions.upgrade(dirt[0], true); return true; } });
     return G0;
   },
