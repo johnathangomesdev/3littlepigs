@@ -23,8 +23,13 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.38 · 06/12/2026';
+const GAME_VERSION = 'v0.39 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.39', d: '06/12/2026', items: [
+    'Carrinho de mão (menu Construções ou no armazém; 20 madeira + 5 pedra): quem vai coletar madeira ou pedra pega um no armazém antes, carrega 12 em vez de 5 e anda 15% mais rápido. 1 carrinho com armazém de madeira, 2 com armazém de pedra',
+    'A horta rende 20% menos comida (36 por colheita)',
+    'Onda 11 (Lobo Alfa) mais fraca: lobos com 15% menos vida e dano',
+  ] },
   { v: 'v0.38', d: '06/12/2026', items: [
     'Caminhos (menu Construções, arraste para desenhar): terra é grátis e deixa os porquinhos 20% mais rápidos; melhorados para madeira (+35%) e pedra (+50%). Os porquinhos preferem passar por eles',
     'Nível liberado: depois de melhorar uma torre, cerca, portão, armazém ou caminho até madeira ou pedra, dá para construir esse nível direto (botões no card do menu Construções; custa a obra + as melhorias)',
@@ -210,7 +215,10 @@ const T_GRASS = 0, T_PATH = 1, T_PLAZA = 2, T_WATER = 3;
 const DAY_START = 6 * 60, NOON = 12 * 60, PREP_START = 18 * 60, ATTACK_START = 18 * 60, NIGHT_HOLD = 5 * 60 + 30;   // o ataque começa ao anoitecer (ATTACK_START = PREP_START)
 const MIN_PER_SEC = 4.8;          // minutos de jogo por segundo real (velocidade 1x) → dia ≈ 150 s
 const FF_MIN_PER_SEC = 90;        // avanço rápido até o amanhecer depois de vencer a onda
-const CARRY_CAP = 5, FOOD_HARVEST = 45, FOOD_PER_PIG = 1;
+const CARRY_CAP = 5, FOOD_HARVEST = 36, FOOD_PER_PIG = 1;   // colheita: 45 → 36 na v0.39 (sobrava comida)
+// Carrinho de mão: feito no armazém (1 com armazém de madeira, 2 com armazém de pedra). Quem vai coletar madeira/pedra
+// pega um carrinho livre no armazém antes: carrega CART.cap em vez de CARRY_CAP e anda CART.speed× mais rápido.
+const CART = { cost: { wood: 20, stone: 5 }, work: 6, cap: 12, speed: 1.15, park: 1.5 };
 // Horta: leva 3 dias de jogo (contados em minutos do relógio) para ficar pronta. Molhada, aguenta FARM_WET_MIN minutos
 // de dia antes de secar (à noite não seca); seca, para de crescer até alguém regar com água do poço.
 const FARM_GROW_DAYS = 3, FARM_WET_MIN = [360, 480];
@@ -307,6 +315,10 @@ function tierCost(type, k) { const c = { ...BTYPES[type].cost }, T = BLD_TIERS[t
 function tierWork(type, k) { let w = BTYPES[type].work; const T = BLD_TIERS[type]; for (let i = 1; i <= k; i++) w += T[i].work; return w; }
 function maxTierOf(type) { return BLD_TIERS[type] ? Math.min(BLD_TIERS[type].length - 1, (G.maxTier || {})[type] || 0) : 0; }
 function setTier(b, k) { const T = BLD_TIERS[b.type][k]; b.lv = k; b.tier = k >= 2 ? 1 : 0; b.name = T.name; b.maxHp = T.hp; b.work = tierWork(b.type, k); b.cost = tierCost(b.type, k); }
+function cartLimit() { const st = G.buildings.filter(b => b.type === 'storage' && b.complete && !b.removed); const lv = Math.max(0, ...st.map(b => b.lv || 0)); return lv >= 2 ? 2 : lv >= 1 ? 1 : 0; }
+function cartsOrdered() { return (G.carts || []).length + G.buildings.filter(b => b.cartJob && !b.removed).length; }
+function cartStorage() { return G.buildings.filter(b => b.type === 'storage' && b.complete && !b.removed && !b.ruined && (b.lv || 0) >= 1).sort((a, b) => (b.lv || 0) - (a.lv || 0))[0] || null; }
+function homeOfCart(c) { if (c.storage && !c.storage.removed) return c.storage; return (c.storage = G.buildings.find(b => b.type === 'storage' && b.complete && !b.removed) || null); }
 function roadAt(x, y) { const b = buildingAt(x, y); return b && b.type === 'road' && b.complete && !b.removed ? b : null; }
 // A fogueira não guarda nada: sem nenhum armazém de pé, sobra só um cantinho de emergência.
 const CAMP_CAP = { wood: 15, stone: 10, food: 15 };
@@ -366,7 +378,7 @@ const WAVES = [
   { hp: 2.35, dmg: 1.6, groups: [{ t: 0, from: 'W', type: 'wolf', n: 5 }, { t: 4, from: 'E', type: 'wolf', n: 5 }, { t: 10, from: 'N', type: 'archer', n: 4 }, { t: 18, from: 'W', type: 'archer', n: 2 }] },
   { hp: 2.6, dmg: 1.75, groups: [{ t: 0, from: 'W', type: 'wolf', n: 6 }, { t: 5, from: 'E', type: 'archer', n: 4 }, { t: 10, from: 'N', type: 'wolf', n: 5 }, { t: 16, from: 'W', type: 'archer', n: 4 }, { t: 22, from: 'E', type: 'wolf', n: 4 }] },
   // onda 11: o Lobo Alfa vem pelo norte no meio da matilha
-  { hp: 2.8, dmg: 1.85, groups: [{ t: 0, from: 'W', type: 'wolf', n: 6 }, { t: 4, from: 'E', type: 'wolf', n: 5 }, { t: 8, from: 'N', type: 'archer', n: 3 }, { t: 14, from: 'N', type: 'alpha', n: 1 }, { t: 20, from: 'E', type: 'archer', n: 3 }, { t: 24, from: 'W', type: 'wolf', n: 4 }] },
+  { hp: 2.38, dmg: 1.57, groups: [{ t: 0, from: 'W', type: 'wolf', n: 6 }, { t: 4, from: 'E', type: 'wolf', n: 5 }, { t: 8, from: 'N', type: 'archer', n: 3 }, { t: 14, from: 'N', type: 'alpha', n: 1 }, { t: 20, from: 'E', type: 'archer', n: 3 }, { t: 24, from: 'W', type: 'wolf', n: 4 }] },
 ];
 // Modo Infinito (G.endless): ondas 1-11 iguais; da 12ª em diante são geradas, cada vez maiores e mais fortes.
 // k = noites depois da 11ª: vida +0.22·k (+1.5%/noite composto), dano +0.1·k, lobos 24 + 3·k (teto 150), ~30% arqueiros,
@@ -1216,6 +1228,7 @@ function artIcon(name) {
     case 'gate': A.rect(0, 2, 2, 11, '#6b4220'); A.rect(12, 2, 2, 11, '#6b4220'); A.rect(2, 4, 10, 2, '#c8904f'); A.rect(2, 10, 10, 2, '#c8904f'); for (const x of [3, 6, 9]) A.rect(x, 6, 2, 4, '#a06a35'); A.line(2, 10, 11, 5, '#6b4220'); break;
     case 'house': A.tri(0.5, 7, 7, 0.5, 13.5, 7, '#b8503b'); A.rect(2, 7, 10, 6, '#e3c48a'); A.rect(6, 9, 2, 4, '#6b4220'); A.rect(3, 8, 2, 2, '#9fd8ff'); A.rect(9, 8, 2, 2, '#9fd8ff'); break;
     case 'storage': A.rect(1, 4, 12, 2, '#a8432f'); A.rect(2, 6, 10, 7, '#8a5a2b'); A.ell(5, 11, 1.5, 1.5, '#c79a5f'); A.ell(9, 11, 2, 1.5, '#9aa0aa'); break;
+    case 'cart': A.rect(1, 4, 10, 4, '#23171a'); A.rect(2, 5, 8, 2, '#a06a35'); A.rect(2, 5, 8, 1, '#c8904f'); A.ell(10.5, 10, 2.5, 2.5, '#23171a'); A.ell(10.5, 10, 1.5, 1.5, '#8f949f'); A.rect(0, 7, 2, 1, '#6b4220'); A.rect(0, 8, 1, 4, '#6b4220'); A.rect(4, 2, 3, 3, '#8a5426'); A.p(6, 2, '#e0b77a'); break;
     case 'road': A.rect(3, 0, 8, 14, '#6e4a2a'); A.rect(4, 0, 6, 14, '#a8794a'); for (const [x, y] of [[5, 2], [8, 5], [6, 9], [8, 12]]) A.p(x, y, '#c49562'); for (const [x, y] of [[7, 1], [5, 6], [8, 9]]) A.p(x, y, '#8c6238'); break;
     case 'list': for (let i = 0; i < 4; i++) { A.rect(1, 1 + i * 3, 2, 2, '#ffd23f'); A.rect(4, 1 + i * 3, 9, 2, '#f4f1ea'); } break;
     case 'heart': A.ell(4.5, 5, 3.5, 3.5, '#e0473a'); A.ell(9.5, 5, 3.5, 3.5, '#e0473a'); A.tri(1, 6, 13, 6, 7, 13, '#e0473a'); break;
@@ -1226,7 +1239,7 @@ function artIcon(name) {
 const ICON = {};
 function iconSpr(name) { return sprite('icon|' + name, () => mk(artIcon(name), 7, 7)); }
 function buildIcons() {
-  for (const n of ['wood', 'stone', 'food', 'pig', 'xbow', 'cata', 'hammer', 'repair', 'shield', 'axe', 'pick', 'farm', 'well', 'sun', 'moon', 'wolf', 'tower', 'fence', 'gate', 'house', 'storage', 'list', 'heart', 'road'])
+  for (const n of ['wood', 'stone', 'food', 'pig', 'xbow', 'cata', 'hammer', 'repair', 'shield', 'axe', 'pick', 'farm', 'well', 'sun', 'moon', 'wolf', 'tower', 'fence', 'gate', 'house', 'storage', 'list', 'heart', 'road', 'cart'])
     ICON[n] = iconSpr(n).cv.toDataURL();
 }
 const PORTRAIT = {};
@@ -1653,7 +1666,7 @@ class Pig {
     if (pigCost(tx, ty) === Infinity) { if (!this.goal || !this.pathTo(this.goal)) { this.path = []; return 'fail'; } if (!this.path.length) return 'arrived'; }
     const [nx, ny] = this.path[0], wx = tc(nx), wy = tc(ny), dx = wx - this.x, dy = wy - this.y, d = Math.hypot(dx, dy);
     const rd = roadAt(Math.floor(this.x / TILE), Math.floor(this.y / TILE));
-    const sp = this.speed * (this.bon.speed || 1) * homeMult(this) * dt * (this.hp < this.maxHp * 0.35 ? 0.7 : 1) * (this.carry.amount ? 0.9 : 1) * (rd ? ROAD_SPEED[rd.lv || 0] : 1);
+    const sp = this.speed * (this.bon.speed || 1) * homeMult(this) * dt * (this.hp < this.maxHp * 0.35 ? 0.7 : 1) * (this.carry.amount && !this.cart ? 0.9 : 1) * (rd ? ROAD_SPEED[rd.lv || 0] : 1) * (this.cart ? CART.speed : 1);
     if (Math.abs(dx) > 0.5) this.dir = dx > 0 ? 1 : -1;
     if (d > 0.5) this.back = dy < -Math.abs(dx) * 0.6;        // indo para cima → de costas
     this.movingT = 0.08; this.walkT += dt;
@@ -1664,6 +1677,7 @@ class Pig {
     if (this.dead) return;
     this.hurtT = Math.max(0, this.hurtT - dt); this.atkCool -= dt; this.attackFx = Math.max(0, this.attackFx - dt); this.movingT -= dt; this.animT += dt;
     this.blinkT -= dt; if (this.blinkT < -0.12) this.blinkT = 2 + Math.random() * 3;
+    if (this.cart) { const keep = this.job && (this.job.type === 'wood' || this.job.type === 'stone' || this.job.type === 'deliver') && !this.inHouse && !this.onTower; this.cartIdle = keep ? 0 : (this.cartIdle || 0) + dt; if (this.cartIdle > CART.park || this.inHouse || this.onTower) this.parkCart(); }
     if (this.inHouse) return this.updateHouse(dt);
     if (this.onTower) return this.updateTower(dt);
     if (this.hp < this.maxHp * 0.35 && !(this.job && (this.job.type === 'home' || this.job.type === 'camp' || this.job.type === 'flee'))) { this.abortJob(); this.goHome(true); }
@@ -1686,12 +1700,19 @@ class Pig {
     if (night) return this.goHome(false);                                        // noite sem tarefa → abrigo
     this.startIdle();
   }
+  capNow() { return this.carryCap + (this.cart ? CART.cap - CARRY_CAP : 0); }
+  // devolve o carrinho ao armazém (fica parado ao lado dele)
+  parkCart() { const c = this.cart; if (!c) return; this.cart = null; c.holder = null; c.res = null; const st = G.buildings.filter(b => b.type === 'storage' && b.complete && !b.removed).sort((a, b) => dist(this.x, this.y, a.cx, a.cy) - dist(this.x, this.y, b.cx, b.cy))[0]; if (st) c.storage = st; }
+  // carrinho livre num armazém perto (até 12 ladrilhos), reservado para este porquinho
+  freeCart() { let best = null, bd = 12 * TILE; for (const c of G.carts || []) { if (c.holder || (c.res && c.res !== this && !c.res.dead)) continue; const st = homeOfCart(c); if (!st) continue; const d = dist(this.x, this.y, st.cx, st.cy); if (d < bd) { bd = d; best = c; } } return best; }
   startJob(c) {
     this.job = { type: c.type, target: c.target, step: 'go', hitT: 0.6, prog: 0, rethink: 2, post: c.post, chaseT: 0 };
+    if ((c.type === 'wood' || c.type === 'stone') && !this.cart && !this.carry.amount) { const k = this.freeCart(); if (k) { k.res = this; this.job.cart = k; } }
     if (c.target && c.type !== 'guard') c.target.reservedBy = this;
   }
   release() {
     const j = this.job; if (!j) return;
+    if (j.cart && j.cart.res === this) j.cart.res = null;
     if (j.target && j.target.reservedBy === this) j.target.reservedBy = null;
     if (j.type === 'defend' && j.target && j.target.operator === this && this.onTower !== j.target) j.target.operator = null;
   }
@@ -1723,13 +1744,19 @@ class Pig {
   }
   tick(dt, every) { this.fxT += dt; if (this.fxT >= every) { this.fxT = 0; return true; } return false; }
   jobBuild(dt, j) {
-    const b = j.target; if (b.removed || (b.complete && !b.upg) || b.ruined) return this.finishJob();
+    const b = j.target; if (b.removed || (b.complete && !b.upg && !b.cartJob) || b.ruined) return this.finishJob();
     if (!this.walk(dt, j)) return;
     this.state = 'BUILDING'; this.face(b.cx);
     if (b.upg) {                                              // melhoria madeira → pedra
       b.upg.progress += dt * this.tr('build');
       if (this.tick(dt, 0.45)) { SFX.play('pick', b.cx, b.cy); spark(this.x + this.dir * 14, this.y - 4, '#b9bdc6'); }
       if (b.upg.progress >= b.upg.def.work) { applyUpgrade(b); this.stats.built++; this.finishJob(); }
+      return;
+    }
+    if (b.cartJob && b.complete) {                           // montando um carrinho de mão no armazém
+      b.cartJob.progress += dt * this.tr('build');
+      if (this.tick(dt, 0.45)) { SFX.play('hammer', b.cx, b.cy); dust(this.x + this.dir * 14, this.y + 4); }
+      if (b.cartJob.progress >= b.cartJob.work) { b.cartJob = null; G.carts.push({ id: NEXT_ID++, storage: b, holder: null, res: null }); UI.toast(`Carrinho de mão pronto! (${G.carts.length}/${cartLimit()})`, 'good'); SFX.play('build'); this.stats.built++; this.finishJob(); }
       return;
     }
     b.progress += dt * this.tr('build');
@@ -1822,6 +1849,19 @@ class Pig {
   jobGather(dt, j) {
     const n = j.target;
     if (Clock.isNight()) return this.abortJob();
+    if (j.cart) {                                           // passa no armazém para pegar o carrinho de mão
+      const k = j.cart, st = homeOfCart(k);
+      if (k.holder || !st) { if (k.res === this) k.res = null; j.cart = null; if (!this.pathTo(Tasks.goalFor(j))) return this.abortJob(); }
+      else {
+        if (!j.cartGo) { j.cartGo = true; if (!this.pathTo({ rect: st.rect })) { k.res = null; j.cart = null; if (!this.pathTo(Tasks.goalFor(j))) return this.abortJob(); } }
+        if (j.cart) {
+          this.state = 'WALKING'; const r = this.moveStep(dt);
+          if (r === 'fail') { k.res = null; j.cart = null; if (!this.pathTo(Tasks.goalFor(j))) return this.abortJob(); }
+          else if (r !== 'arrived') return;
+          else { k.holder = this; k.res = null; this.cart = k; j.cart = null; SFX.play('click', this.x, this.y); if (!this.pathTo(Tasks.goalFor(j))) return this.abortJob(); }
+        }
+      }
+    }
     if (n.kind === 'pile') return this.jobPickup(dt, j);
     if (n.removed || n.amount <= 0) return this.finishJob();
     if (!this.walk(dt, j)) return;
@@ -1852,12 +1892,12 @@ class Pig {
     if (this.carry.amount > 0 && this.carry.type !== p.type) { this.release(); this.job = null; this.startDeliver(); return; }
     this.state = 'GATHERING'; this.face(p.cx);
     j.prog += dt * this.tr('gather'); if (j.prog < 0.5) return;
-    const take = Math.min(Math.max(0, this.carryCap - this.carry.amount), p.amount);
+    const take = Math.min(Math.max(0, this.capNow() - this.carry.amount), p.amount);
     p.amount -= take; this.carry.type = p.type; this.carry.amount += take;
     SFX.play(p.type === 'wood' ? 'chop' : 'pick', p.cx, p.cy); dust(p.cx, p.cy + 6);
     if (p.amount <= 0) removePile(p);
     this.release(); this.job = null; this.path = [];
-    if (this.carry.amount < this.carryCap) {
+    if (this.carry.amount < this.capNow()) {
       const q = G.piles.find(o => o.type === this.carry.type && (!o.reservedBy || o.reservedBy === this || o.reservedBy.dead) && dist(o.cx, o.cy, this.x, this.y) <= 2.6 * TILE);
       if (q && this.pathTo({ rect: q.rect, inside: true })) return this.startJob({ type: j.type, target: q });
     }
@@ -2023,7 +2063,7 @@ class Pig {
     if (this.job && this.job.type === 'guard' && src instanceof Wolf) this.job.enemy = src;
   }
   die() {
-    this.hp = 0; this.dead = true; this.state = 'DEAD'; this.release(); this.job = null; this.path = [];
+    this.hp = 0; this.dead = true; this.state = 'DEAD'; this.release(); this.job = null; this.path = []; this.parkCart();
     if (this.onTower) { this.onTower.operator = null; this.onTower = null; }
     G.graves.push({ x: this.x, y: this.y, name: this.name });
     UI.toast(`${this.name} foi pego pelos lobos!`, 'bad'); SFX.play('lose');
@@ -2424,7 +2464,7 @@ function nearestWolf(x, y, r) { let best = null, bd = r; for (const w of G.wolve
 const Tasks = {
   targets(type, pig) {
     switch (type) {
-      case 'build': return G.buildings.filter(b => !b.complete || (b.upg && !b.ruined));
+      case 'build': return G.buildings.filter(b => !b.complete || (b.upg && !b.ruined) || (b.cartJob && !b.ruined && !b.removed));
       case 'repair': return G.res.wood > 0 ? G.buildings.filter(b => b.complete && b.bt.attackable && b.hp < b.maxHp - 0.5) : [];
       case 'defend': return G.buildings.filter(b => b.type === 'tower' && b.complete && b.crossbow && (!b.operator || b.operator === pig));
       // estoque cheio → ninguém coleta (até construírem/melhorarem um armazém ou gastarem)
@@ -2628,7 +2668,7 @@ const foodNeed = () => G.pigs.reduce((s, p) => s + (p.dead ? 0 : (p.food ?? FOOD
 /* =================================== 9. JOGO =================================== */
 const G = {
   running: false, paused: false, speed: 1, over: false, started: false, time: 0,
-  res: { ...START_RES }, wstock: { xbow: [1], cata: [] }, maxTier: {}, pigs: [], wolves: [], buildings: [], bmap: new Map(), nodes: [], piles: [],
+  res: { ...START_RES }, wstock: { xbow: [1], cata: [] }, maxTier: {}, carts: [], pigs: [], wolves: [], buildings: [], bmap: new Map(), nodes: [], piles: [],
   projectiles: [], particles: [], texts: [], graves: [], torches: [], guardPosts: [],
   wave: 1, waveCleared: false, kills: 0, selected: null, camp: null, msgT: {},
   msgOnce(key, msg, kind) { if ((this.msgT[key] || 0) > this.time) return; this.msgT[key] = this.time + 6; UI.toast(msg, kind); },
@@ -2637,7 +2677,7 @@ const Game = {
   newGame(endless) {
     NEXT_ID = 1; SPR.forEach((v, k) => { if (k.startsWith('pig|') || k.startsWith('wolf|')) SPR.delete(k); });
     Object.assign(G, {
-      running: false, paused: false, speed: 1, over: false, time: 0, res: { ...START_RES }, wstock: { xbow: [1], cata: [] }, maxTier: {},
+      running: false, paused: false, speed: 1, over: false, time: 0, res: { ...START_RES }, wstock: { xbow: [1], cata: [] }, maxTier: {}, carts: [],
       pigs: [], wolves: [], buildings: [], bmap: new Map(), nodes: [], piles: [], projectiles: [], particles: [], texts: [], graves: [], torches: [],
       wave: 1, waveCleared: false, kills: 0, selected: null, msgT: {}, bites: {}, endless: !!endless,
     });
@@ -2857,6 +2897,16 @@ const Actions = {
   },
   urgent(b) { b.urgent = !b.urgent; if (b.urgent) UI.toast(`Reparo de ${b.name} marcado como urgente.`, 'good'); UI.dirty(); },
   // Prioridade: quem constrói/repara faz esta obra (construção, melhoria ou reparo) antes das outras
+  orderCart(st) {
+    st = st && st.type === 'storage' && (st.lv || 0) >= 1 && st.complete ? st : cartStorage();
+    if (!st) { UI.toast('Precisa de um armazém de madeira (ou de pedra) para fazer carrinhos de mão.', 'bad'); return false; }
+    if (cartsOrdered() >= cartLimit()) { UI.toast(cartLimit() >= 2 ? 'Já tem os 2 carrinhos de mão.' : 'Já tem 1 carrinho. Melhore um armazém para pedra para ter 2.', 'bad'); return false; }
+    if (!Build.affordable(CART.cost)) { UI.toast(`Precisa de ${costText(CART.cost)}.`, 'bad'); return false; }
+    for (const k in CART.cost) G.res[k] -= CART.cost[k];
+    st.cartJob = { progress: 0, work: CART.work }; st.reservedBy = null; UI.toast('Carrinho de mão encomendado: um porquinho com Construção vai montá-lo no armazém.', 'good');
+    for (const p of G.pigs) if (p.job && p.job.type === 'idle') p.abortJob();
+    UI.dirty(); return true;
+  },
   prio(b) { b.prio = !b.prio; UI.toast(b.prio ? `${b.name}: obra com prioridade.` : `${b.name}: prioridade retirada.`, b.prio ? 'good' : ''); UI.dirty(); },
   demolish(b) {
     if (b.occupants.length) { UI.toast('Tem porquinho dentro da casa!', 'bad'); return; }
@@ -3123,6 +3173,19 @@ const R = {
       if (b.occupants.length && Clock.isNight()) { g.fillStyle = '#e8f0ff'; g.font = 'bold 12px Trebuchet MS'; const k = (this.t * 0.8) % 1; g.globalAlpha = 1 - k; g.fillText('z', b.cx + 30 + k * 10, b.ty * TILE - 40 - k * 20); g.globalAlpha = 1; }
     }
     if (b.type === 'tower') this.drawTowerTop(b);
+    if (b.type === 'storage') (G.carts || []).filter(c => !c.holder && c.storage === b).forEach((c, i) => this.drawCart(b.tx * TILE + b.w * TILE + 10 + i * 4, b.bottom - 2 - i * 8, -1, null, 0));
+  },
+  // carrinho de mão (pixel = 2 px): caçamba de madeira, roda na frente (lado dir), cabos para trás; carga em cima
+  drawCart(x, y, dir, load, wt) {
+    const g = this.g, X = v => Math.round(x + dir * v), R = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(dir > 0 ? X(a) : X(a + w) , y + b, w, h); };
+    g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(x, y - 1, 12, 3, 0, 0, 7); g.fill();
+    R(-14, -8, 6, 2, '#6b4220'); R(-8, -6, 2, 6, '#6b4220');                       // cabo e pé
+    R(-10, -14, 20, 8, '#23171a'); R(-8, -12, 16, 4, '#a06a35'); R(-8, -12, 16, 2, '#c8904f');   // caçamba
+    if (load === 'wood') { R(-6, -18, 12, 4, '#23171a'); R(-5, -17, 10, 2, '#8a5426'); R(3, -17, 2, 2, '#e0b77a'); R(-4, -21, 8, 3, '#23171a'); R(-3, -20, 6, 1, '#a0642f'); }
+    else if (load === 'stone') { R(-6, -18, 12, 5, '#23171a'); R(-5, -17, 5, 3, '#8f949f'); R(1, -17, 4, 3, '#b3b8c2'); R(-2, -20, 5, 3, '#23171a'); R(-1, -19, 3, 2, '#b3b8c2'); }
+    else if (load === 'food') { R(-5, -17, 10, 3, '#f08a24'); }
+    const sp = Math.floor((wt || 0) * 10) % 2;
+    R(8, -6, 8, 8, '#23171a'); R(10, -4, 4, 4, sp ? '#6b6f7a' : '#8f949f'); R(11, -3, 2, 2, '#3f434c');   // roda
   },
   drawTowerTop(b) {
     const g = this.g, platY = b.bottom - platH(b), op = b.operator && b.operator.onTower === b ? b.operator : null;
@@ -3183,6 +3246,7 @@ const R = {
     const g = this.g, f = this.pigFrame(p);
     g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y - 1, 10, 3, 0, 0, 7); g.fill();
     drawSpr(g, pigSprite(p.def.id, f), x, y, p.dir < 0);
+    if (p.cart) this.drawCart(x + (p.dir < 0 ? -18 : 18), y, p.dir < 0 ? -1 : 1, p.carry.amount > 0 ? p.carry.type : null, p.movingT > 0 ? p.walkT : 0);
     if (p.carry.amount > 0 && p.carry.type) drawSpr(g, iconSpr(p.carry.type), x, y - 40, false, 1.2);
     if (p.job && p.job.type === 'camp' && p.state === 'SLEEPING') { g.fillStyle = '#e8f0ff'; g.font = 'bold 10px Trebuchet MS'; const k = (this.t * 0.8 + p.id * 0.3) % 1; g.globalAlpha = 1 - k; g.fillText('z', x + 8 + k * 6, y - 30 - k * 14); g.globalAlpha = 1; }
   },
@@ -3348,6 +3412,7 @@ const UI = {
 
       case 'urgent': if (G.selected) Actions.urgent(G.selected); break;
       case 'bprio': if (G.selected) Actions.prio(G.selected); break;
+      case 'cart': Actions.orderCart(G.selected); break;
       case 'upgrade': if (G.selected) Actions.upgrade(G.selected, d.all === '1'); break;
       case 'demolish': if (G.selected) Actions.demolish(G.selected); break;
 
@@ -3479,7 +3544,7 @@ const UI = {
         const mt = maxTierOf(t), tiers = mt ? `<div class="btnrow tiers">${[...Array(mt + 1).keys()].map(k => `<button class="btn sm ${Build.type === t && (Build.tier || 0) === k ? 'on' : ''}" data-act="build" data-type="${t}" data-tier="${k}">${BLD_TIERS[t][k].name} ${this.costHtml(tierCost(t, k))}</button>`).join('')}</div>` : '';
         const info = t === 'road' ? 'grátis · +20% de velocidade' : `vida ${bt.hp}`;
         return `<div class="build-card ${Build.type === t ? 'on' : ''}" data-act="build" data-type="${t}"><img src="${ICON[bt.icon]}" alt=""><div class="info"><b>${bt.name}</b><small>${bt.desc}</small>${this.costHtml(bt.cost)} <span class="muted">· ${info}</span>${tiers}</div></div>`;
-      }).join('') + `<div class="inset"><b>Melhorias</b> <span class="muted">(3 níveis: palha e gravetos → madeira → pedra)</span><p class="muted">Torre, cerca, portão e armazém começam de gravetos/palha. Selecione um pronto e clique em “Melhorar”: vira de madeira e depois de pedra (mais vida; a torre ganha alcance e o armazém guarda mais). Casas: palha → madeira → tijolos.</p></div>
+      }).join('') + `<div class="build-card" data-act="cart"><img src="${ICON.cart}" alt=""><div class="info"><b>Carrinho de mão</b><small>Montado no armazém. Quem coleta madeira/pedra pega um antes: carrega ${CART.cap} em vez de ${CARRY_CAP} e anda ${Math.round((CART.speed - 1) * 100)}% mais rápido. Precisa de armazém de madeira (1 carrinho) ou de pedra (2).</small>${this.costHtml(CART.cost)} <span class="muted">· ${G.carts.length}/${cartLimit()}</span></div></div><div class="inset"><b>Melhorias</b> <span class="muted">(3 níveis: palha e gravetos → madeira → pedra)</span><p class="muted">Torre, cerca, portão e armazém começam de gravetos/palha. Selecione um pronto e clique em “Melhorar”: vira de madeira e depois de pedra (mais vida; a torre ganha alcance e o armazém guarda mais). Casas: palha → madeira → tijolos.</p></div>
       <div class="inset"><b>Armas da torre</b><p class="muted"><b>Besta</b> (${costText(WEAPONS.xbow.cost)}): tiro rápido; níveis 2 e 3 disparam 2 e 3 flechas. <b>Catapulta</b> (${costText(WEAPONS.cata.cost)}): pedra lenta com dano em área; os níveis aumentam a área. Guardadas: <b>${G.wstock.xbow.length}</b> besta(s), <b>${G.wstock.cata.length}</b> catapulta(s).</p></div>
       <p class="muted">Clique no mapa para marcar o local (verde = válido, vermelho = inválido). Cercas: arraste para fazer linhas. <b>Enter</b> ou “Confirmar” cria a obra · <b>Esc</b> cancela. Porquinhos com a tarefa <b>Construção</b> vão até lá e constroem.</p>`;
     }
@@ -3554,7 +3619,10 @@ const UI = {
       } else if (b.type === 'storage') {
         extra = `<div class="inset"><div class="kv"><span>Guarda</span><b>${STORAGE_CAPS[b.lv || 0].wood} madeira · ${STORAGE_CAPS[b.lv || 0].stone} pedra · ${STORAGE_CAPS[b.lv || 0].food} comida</b></div>
           <div class="kv"><span>Estoque total</span><b>${G.res.wood}/${capOf('wood')} mad · ${G.res.stone}/${capOf('stone')} ped · ${G.res.food}/${capOf('food')} com</b></div>
-          <p class="muted">Os porquinhos entregam no armazém mais perto. A fogueira não guarda nada.</p></div>`;
+          <p class="muted">Os porquinhos entregam no armazém mais perto. A fogueira não guarda nada.</p></div>
+          <div class="inset"><div class="kv"><span>Carrinhos de mão</span><b>${G.carts.length}/${cartLimit()}${b.cartJob ? ` · montando (${Math.floor(b.cartJob.progress / b.cartJob.work * 100)}%)` : ''}</b></div>
+          <p class="muted">Quem vai coletar madeira ou pedra pega um carrinho aqui: carrega ${CART.cap} em vez de ${CARRY_CAP} e anda ${Math.round((CART.speed - 1) * 100)}% mais rápido. Armazém de madeira: 1 carrinho · de pedra: 2.</p>
+          ${(b.lv || 0) >= 1 && b.complete && cartsOrdered() < cartLimit() ? `<div class="btnrow"><button class="btn sm green" data-act="cart" ${Build.affordable(CART.cost) ? '' : 'disabled'}>Fazer carrinho de mão ${this.costHtml(CART.cost)}</button></div>` : ''}</div>`;
       } else if (b.type === 'farm') {
         const hrs = Math.ceil((1 - b.growth) * FARM_GROW_DAYS * 24), well = nearestWell(b.cx, b.cy);
         const st = { empty: 'Vazia — precisa plantar', growing: b.dry ? (well ? 'Seca — precisa regar!' : 'Seca — construa um poço!') : `Crescendo (${Math.floor(b.growth * 100)}% · pronta em ~${hrs} h)`, ripe: 'Pronta para colher!' }[b.stage];
@@ -3793,6 +3861,9 @@ const Bot = {
     if (miss > 0 && Clock.min < 16 * 60 && (this.wallT || 0) <= G.time) G0.push({ name: `muralha (faltam ${miss} peças)`, cost: { wood: 14 }, run: () => { this.wallT = G.time + 20; return this.buildWall(); } });
     // armazém cheio trava tudo: melhora quando encostar no limite
     for (const s of stor) if (s.complete && !s.upg && upgradeOf(s) && (nearCap('wood') || nearCap('stone'))) G0.push({ name: upgradeOf(s).name, cost: upgradeOf(s).cost, run: () => startUpgrade(s) });
+    // carrinhos de mão: mais carga por viagem (precisa de armazém de madeira; 2 com o de pedra)
+    if (cartsOrdered() < cartLimit()) G0.push({ name: 'carrinho de mão', cost: CART.cost, run: () => Actions.orderCart() });
+    const cl = cartLimit(); if (cl < 2 && day >= (cl ? 6 : 3)) for (const s of stor) if (s.complete && !s.upg && (s.lv || 0) === cl && upgradeOf(s)) G0.push({ name: upgradeOf(s).name + ' (para o carrinho)', cost: upgradeOf(s).cost, run: () => startUpgrade(s) });
     // 2º FOCO (vila fechada): uma torre por entrada e melhorar as torres e as armas
     if (this.wallClosed === G.seed) {
       const wantTowers = Math.min(6, 4 + Math.floor(Math.max(0, day - 6) / 3));
