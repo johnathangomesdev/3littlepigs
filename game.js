@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.25 · 06/12/2026';
+const GAME_VERSION = 'v0.26 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.26', d: '06/12/2026', items: [
+    'Porquinho na torre fica protegido de tudo: as flechas do lobo arqueiro não o alcançam mais',
+    'Se todos os porquinhos estão abrigados, o arqueiro atira na torre (metade do dano), não em quem está nela',
+  ] },
   { v: 'v0.25', d: '06/12/2026', items: [
     'Sprites novos de árvores, pedras, torres, casas, armazéns e poço (novo ângulo), todos com o contorno escuro das outras peças',
     'Poço agora em PNG; armazém de palha também em PNG',
@@ -276,7 +280,7 @@ const ENEMY_TYPES = {
   strong: { name: 'Lobo forte', hp: 110, dmg: 10, speed: 40, range: 26, atkInterval: 1.6, detect: 130, look: 'black', future: true },
   // Lobo Alfa (11ª noite): maior (scale), muita vida, morde forte e tem armadura (cada golpe perde `armor` de dano, mínimo 1)
   alpha:  { name: 'Lobo Alfa',  hp: 420, dmg: 16, speed: 46, range: 34, atkInterval: 1.4, detect: 190, look: 'alpha', boss: true, armor: 6, scale: 1.55 },
-  // arqueiro: atira flechas de longe; acerta até o porquinho que está na torre (flecha em construção causa só 50%)
+  // arqueiro: atira flechas de longe; não alcança o porquinho na torre (flecha em construção causa só 50%)
   archer: { name: 'Lobo arqueiro', hp: 32, dmg: 7, speed: 44, range: 150, atkInterval: 2.2, detect: 200, look: 'archer', ranged: true },
 };
 const WAVES = [
@@ -1870,7 +1874,7 @@ class Pig {
   }
   damage(a, src) {
     if (this.dead || this.inHouse) return;
-    if (this.onTower && src && !(src.def && src.def.ranged)) return;      // na torre só a flecha do lobo arqueiro alcança
+    if (this.onTower) return;                                             // na torre o porquinho está protegido (nem a flecha do arqueiro alcança)
     const [hx, hy] = pigPos(this);
     this.hp -= a; this.hurtT = 0.3; floatText(hx, hy - 34, '-' + Math.round(a), '#ff6b6b', 12); SFX.play('oink', hx, hy);
     for (let i = 0; i < 3; i++) spark(hx + rnd(-6, 6), hy - rnd(4, 20), '#ff8fa6');
@@ -1927,9 +1931,9 @@ class Wolf {
   //  Um porquinho que entra no alcance tem preferência sobre uma construção travada.
   //  Porquinho dentro de casa ou na torre não é alvo: enquanto houver porquinho exposto, o lobo caça o exposto mais perto
   //  e só ataca construções que bloqueiam o caminho; se todos estiverem abrigados, ataca o abrigo do mais perto.
-  //  O lobo arqueiro (def.ranged) para no alcance e atira; consegue mirar o porquinho que está em cima da torre.
+  //  O lobo arqueiro (def.ranged) para no alcance e atira; o porquinho na torre está protegido (atira na torre, não nele).
   targetValid(t) {
-    if (t instanceof Pig) return !t.dead && !t.inHouse && (!t.onTower || this.def.ranged);
+    if (t instanceof Pig) return !t.dead && !t.inHouse && !t.onTower;
     return !t.removed && t.complete && !t.ruined && t.bt.attackable;
   }
   exposedPig() { return G.pigs.some(p => this.targetValid(p)); }
@@ -1938,7 +1942,6 @@ class Wolf {
     for (const p of G.pigs) { if (!this.targetValid(p)) continue; hunting = true; if (dist(this.x, this.y, ...pigPos(p)) <= r) return p; }
     if (hunting) return null;                       // há porquinho exposto: não perde tempo com construções fora do caminho
     for (const b of G.buildings) if (b.complete && !b.ruined && b.bt.attackable && b.distFrom(this.x, this.y) <= r) {
-      if (this.def.ranged && b.operator && !b.operator.dead) continue;   // arqueiro não gasta flecha na torre: mira o porquinho lá em cima
       return b;
     }
     return null;
@@ -2067,13 +2070,13 @@ class WolfArrow {
   }
   update(dt) {
     this.px = this.x; this.py = this.y; this.t += dt;
-    if (this.target instanceof Pig && !this.target.dead && !this.target.inHouse) [this.tx, this.ty] = this.aim();
+    if (this.target instanceof Pig && !this.target.dead && !this.target.inHouse && !this.target.onTower) [this.tx, this.ty] = this.aim();
     const k = Math.min(1, this.t / this.T), arc = Math.sin(k * Math.PI) * Math.min(40, this.T * 60);
     this.x = lerp(this.sx, this.tx, k); this.y = lerp(this.sy, this.ty, k) - arc;
     this.ang = Math.atan2(this.y - this.py, this.x - this.px);
     if (k < 1) return;
     this.dead = true; const t = this.target;
-    const ok = t instanceof Pig ? !t.dead && !t.inHouse : !t.removed && !t.ruined && t.complete;
+    const ok = t instanceof Pig ? !t.dead && !t.inHouse && !t.onTower : !t.removed && !t.ruined && t.complete;
     if (ok) { t.damage(t instanceof Pig ? this.dmg : this.dmg * 0.5, this.owner); SFX.play('hit', this.x, this.y); for (let i = 0; i < 4; i++) spark(this.x, this.y, '#d8c08a'); }
     else G.particles.push({ x: this.x, y: this.y + 12, vx: 0, vy: 0, life: 3, max: 3, c: '#5a3a1e', s: 3, g: 0, bolt: this.ang });
   }
