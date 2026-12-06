@@ -23,8 +23,14 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.45 · 06/12/2026';
+const GAME_VERSION = 'v0.46 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.46', d: '06/12/2026', items: [
+    'Novo recurso: PALHA. Cada colheita da horta dá 36 de comida + 10 de palha. Começa com 25 de palha',
+    'A palha é ingrediente da casa de palha (12 madeira + 4 palha), da torre de gravetos (18 madeira + 3 palha) e do armazém de palha (12 madeira + 4 palha). O armazém guarda 40/80/150 de palha',
+    'A besta não pede mais pedra (15 madeira) e a torre de madeira também não (25 madeira)',
+    'Robô: colhe mesmo com comida sobrando quando falta palha, faz uma 4ª horta se a palha acabar e, faltando pedra ou palha, segue com obras de madeira',
+  ] },
   { v: 'v0.45', d: '06/12/2026', items: [
     'Robô: depois das 4 torres de entrada, as torres novas ficam FORA da muralha, espalhadas pelas diagonais (até 6 externas), em vez de amontoadas lá dentro',
     'Robô: sem pedra, continua fazendo torres (a torre é só madeira); a arma entra quando chegar pedra',
@@ -240,7 +246,8 @@ const T_GRASS = 0, T_PATH = 1, T_PLAZA = 2, T_WATER = 3;
 const DAY_START = 6 * 60, NOON = 12 * 60, PREP_START = 18 * 60, ATTACK_START = 18 * 60, NIGHT_HOLD = 5 * 60 + 30;   // o ataque começa ao anoitecer (ATTACK_START = PREP_START)
 const MIN_PER_SEC = 4.8;          // minutos de jogo por segundo real (velocidade 1x) → dia ≈ 150 s
 const FF_MIN_PER_SEC = 90;        // avanço rápido até o amanhecer depois de vencer a onda
-const CARRY_CAP = 5, FOOD_HARVEST = 36, FOOD_PER_PIG = 1;   // colheita: 45 → 36 na v0.39 (sobrava comida)
+const CARRY_CAP = 5, FOOD_HARVEST = 36, FOOD_PER_PIG = 1;
+const STRAW_HARVEST = 10;   // palha que vem junto com cada colheita (ingrediente da casa de palha, da torre de gravetos e do armazém de palha)   // colheita: 45 → 36 na v0.39 (sobrava comida)
 // Carrinho de mão: feito no armazém (1 com armazém de madeira, 2 com armazém de pedra). Quem vai coletar madeira/pedra
 // pega um carrinho livre no armazém antes: carrega CART.cap em vez de CARRY_CAP e anda CART.speed× mais rápido.
 const CART = { cost: { wood: 20, stone: 5 }, work: 6, cap: 12, speed: 1.15, park: 1.5 };
@@ -253,7 +260,7 @@ const TOWER = { range: 260, rate: 1.0, dmg: 15, platform: 66 };
 const TOWER_PLAT = [56, 78, 72];
 const platH = b => TOWER_PLAT[(b && b.lv) || 0] || TOWER.platform;
 const HOLD_LIMIT = 45;            // segundos presos às 05:30 antes dos lobos restantes fugirem
-const CROSSBOW_COST = { wood: 15, stone: 10 };
+const CROSSBOW_COST = { wood: 15 };   // v0.46: a 1ª arma não pede pedra
 // Armas da torre: besta (1/2/3 flechas por disparo) e catapulta (pedra com dano em área; o nível aumenta a área).
 // ups[n] = custo para ir do nível n para o n+1.
 const CATA = { rate: 2.8, dmg: 24, radius: [36, 54, 76] };
@@ -262,7 +269,7 @@ const WEAPONS = {
   cata: { name: 'Catapulta', plural: 'catapultas', cost: { wood: 30, stone: 20 }, ups: [null, { cost: { wood: 25, stone: 20 } }, { cost: { wood: 20, stone: 40 } }] },
 };
 function weaponEff(k, lv) { return k === 'cata' ? `pedra em área (dano ${CATA.dmg}, raio ${(CATA.radius[lv - 1] / TILE).toFixed(1)} quadros)` : `${lv} flecha${lv > 1 ? 's' : ''} por disparo (dano ${TOWER.dmg} cada)`; }
-const START_RES = { wood: 0, stone: 0, food: 20 };   // começo humilde: só uma clareira na floresta
+const START_RES = { wood: 0, stone: 0, food: 20, straw: 25 };   // um fardo de palha para as primeiras obras (a horta só dá palha no 3º dia)   // começo humilde: só uma clareira na floresta
 const ATTACK_EVERY = 2;   // os lobos atacam 1 noite a cada 2 dias (noites dos dias 2, 4, 6…); nas outras a noite é tranquila
 const attackDay = d => d % ATTACK_EVERY === 0;
 const TOTAL_WAVES = 11;   // a 11ª noite traz o Lobo Alfa
@@ -278,7 +285,7 @@ const FLEE_TOWER = 9;            // fugindo: torre com posto livre até essa dis
 const FLEE_R = 120;              // lobo a menos disso (px do mundo) → o porquinho fora de casa/torre larga tudo e foge
 const TOWER_LIGHT = 1.0;         // à noite, luz da torre = alcance inteiro: só ali a névoa deixa ver (e a torre mirar) os lobos
 
-const RES_NAMES = { wood: 'madeira', stone: 'pedra', food: 'comida' };
+const RES_NAMES = { wood: 'madeira', stone: 'pedra', food: 'comida', straw: 'palha' };
 
 const TASKS = {
   build:  { label: 'Construção',        icon: 'hammer', night: false },
@@ -302,16 +309,16 @@ const STATE_LABEL = {
 };
 
 const BTYPES = {
-  tower:   { name: 'Torre de gravetos', w: 2, h: 2, cost: { wood: 18 }, hp: 110, work: 8, blocks: true, attackable: true, buildable: true, icon: 'tower',
+  tower:   { name: 'Torre de gravetos', w: 2, h: 2, cost: { wood: 18, straw: 3 }, hp: 110, work: 8, blocks: true, attackable: true, buildable: true, icon: 'tower',
              desc: 'Postos de defesa: gravetos 1, madeira 2, pedra 3 (cada posto = 1 porquinho + 1 arma: besta ou catapulta). Melhorar dá mais vida, alcance e um posto.' },
   fence:   { name: 'Cerca de gravetos', w: 1, h: 1, cost: { wood: 2 }, hp: 90, work: 1.5, blocks: true, attackable: true, buildable: true, icon: 'fence',
              desc: 'Ninguém passa: os lobos precisam derrubá-la. Arraste para desenhar uma linha (deixe um portão). Melhora para madeira e pedra.' },
   gate:    { name: 'Portão de gravetos', w: 1, h: 1, cost: { wood: 4 }, hp: 100, work: 2, blocks: true, attackable: true, buildable: true, icon: 'gate',
              desc: 'Passagem na cerca: os porquinhos atravessam, os lobos precisam derrubá-lo. Melhora para madeira e pedra.' },
   farm:    { name: 'Horta', w: 2, h: 2, cost: { wood: 10 }, hp: 80, work: 6, blocks: false, attackable: false, buildable: true, icon: 'farm',
-             desc: 'Plantar, regar e colher gera comida para os porquinhos.' },
-  storage: { name: 'Armazém de palha', w: 2, h: 2, cost: { wood: 12 }, hp: 90, work: 5, blocks: true, attackable: true, buildable: true, icon: 'storage',
-             desc: 'Guarda madeira, pedra e comida (a fogueira não guarda nada). Melhora para madeira e depois pedra: guarda bem mais.' },
+             desc: 'Plantar, regar e colher gera comida e palha para os porquinhos.' },
+  storage: { name: 'Armazém de palha', w: 2, h: 2, cost: { wood: 12, straw: 4 }, hp: 90, work: 5, blocks: true, attackable: true, buildable: true, icon: 'storage',
+             desc: 'Guarda madeira, pedra, comida e palha (a fogueira não guarda nada). Melhora para madeira e depois pedra: guarda bem mais.' },
   road:    { name: 'Caminho de terra', w: 1, h: 1, cost: {}, hp: 1, work: 0.8, blocks: false, attackable: false, buildable: true, icon: 'road',
              desc: 'Porquinhos andam 20% mais rápido por ele (e preferem passar por ali). Arraste para desenhar. Melhora para madeira (+35%) e pedra (+50%).' },
   house:   { name: 'Casa', w: 3, h: 2, cost: {}, hp: 300, work: 0, blocks: true, attackable: true, buildable: false, icon: 'house' },  well:    { name: 'Poço', w: 2, h: 2, cost: { wood: 8, stone: 6 }, hp: 120, work: 6, blocks: true, attackable: true, buildable: true, icon: 'well',
@@ -320,7 +327,7 @@ const BTYPES = {
 // 3 níveis para torre, cerca, portão e armazém: palha e gravetos → madeira → pedra (o 1º é o que se constrói).
 const BLD_TIERS = {
   tower:   [{ name: 'Torre de gravetos', hp: 110, range: 230 },
-            { name: 'Torre de madeira', hp: 240, range: 260, cost: { wood: 25, stone: 10 }, work: 10, desc: 'Vigas de madeira: mais resistente, alcance normal e 2 postos (2 porquinhos e 2 armas).' },
+            { name: 'Torre de madeira', hp: 240, range: 260, cost: { wood: 25 }, work: 10, desc: 'Vigas de madeira: mais resistente, alcance normal e 2 postos (2 porquinhos e 2 armas).' },
             { name: 'Torre de pedra', hp: 600, range: 308, cost: { stone: 30 }, work: 16, desc: 'Muito mais resistente e mais alta: alcance maior e 3 postos (3 porquinhos e 3 armas).' }],
   fence:   [{ name: 'Cerca de gravetos', hp: 90 },
             { name: 'Cerca de madeira', hp: 100, cost: { wood: 3 }, work: 2, desc: 'Tábuas e mourões: mais que o dobro da vida.' },
@@ -351,9 +358,9 @@ function cartStorage() { return G.buildings.filter(b => b.type === 'storage' && 
 function homeOfCart(c) { if (c.storage && !c.storage.removed) return c.storage; return (c.storage = G.buildings.find(b => b.type === 'storage' && b.complete && !b.removed) || null); }
 function roadAt(x, y) { const b = buildingAt(x, y); return b && b.type === 'road' && b.complete && !b.removed ? b : null; }
 // A fogueira não guarda nada: sem nenhum armazém de pé, sobra só um cantinho de emergência.
-const CAMP_CAP = { wood: 15, stone: 10, food: 15 };
+const CAMP_CAP = { wood: 15, stone: 10, food: 15, straw: 25 };
 // capacidade por nível do armazém: palha, madeira, pedra
-const STORAGE_CAPS = [{ wood: 80, stone: 60, food: 40 }, { wood: 160, stone: 150, food: 90 }, { wood: 320, stone: 300, food: 170 }];
+const STORAGE_CAPS = [{ wood: 80, stone: 60, food: 40, straw: 40 }, { wood: 160, stone: 150, food: 90, straw: 80 }, { wood: 320, stone: 300, food: 170, straw: 150 }];
 // Melhorias das casas (palha → madeira → tijolos); custam recurso e trabalho de um porquinho com Construção.
 const UPGRADES = {
 
@@ -365,7 +372,7 @@ function upgradeOf(b) { if (!b || b.kind !== 'building') return null; if (b.type
 // mesmo tipo e mesmo nível (para "Melhorar todas")
 function sameLevel(a, b) { return a.type === b.type && (a.lv || 0) === (b.lv || 0); }
 const HOUSE_STYLES = {
-  straw: { name: 'Casa de palha',   hp: 120, work: 8,  cost: { wood: 12 },            desc: 'Barata e rápida, mas frágil. Abriga e cura um porquinho.' },
+  straw: { name: 'Casa de palha',   hp: 120, work: 8,  cost: { wood: 12, straw: 4 },  desc: 'Barata e rápida, mas frágil. Abriga e cura um porquinho.' },
   wood:  { name: 'Casa de madeira', hp: 300, work: 16, cost: { wood: 40 },            desc: 'Abrigo resistente de troncos.' },
   brick: { name: 'Casa de tijolos', hp: 600, work: 26, cost: { wood: 15, stone: 45 }, desc: 'Muito resistente: o lobo sopra, sopra e nada.' },
 };
@@ -1239,6 +1246,7 @@ function artIcon(name) {
   switch (name) {
     case 'wood': A.rect(1, 3, 10, 4, '#a0642f'); A.rect(2, 8, 10, 4, '#8a5426'); A.ell(11.5, 5, 2, 2, '#e0b77a'); A.ell(12.5, 10, 2, 2, '#e0b77a'); A.p(11, 4, '#a0642f'); A.p(12, 9, '#8a5426'); break;
     case 'stone': A.ell(6, 9, 5.5, 3.8, '#8f949f'); A.ell(9, 5.5, 3.8, 3.2, '#b3b8c2'); A.p(8, 4, '#e0e3e8'); A.p(4, 8, '#b3b8c2'); break;
+    case 'straw': A.rect(2, 4, 10, 8, '#e8c35a'); A.rect(2, 4, 10, 1, '#f6dc86'); A.rect(2, 11, 10, 1, '#c99a34'); for (const x of [3, 6, 9]) A.rect(x, 5, 1, 6, '#d4ac44'); A.rect(4, 4, 1, 8, '#9a6a2a'); A.rect(9, 4, 1, 8, '#9a6a2a'); A.p(1, 6, '#e8c35a'); A.p(12, 9, '#e8c35a'); A.p(1, 10, '#f6dc86'); break;
     case 'food': A.tri(3, 4, 9.5, 4, 6, 13.5, '#f08a24'); A.rect(5, 6, 3, 1, '#c96a12'); A.rect(5, 9, 2, 1, '#c96a12'); A.line(6, 4, 3, 0, '#4caf50'); A.line(7, 4, 7, 0, '#5cc05f'); A.line(8, 4, 11, 1, '#4caf50'); break;
     case 'pig': A.tri(1, 1, 5, 3, 2, 6, '#f6a7b9'); A.tri(13, 1, 9, 3, 12, 6, '#f6a7b9'); A.ell(7, 8, 6, 5, '#f6a7b9'); A.rect(4, 6, 1, 2, EYE); A.rect(9, 6, 1, 2, EYE); A.ell(7, 10, 2.5, 1.8, '#ef8ea7'); A.p(6, 10, '#6e2238'); A.p(8, 10, '#6e2238'); break;
     case 'xbow': A.rect(1, 6, 10, 2, '#8a5a2b'); A.line(9, 1, 12, 6, '#7d8794'); A.line(12, 8, 9, 13, '#7d8794'); A.line(9, 1, 6, 6, '#efe6cc'); A.line(6, 8, 9, 13, '#efe6cc'); A.rect(6, 7, 8, 1, '#d0d4da'); A.rect(3, 8, 2, 2, '#6b4220'); break;
@@ -1269,7 +1277,7 @@ function artIcon(name) {
 const ICON = {};
 function iconSpr(name) { return sprite('icon|' + name, () => mk(artIcon(name), 7, 7)); }
 function buildIcons() {
-  for (const n of ['wood', 'stone', 'food', 'pig', 'xbow', 'cata', 'hammer', 'repair', 'shield', 'axe', 'pick', 'farm', 'well', 'sun', 'moon', 'wolf', 'tower', 'fence', 'gate', 'house', 'storage', 'list', 'heart', 'road', 'cart'])
+  for (const n of ['wood', 'stone', 'food', 'straw', 'pig', 'xbow', 'cata', 'hammer', 'repair', 'shield', 'axe', 'pick', 'farm', 'well', 'sun', 'moon', 'wolf', 'tower', 'fence', 'gate', 'house', 'storage', 'list', 'heart', 'road', 'cart'])
     ICON[n] = iconSpr(n).cv.toDataURL();
 }
 const PORTRAIT = {};
@@ -1990,7 +1998,7 @@ class Pig {
     if (j.prog < dur) return;
     if (need === 'plant') { f.stage = 'growing'; f.growth = 0; f.dry = false; f.everPlanted = true; f.dryT = rnd(...FARM_WET_MIN); this.finishJob(); }
     else if (need === 'water') { f.dry = false; f.dryT = rnd(...FARM_WET_MIN); for (let i = 0; i < 6; i++) spark(f.cx + rnd(-20, 20), f.cy + rnd(-20, 20), '#7fc4ff'); this.finishJob(); }
-    else { f.stage = 'empty'; f.growth = 0; this.carry = { type: 'food', amount: FOOD_HARVEST }; this.release(); this.job = null; this.startDeliver(); }
+    else { f.stage = 'empty'; f.growth = 0; this.carry = { type: 'food', amount: FOOD_HARVEST, straw: STRAW_HARVEST }; this.release(); this.job = null; this.startDeliver(); }
   }
   startDeliver() {
     // leva ao ponto de entrega mais perto (fogueira ou armazém)
@@ -2003,6 +2011,7 @@ class Pig {
     if (!this.walk(dt, j)) return;
     const t = this.carry.type, a = this.carry.amount, d = j.target && !j.target.removed ? j.target : G.camp;
     if (t && a) { const put = storeRes(t, a, d.cx, d.ty * TILE); this.stats.gathered += put; if (put) floatText(d.cx, d.ty * TILE - 4, `+${put} ${RES_NAMES[t]}`, '#d8ffb0', 12); SFX.play('coin', this.x, this.y); }
+    if (this.carry.straw) { const put = storeRes('straw', this.carry.straw, d.cx, d.ty * TILE - 14); if (put) floatText(d.cx, d.ty * TILE - 18, `+${put} palha`, '#f6dc86', 12); }
     this.carry = { type: null, amount: 0 }; this.finishJob();
   }
   goHome(injured) {
@@ -2540,7 +2549,7 @@ const Tasks = {
       // montes no chão primeiro (ver find); depois árvores/pedras inteiras para derrubar
       case 'wood': return G.res.wood >= capOf('wood') ? [] : [...G.piles.filter(p => p.type === 'wood'), ...G.nodes.filter(n => n.kind === 'tree' && n.amount > 0)];
       case 'stone': return G.res.stone >= capOf('stone') ? [] : [...G.piles.filter(p => p.type === 'stone'), ...G.nodes.filter(n => n.kind === 'rock' && n.amount > 0)];
-      case 'farm': return G.buildings.filter(b => b.type === 'farm' && farmNeed(b) && !(farmNeed(b) === 'harvest' && G.res.food >= capOf('food')));
+      case 'farm': return G.buildings.filter(b => b.type === 'farm' && farmNeed(b) && !(farmNeed(b) === 'harvest' && G.res.food >= capOf('food') && G.res.straw >= capOf('straw')));
     }
     return [];
   },
@@ -3593,7 +3602,7 @@ const UI = {
   render(id, html, key) { const el = this.el(id); if (!html) { el.classList.add('hidden'); this[key] = ''; return; } el.classList.remove('hidden'); if (html !== this[key]) { el.innerHTML = html; this[key] = html; } },
   updateTop() {
     const s = (id, v) => { const e = this.el(id); if (e.textContent !== String(v)) e.textContent = v; };
-    for (const k of ['wood', 'stone', 'food']) { const c = capOf(k), v = Math.floor(G.res[k]); s('r-' + k, `${v}/${c}`); this.el('r-' + k).classList.toggle('full', v >= c); }
+    for (const k of ['wood', 'stone', 'food', 'straw']) { const c = capOf(k), v = Math.floor(G.res[k] || 0); s('r-' + k, `${v}/${c}`); this.el('r-' + k).classList.toggle('full', v >= c); }
     s('r-pigs', `${G.pigs.filter(p => !p.dead).length}/3`); s('r-xbow', G.wstock.xbow.length); s('r-cata', G.wstock.cata.length);
     s('c-time', fmtClock(Clock.min)); s('c-period', Clock.period()); s('c-day', Clock.day);
     s('w-num', G.endless ? G.wave : Math.min(G.wave, TOTAL_WAVES)); s('w-total', G.endless ? '∞' : TOTAL_WAVES);
@@ -3710,7 +3719,7 @@ const UI = {
               <div class="btnrow">${W ? `${nx ? `<button class="btn sm green" data-act="wup" data-slot="${i}" ${Build.affordable(nx.cost) ? '' : 'disabled'}>Melhorar ${W.name.toLowerCase()}</button>` : ''}<button class="btn sm" data-act="unequip" data-slot="${i}">Remover</button>` : eqBtn('xbow', i) + eqBtn('cata', i)}</div></div>`;
           }).join('');
       } else if (b.type === 'storage') {
-        extra = `<div class="inset"><div class="kv"><span>Guarda</span><b>${STORAGE_CAPS[b.lv || 0].wood} madeira · ${STORAGE_CAPS[b.lv || 0].stone} pedra · ${STORAGE_CAPS[b.lv || 0].food} comida</b></div>
+        extra = `<div class="inset"><div class="kv"><span>Guarda</span><b>${STORAGE_CAPS[b.lv || 0].wood} madeira · ${STORAGE_CAPS[b.lv || 0].stone} pedra · ${STORAGE_CAPS[b.lv || 0].food} comida · ${STORAGE_CAPS[b.lv || 0].straw} palha</b></div>
           <div class="kv"><span>Estoque total</span><b>${G.res.wood}/${capOf('wood')} mad · ${G.res.stone}/${capOf('stone')} ped · ${G.res.food}/${capOf('food')} com</b></div>
           <p class="muted">Os porquinhos entregam no armazém mais perto. A fogueira não guarda nada.</p></div>
           <div class="inset"><div class="kv"><span>Carrinhos de mão</span><b>${G.carts.length}/${cartLimit()}${b.cartJob ? ` · montando (${Math.floor(b.cartJob.progress / b.cartJob.work * 100)}%)` : ''}</b></div>
@@ -3719,7 +3728,7 @@ const UI = {
       } else if (b.type === 'farm') {
         const hrs = Math.ceil((1 - b.growth) * FARM_GROW_DAYS * 24), well = nearestWell(b.cx, b.cy);
         const st = { empty: 'Vazia — precisa plantar', growing: b.dry ? (well ? 'Seca — precisa regar!' : 'Seca — construa um poço!') : `Crescendo (${Math.floor(b.growth * 100)}% · pronta em ~${hrs} h)`, ripe: 'Pronta para colher!' }[b.stage];
-        extra = `<div class="inset"><div class="kv"><span>Plantação</span><b>${st}</b></div>${b.stage === 'growing' ? this.hpBar(b.growth, 'prog') : ''}<p class="muted">Porquinhos com Agricultura plantam, regam e colhem (${FOOD_HARVEST} de comida por colheita). Leva <b>${FARM_GROW_DAYS} dias</b> para ficar pronta; seca ela para de crescer. Para regar, buscam água no <b>Poço</b>${well ? '' : ' (não há nenhum!)'}.</p></div>`;
+        extra = `<div class="inset"><div class="kv"><span>Plantação</span><b>${st}</b></div>${b.stage === 'growing' ? this.hpBar(b.growth, 'prog') : ''}<p class="muted">Porquinhos com Agricultura plantam, regam e colhem (${FOOD_HARVEST} de comida e ${STRAW_HARVEST} de palha por colheita). Leva <b>${FARM_GROW_DAYS} dias</b> para ficar pronta; seca ela para de crescer. Para regar, buscam água no <b>Poço</b>${well ? '' : ' (não há nenhum!)'}.</p></div>`;
       } else if (b.type === 'well') {
         extra = `<div class="inset"><p class="muted">Quem tem Agricultura vem aqui encher o regador antes de regar as hortas. Sem poço, a horta seca e para de crescer.</p></div>`;
       } else if (b.type === 'house') {
@@ -3757,7 +3766,7 @@ const UI = {
     if (s.kind === 'camp') {
       return `<h2><img src="${ICON.storage}" width="26" height="26" alt="">${s.name} ${close}</h2>
         <div class="inset"><div class="kv"><span>Madeira</span><b>${G.res.wood}/${capOf('wood')}</b></div><div class="kv"><span>Pedra</span><b>${G.res.stone}/${capOf('stone')}</b></div><div class="kv"><span>Comida</span><b>${G.res.food}/${capOf('food')}</b></div><div class="kv"><span>Bestas / catapultas</span><b>${G.wstock.xbow.length} / ${G.wstock.cata.length}</b></div></div>
-        <p class="muted">A fogueira não guarda nada: os porquinhos entregam no <b>Armazém</b> mais perto (o de palha fica ao lado). Sem nenhum armazém de pé sobra só um cantinho de emergência (${CAMP_CAP.wood} madeira, ${CAMP_CAP.stone} pedra, ${CAMP_CAP.food} comida). Quem não tem casa dorme ao relento perto do fogo — e fica exposto aos lobos.</p>`;
+        <p class="muted">A fogueira não guarda nada: os porquinhos entregam no <b>Armazém</b> mais perto (o de palha fica ao lado). Sem nenhum armazém de pé sobra só um cantinho de emergência (${CAMP_CAP.wood} madeira, ${CAMP_CAP.stone} pedra, ${CAMP_CAP.food} comida, ${CAMP_CAP.straw} palha). Quem não tem casa dorme ao relento perto do fogo — e fica exposto aos lobos.</p>`;
     }
     return '';
   },
@@ -3793,7 +3802,7 @@ const DEV = {
     if (Waves.active) Waves.total += this.count;
     UI.toast(`DEV: ${this.count}× ${ENEMY_TYPES[this.wolfType].name} (${{ W: 'oeste', E: 'leste', N: 'norte', R: 'entradas aleatórias' }[this.from]})`, 'bad');
   },
-  resources() { for (const k of ['wood', 'stone', 'food']) G.res[k] = Math.max(G.res[k], Math.min(capOf(k), G.res[k] + 100)); UI.toast('DEV: +100 de cada recurso (até o limite do estoque)', 'good'); },
+  resources() { for (const k of ['wood', 'stone', 'food', 'straw']) G.res[k] = Math.max(G.res[k], Math.min(capOf(k), G.res[k] + 100)); UI.toast('DEV: +100 de cada recurso (até o limite do estoque)', 'good'); },
   toNight() { if (Clock.phase === 'attack') return UI.toast('Já é noite.'); Clock.abs = Math.floor(Clock.abs / 1440) * 1440 + ATTACK_START - 0.5; },
   killAll() { let n = 0; for (const w of G.wolves) if (!w.dead && !w.flee) { w.damage(99999, null); n++; } UI.toast(`DEV: ${n} lobo(s) eliminados`); },
   render() {
@@ -3861,7 +3870,7 @@ const Bot = {
     const pigs = this.alive(), armed = this.list('tower').filter(t => t.complete && t.crossbow).length;
     const hungry = G.res.food < foodNeed() * 2 + 2, farms = this.list('farm').filter(f => f.complete).length;
     const wantStone = this.wantRes() === 'stone';
-    const full = k => G.res[k] >= capOf(k) - 3, foodFull = G.res.food >= capOf('food') * 0.8;   // 80% do armazém de comida: chega de colher
+    const full = k => G.res[k] >= capOf(k) - 3, foodFull = G.res.food >= capOf('food') * 0.8 && (G.res.straw || 0) >= 12;   // 80% de comida e palha guardada: chega de colher   // 80% do armazém de comida: chega de colher
     // quantos defensores: um por torre armada (pelo menos o Valente)
     const defenders = Math.max(1, Math.min(pigs.length, armed));
     const order = [...pigs].sort((a, b) => ({ fighter: 0, builder: 1, farmer: 2 }[this.role(a)] - { fighter: 0, builder: 1, farmer: 2 }[this.role(b)]));
@@ -4008,6 +4017,7 @@ const Bot = {
     // depois: casas e armazém melhores, mais horta
     for (const h of houses) if (h.complete && !h.ruined && !h.upg && h.style === 'straw') G0.push({ name: 'casa de madeira', cost: UPGRADES.straw.cost, run: () => startUpgrade(h) });
     for (const s of stor) if (s.complete && !s.upg && upgradeOf(s) && day >= 4 && !(nearCap('wood') || nearCap('stone'))) G0.push({ name: upgradeOf(s).name, cost: upgradeOf(s).cost, run: () => startUpgrade(s) });
+    if (farms.length >= 3 && farms.length < 4 && day >= 6 && (G.res.straw || 0) < 8) G0.push({ name: 'horta 4 (palha)', cost: BTYPES.farm.cost, run: () => this.place('farm', cx + 7, cy + 6) });
     if (farms.length < 3 && day >= 5) G0.push({ name: 'horta 3', cost: BTYPES.farm.cost, run: () => this.place('farm', cx + 5, cy + 6) });
     for (const h of houses) if (h.complete && !h.ruined && !h.upg && h.style === 'wood') G0.push({ name: 'casa de tijolos', cost: UPGRADES.wood.cost, run: () => startUpgrade(h) });
     // caminhos de terra → madeira (todos de uma vez), quando sobra madeira
@@ -4190,8 +4200,9 @@ const Bot = {
     if (!goals.length) return this.setStatus('Tudo construído; juntando recursos.');
     let g = goals[0];
     const gc = g.cost || {};
-    if (!Build.affordable(gc) && (gc.stone || 0) > G.res.stone && (gc.wood || 0) <= G.res.wood) {   // falta só pedra: não fica parado, gasta a madeira que sobra
-      const spare = G.res.wood - (gc.wood || 0), alt = goals.find(o => o !== g && !((o.cost || {}).stone) && ((o.cost || {}).wood || 0) <= spare && Build.affordable(o.cost));
+    const lack = k => (gc[k] || 0) > (G.res[k] || 0);
+    if (!Build.affordable(gc) && !lack('wood')) {   // falta pedra ou palha: não fica parado, gasta a madeira que sobra numa obra que não pede o que falta
+      const spare = G.res.wood - (gc.wood || 0), alt = goals.find(o => o !== g && !Object.keys(o.cost || {}).some(k => k !== 'wood' && o.cost[k] > 0 && lack(k)) && ((o.cost || {}).wood || 0) <= spare && Build.affordable(o.cost));
       if (alt) g = alt;
     }
     if (!Build.affordable(g.cost)) { this.waitT = (this.waitT || 0) + 1; if (this.waitT > 40) { const alt = goals.find(o => Build.affordable(o.cost)); if (alt) g = alt; } } else this.waitT = 0;
