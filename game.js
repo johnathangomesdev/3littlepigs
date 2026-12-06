@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.42 · 06/12/2026';
+const GAME_VERSION = 'v0.43 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.43', d: '06/12/2026', items: [
+    'Mais pedras no mapa (+50%): 12 a 14 grupos (6 na borda da clareira) e 14 pedras soltas. A pedra não acaba mais no fim da partida',
+  ] },
   { v: 'v0.42', d: '06/12/2026', items: [
     'Fugindo de um lobo, o porquinho sobe numa torre perto com posto livre (mesmo com aliados nos outros postos) antes de ir para casa — se chegar lá antes do lobo. Desce quando não há lobo perto por 3 s',
     'Corrigido: porquinho ficava parado quando as primeiras pedras estavam atrás das árvores, mesmo com madeira para cortar',
@@ -1368,13 +1371,13 @@ const World = {
       if (!ok(x, y) || rr(x, y) <= 6.5 || camp(x, y)) return false;
       const n = addNode('rock', x, y); n.variant = Math.floor(R() * 3); n.max = n.amount = 16 + Math.floor(R() * 9); n.flip = R() < 0.5; return true;
     };
-    // pedras: grupos de 3 a 6 em lugares sorteados (os 4 primeiros na borda da clareira) + algumas soltas
-    const nc = 8 + Math.floor(R() * 3);
+    // pedras: grupos de 3 a 6 em lugares sorteados (os 6 primeiros na borda da clareira) + algumas soltas (v0.43: +50% de pedra)
+    const nc = 12 + Math.floor(R() * 3);
     for (let c = 0; c < nc; c++) {
-      const a = R() * Math.PI * 2, d = 8 + R() * (c < 4 ? 4 : 13), cx = Math.round(32 + Math.cos(a) * d * 1.25), cy = Math.round(22 + Math.sin(a) * d), k = 3 + Math.floor(R() * 4);
+      const a = R() * Math.PI * 2, d = 8 + R() * (c < 6 ? 4 : 13), cx = Math.round(32 + Math.cos(a) * d * 1.25), cy = Math.round(22 + Math.sin(a) * d), k = 3 + Math.floor(R() * 4);
       for (let i = 0, put = 0; i < 14 && put < k; i++) if (rock(cx + Math.round(R() * 4 - 2), cy + Math.round(R() * 4 - 2))) put++;
     }
-    for (let i = 0; i < 8; i++) rock(1 + Math.floor(R() * (MAP_W - 2)), 1 + Math.floor(R() * (MAP_H - 2)));
+    for (let i = 0; i < 14; i++) rock(1 + Math.floor(R() * (MAP_W - 2)), 1 + Math.floor(R() * (MAP_H - 2)));
     // árvores: manchas de carvalho, pinheiro e outono (ruído) + mistura aleatória, quantidade e lado sorteados
     for (let y = 1; y < MAP_H - 1; y++) for (let x = 1; x < MAP_W - 1; x++) {
       if (!ok(x, y) || camp(x, y)) continue;
