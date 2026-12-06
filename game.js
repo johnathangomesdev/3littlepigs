@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.26 · 06/12/2026';
+const GAME_VERSION = 'v0.27 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.27', d: '06/12/2026', items: [
+    'Casas novas em pixel art (Sprite Forge + ajustes à mão): palha 2x3, madeira 3x4 (tábuas verticais, enxaimel) e pedra 4x5 (tijolos horizontais); mesma fundação, mesma porta e chaminé sempre à direita',
+    'Torres novas: palha 2x3 com escada de gravetos, madeira 2x4 com escada de tábuas, pedra 2x4 com porta; altura da plataforma medida nas artes novas',
+  ] },
   { v: 'v0.26', d: '06/12/2026', items: [
     'Porquinho na torre fica protegido de tudo: as flechas do lobo arqueiro não o alcançam mais',
     'Se todos os porquinhos estão abrigados, o arqueiro atira na torre (metade do dano), não em quem está nela',
@@ -163,7 +167,7 @@ const FARM_GROW_DAYS = 3, FARM_WET_MIN = [360, 480];
 const REPAIR_RATE = 14, HP_PER_WOOD = 15;
 const TOWER = { range: 260, rate: 1.0, dmg: 15, platform: 66 };
 // altura do piso da plataforma (px do mundo acima da base) em cada nível de torre, medida nas artes tower0..2.png
-const TOWER_PLAT = [62, 74, 58];
+const TOWER_PLAT = [56, 78, 72];
 const platH = b => TOWER_PLAT[(b && b.lv) || 0] || TOWER.platform;
 const HOLD_LIMIT = 45;            // segundos presos às 05:30 antes dos lobos restantes fugirem
 const CROSSBOW_COST = { wood: 15, stone: 10 };
@@ -445,9 +449,9 @@ function stripSpr(n, mask, dl) {
 }
 // janelas (luz à noite) e chaminé das casas novas, em pixels do PNG
 const HOUSE_PNG = {
-  straw: { win: [[33, 32, 5, 5]] },   // (+1: os PNGs ganharam 1 px de margem com o contorno)
-  wood:  { win: [[10, 39, 4, 5], [36, 39, 5, 5]], chimney: [38, 2] },
-  brick: { win: [[9, 42, 8, 8], [39, 42, 7, 8], [25, 23, 6, 7]], chimney: [42, 2] },
+  straw: { win: [[4, 35, 6, 6], [22, 35, 6, 6]], chimney: [22, 4] },                     // 32x48 (2x3 ladrilhos)
+  wood:  { win: [[9, 48, 5, 5], [35, 48, 5, 5], [21, 34, 5, 5]], chimney: [36, 5] },      // 48x64 (3x4)
+  brick: { win: [[13, 58, 6, 5], [47, 58, 6, 5], [29, 39, 6, 5]], chimney: [50, 8] },     // casa de pedra 64x80 (4x5)
 };
 function drawSpr(g, s, x, y, flip = false, scale = ART) {
   const w = s.cv.width * scale, h = s.cv.height * scale;

@@ -61,6 +61,8 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 - Aberto via `file://`, o navegador bloqueia `getImageData` em PNG: `damagedCanvas` tem `try/catch` (fica sem rachaduras).
 
 ## 7. Histórico (o que mudou e como)
+- **v0.27:** casas e torres novas (pedido do usuário). Geradas com Sprite Forge (pixel_look ask-cast/cast: régua nativa no tamanho exato + leitura de 1 pixel por bloco, sem redimensionar) e depois ajustadas à mão pelo usuário. Tamanhos da arte: house_straw 32×48 (2×3), house_wood 48×64 (3×4, tábuas verticais + enxaimel), house_brick 64×80 (casa de pedra 4×5, tijolos horizontais); fundação de 4 linhas, mesma porta 8 px e chaminé sempre à direita nas três. 	ower0 32×48 (escada de gravetos), 	ower1 32×64 (escada de tábuas), 	ower2 32×64 (porta, sem bandeira). Só visual: a área ocupada (BTYPES w/h) não mudou, então a casa de pedra passa meio ladrilho de cada lado. HOUSE_PNG (janelas acesas à noite + boca da chaminé) e TOWER_PLAT = [56, 78, 72] remedidos nas artes novas. Torres mais largas que 2 ladrilhos foram estreitadas apagando colunas repetidas do meio (
+arrow.py, scratchpad).
 
 - **v0.5–v0.15** (antes deste arquivo): ver `git log` e o `CHANGELOG` no `game.js` — colisões, portão, cartas roguelike, comida diária, lobo arqueiro (ondas 6-10), moradia, modo DEV + robô, árvores/pedras em PNG.
 - **v0.16/v0.17** (outra sessão): PNG de casas, armazéns, torres, cercas, bestas; torre/cerca em 3 níveis; lagos em pixel art com água seguindo o desenho.
