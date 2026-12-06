@@ -19,6 +19,8 @@ Feito só com HTML5, CSS3, JavaScript puro e Canvas 2D, sem bibliotecas nem buil
 - **Comida:** a cada amanhecer cada porquinho come 1 comida (3 no total). Faltando comida, eles acordam fracos.
 - **Os lobos já atacam na primeira noite** (1 lobo) e as ondas crescem a cada noite. Eles chegam pelas **4 trilhas** (oeste, leste, norte e sul).
 - **Névoa:** à noite a floresta fica coberta de névoa. Os lobos só aparecem quando entram na **luz de uma torre** (o alcance inteiro dela), e a torre só atira no que enxerga.
+- **Prioridade de obra:** selecione uma construção (obra, melhoria ou estrago) e clique em **☆ Prioridade**: os porquinhos com Construção/Reparação fazem essa antes das outras (ex.: reerguer a torre antes do poço). Aparece uma ★ no mapa.
+- **Armazém de comida cheio:** a horta madura espera; ninguém colhe até sobrar espaço.
 - **Lobos caçam os porquinhos:** vão direto à casa ou torre onde um porquinho está. O lobo comum só morde cerca, portão ou casa que fecha o caminho até lá; o lobo arqueiro atira de longe na torre ou casa assim que ela entra no alcance.
 - **Sem briga corpo a corpo:** os porquinhos não lutam com os lobos. Quando um lobo chega perto, o porquinho larga o que carrega e **foge** (para uma casa longe do lobo, se der). Defender é só de cima das torres.
 - **Começo do ataque:** quem estiver carregando madeira ou pedra larga a carga no chão (vira monte) e vai para a sua tarefa da noite. **Onda vencida:** todos descem das torres e vão dormir até amanhecer.

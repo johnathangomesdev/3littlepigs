@@ -23,8 +23,14 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.36 · 06/12/2026';
+const GAME_VERSION = 'v0.37 · 06/12/2026';
 const CHANGELOG = [
+  { v: 'v0.37', d: '06/12/2026', items: [
+    'Botão ☆ Prioridade nas construções (obra, melhoria ou reparo): quem constrói/repara faz essa primeiro (marca ★ no mapa)',
+    'Horta madura com o armazém de comida cheio fica esperando a colheita (não se perde)',
+    'Robô (DEV): controla os recursos — com a comida em 80% do armazém para de colher e vai buscar madeira/pedra; estoque de madeira ou pedra cheio troca para o outro',
+    'Robô (DEV): torre nova ou que caiu é construída com prioridade',
+  ] },
   { v: 'v0.36', d: '06/12/2026', items: [
     'Lobos vão atrás da casa ou torre onde está o porquinho: não param mais na primeira construção que aparece no caminho',
     'Lobo comum só derruba cerca, portão ou casa quando ela fecha o caminho até os porquinhos (a primeira do caminho)',
@@ -1719,7 +1725,7 @@ class Pig {
     this.repairDebt += amt / HP_PER_WOOD; while (this.repairDebt >= 1 && G.res.wood > 0) { G.res.wood--; this.repairDebt--; }
     if (this.tick(dt, 0.5)) { SFX.play('hammer', b.cx, b.cy); spark(this.x + this.dir * 14, this.y - 6, '#ffe08a'); }
     if (b.ruined && b.hp >= b.maxHp * 0.4) restoreHouse(b);
-    if (b.hp >= b.maxHp) { b.urgent = false; this.finishJob(); }
+    if (b.hp >= b.maxHp) { b.urgent = false; if (!b.upg) b.prio = false; this.finishJob(); }
   }
   jobDefend(dt, j) {
     const t = j.target;
@@ -2240,7 +2246,7 @@ function removeBuilding(b) {
   if (G.selected === b) Actions.deselect();
 }
 function completeBuilding(b) {
-  b.complete = true; b.hp = b.maxHp; if (b.bt.blocks) pushEntitiesOff(b);
+  b.complete = true; b.hp = b.maxHp; b.prio = false; if (b.bt.blocks) pushEntitiesOff(b);
   for (let i = 0; i < 10; i++) spark(b.cx + rnd(-b.w * 14, b.w * 14), b.bottom - rnd(0, 30), '#ffe08a');
   SFX.play('build'); UI.toast(`${b.name} concluída!`, 'good');
   if (b.type === 'house') { World.noBuild[World.idx(b.door.x, b.door.y)] = 1; assignHome(b); }
@@ -2316,7 +2322,7 @@ function applyUpgrade(b) {
   const d = b.upg.def; b.upg = null;
   if (b.type === 'house') { b.style = d.to; b.name = HOUSE_STYLES[d.to].name; b.maxHp = HOUSE_STYLES[d.to].hp; b.cost = HOUSE_STYLES[d.to].cost; }
   else { b.lv = (b.lv || 0) + 1; b.tier = b.lv >= 2 ? 1 : 0; b.name = d.name; b.maxHp = d.hp; }
-  b.hp = b.maxHp; b.urgent = false;
+  b.hp = b.maxHp; b.urgent = false; b.prio = false;
   for (let i = 0; i < 12; i++) spark(b.cx + rnd(-b.w * 14, b.w * 14), b.bottom - rnd(0, 40), i % 2 ? '#c9ced6' : '#ffe08a');
   SFX.play('build'); UI.toast(`Melhoria pronta: ${b.name}!`, 'good');
 }
@@ -2402,7 +2408,7 @@ const Tasks = {
       // montes no chão primeiro (ver find); depois árvores/pedras inteiras para derrubar
       case 'wood': return G.res.wood >= capOf('wood') ? [] : [...G.piles.filter(p => p.type === 'wood'), ...G.nodes.filter(n => n.kind === 'tree' && n.amount > 0)];
       case 'stone': return G.res.stone >= capOf('stone') ? [] : [...G.piles.filter(p => p.type === 'stone'), ...G.nodes.filter(n => n.kind === 'rock' && n.amount > 0)];
-      case 'farm': return G.buildings.filter(b => b.type === 'farm' && farmNeed(b));
+      case 'farm': return G.buildings.filter(b => b.type === 'farm' && farmNeed(b) && !(farmNeed(b) === 'harvest' && G.res.food >= capOf('food')));
     }
     return [];
   },
@@ -2428,6 +2434,7 @@ const Tasks = {
         if ((pig.unreach.get(t.id) || 0) > G.time) continue;
         let score = pr * 100000 - dist(pig.x, pig.y, t.cx, t.cy);
         if (type === 'repair') score += (t.urgent ? 50000 : 0) + (1 - t.hp / t.maxHp) * 400;
+        if ((type === 'build' || type === 'repair') && t.prio) score += 150000;   // obra com Prioridade (botão no painel): passa na frente
         if (type === 'wood' || type === 'stone') score -= G.res[type] * 5 * (type === 'stone' ? 2 : 1);   // prefere o recurso mais escasso
         if (type === 'wood' && t.cut) score += 60000;                       // árvore marcada para abrir caminho
         if (t.kind === 'pile') score += 250;                                 // monte no chão: um pouco preferido a derrubar outra (sem passar na frente de outras tarefas)
@@ -2823,6 +2830,8 @@ const Actions = {
     UI.dirty();
   },
   urgent(b) { b.urgent = !b.urgent; if (b.urgent) UI.toast(`Reparo de ${b.name} marcado como urgente.`, 'good'); UI.dirty(); },
+  // Prioridade: quem constrói/repara faz esta obra (construção, melhoria ou reparo) antes das outras
+  prio(b) { b.prio = !b.prio; UI.toast(b.prio ? `${b.name}: obra com prioridade.` : `${b.name}: prioridade retirada.`, b.prio ? 'good' : ''); UI.dirty(); },
   demolish(b) {
     if (b.occupants.length) { UI.toast('Tem porquinho dentro da casa!', 'bad'); return; }
     const frac = b.complete ? 0.5 : 1; let back = [];
@@ -3211,6 +3220,7 @@ const R = {
     else if (sel && (sel.kind === 'tree' || sel.kind === 'rock')) { g.strokeStyle = '#ffd55a'; g.lineWidth = 2; g.strokeRect(sel.tx * TILE + 1, sel.ty * TILE + 1, TILE - 2, TILE - 2); }
     // barras de vida
     for (const b of G.buildings) if (b.complete && b.bt.attackable && (b.hp < b.maxHp || b === sel)) { const top = b.ty * TILE - ({ house: 60, tower: 70, fence: 16, gate: 16 }[b.type] || 0); this.bar(b.cx, top, Math.min(60, b.w * 26), b.hp / b.maxHp); if (b.urgent) this.bubble(b.cx + 36, top + 8, '!', '#ff8a5a'); }
+    for (const b of G.buildings) if (b.prio && !b.removed) { const top = b.ty * TILE - ({ house: 60, tower: 70, fence: 16, gate: 16, storage: 36 }[b.type] || 0); this.bubble(b.cx - 36, top + 8, '★', '#ffd34a'); }
     for (const b of G.buildings) if (b.upg) {
       const top = b.ty * TILE - ({ house: 60, tower: 70, fence: 16, gate: 16, storage: 36 }[b.type] || 0) - 10;
       g.strokeStyle = '#c9ced6'; g.setLineDash([4, 3]); g.lineWidth = 1.5; g.strokeRect(b.tx * TILE + 1, b.ty * TILE + 1, b.w * TILE - 2, b.h * TILE - 2); g.setLineDash([]);
@@ -3288,6 +3298,7 @@ const UI = {
       case 'unequip': if (G.selected) Actions.unequip(G.selected); break;
 
       case 'urgent': if (G.selected) Actions.urgent(G.selected); break;
+      case 'bprio': if (G.selected) Actions.prio(G.selected); break;
       case 'upgrade': if (G.selected) Actions.upgrade(G.selected, d.all === '1'); break;
       case 'demolish': if (G.selected) Actions.demolish(G.selected); break;
 
@@ -3515,7 +3526,7 @@ const UI = {
       return `<h2><img src="${ICON[b.bt.icon]}" width="26" height="26" alt="">${b.name} ${close}</h2>
         ${b.complete && b.bt.attackable ? this.hpBar(frac) + `<div class="muted">Vida ${Math.ceil(b.hp)}/${b.maxHp}</div>` : (!b.complete ? this.hpBar(frac, 'prog') : '')}
         <div class="kv"><span>Estado</span><b>${state}</b></div>${BLD_TIERS[b.type] ? `<div class="kv"><span>Nível</span><b>${(b.lv || 0) + 1}/3 · ${TIER_MAT[b.lv || 0]}</b></div>` : ''}${extra}${upHtml}
-        <div class="btnrow">${canRepair ? `<button class="btn sm ${b.urgent ? 'on' : ''}" data-act="urgent">${b.urgent ? 'Reparo urgente ✓' : 'Reparar (prioridade)'}</button>` : ''}
+        <div class="btnrow">${!b.complete || b.upg || canRepair ? `<button class="btn sm ${b.prio ? 'on' : ''}" data-act="bprio" title="Porquinhos com Construção/Reparação fazem esta obra antes das outras">${b.prio ? '★ Prioridade ✓' : '☆ Prioridade'}</button>` : ''}
         <button class="btn sm red" data-act="demolish">${b.complete ? 'Demolir' : 'Cancelar obra'}</button></div>
         ${canRepair ? `<p class="muted">Reparar gasta 1 madeira a cada ${HP_PER_WOOD} de vida. Porquinhos com <b>Reparação</b> cuidam disso, inclusive à noite.</p>` : ''}`;
     }
@@ -3633,6 +3644,7 @@ const Bot = {
     const pigs = this.alive(), armed = this.list('tower').filter(t => t.complete && t.crossbow).length;
     const hungry = G.res.food < foodNeed() * 2 + 2, farms = this.list('farm').filter(f => f.complete).length;
     const wantStone = this.wantRes() === 'stone';
+    const full = k => G.res[k] >= capOf(k) - 3, foodFull = G.res.food >= capOf('food') * 0.8;   // 80% do armazém de comida: chega de colher
     // quantos defensores: um por torre armada (pelo menos o Valente)
     const defenders = Math.max(1, Math.min(pigs.length, armed));
     const order = [...pigs].sort((a, b) => ({ fighter: 0, builder: 1, farmer: 2 }[this.role(a)] - { fighter: 0, builder: 1, farmer: 2 }[this.role(b)]));
@@ -3643,6 +3655,10 @@ const Bot = {
               : { build: 1, repair: 1, wood: 2, stone: 2, farm: farms ? 3 : 0 };
       if (wantStone) { P.stone = 3; P.wood = 1; } else if (!wantStone && r !== 'farmer') { P.wood = 3; }
       if (hungry && farms) { P.farm = r === 'farmer' ? 3 : 2; }
+      // gerenciamento de recursos: estoque cheio (ou quase) → ninguém insiste nele; o Esperto vai buscar o que falta
+      if (foodFull && !hungry) { P.farm = r === 'farmer' && farms ? 1 : 0; if (r === 'farmer') { P[wantStone ? 'stone' : 'wood'] = 3; P.build = 2; } }
+      if (full('wood')) { P.wood = 0; if (!full('stone')) P.stone = Math.max(P.stone, 3); }
+      if (full('stone')) { P.stone = 0; if (!full('wood')) P.wood = Math.max(P.wood, 3); }
       if (pigs.length === 1) Object.assign(P, { build: 3, repair: 3, wood: 2, stone: 2, farm: farms ? 2 : 0 });
       P.defend = def;
       if (this.cutting && r !== 'farmer') P.wood = 3;                                   // abrindo caminho até as pedras
@@ -3689,6 +3705,7 @@ const Bot = {
     if (!s) return false;
     const sel = G.selected, pan = UI.panel;
     Build.begin('tower'); Build.pending = [s]; Build.confirm(); Build.cancel();
+    const nb = G.buildings.find(b => b.type === 'tower' && !b.removed && b.tx === s.tx && b.ty === s.ty); if (nb && !nb.complete) nb.prio = true;
     if (sel && !sel.dead && !sel.removed) G.selected = sel; UI.panel = pan; UI.dirty();
     return true;
   },
