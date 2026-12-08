@@ -354,6 +354,9 @@ const NODE_AMOUNT = { tree: 10, rock: 20 };   // recursos acabam: árvore/pedra 
 // Coleta: o porquinho bate até derrubar a árvore / quebrar a pedra inteira (golpes = recurso × FELL_HITS);
 // tudo cai no chão em montes de até PILE_SIZE e os porquinhos recolhem e levam ao armazém.
 const FELL_HITS = 0.6, PILE_SIZE = 5;
+// v0.63: a colheita cai no chão em montes (como madeira/pedra) e é levada ao armazém; cenoura/palha são leves: cabe CROP_CARRY por viagem (o dobro com carrinho)
+const CROP_PILE = 12, CROP_CARRY = 12;
+const isCrop = t => t === 'food' || t === 'straw';
 const CAMP = { tx: 31, ty: 21, w: 2, h: 2 };  // fogueira do acampamento (ponto de entrega e abrigo improvisado)
 const GUARD = { dmg: 9, rate: 0.9, reach: 26, sight: 330, leash: 420 };   // (sem uso desde a v0.34: porquinho não luta corpo a corpo)
 const FLEE_HOME = 11;
@@ -1788,7 +1791,7 @@ class Pile {
   get rect() { return { x: this.tx, y: this.ty, w: 1, h: 1 }; }
   get cx() { return tc(this.tx); }
   get cy() { return tc(this.ty); }
-  get name() { return this.type === 'wood' ? 'Madeira no chão' : 'Pedras no chão'; }
+  get name() { return this.type === 'wood' ? 'Madeira no chão' : this.type === 'stone' ? 'Pedras no chão' : this.type === 'food' ? 'Cenouras no chão' : 'Palha no chão'; }
 }
 function pileAt(x, y) { return G.piles.find(p => !p.removed && p.tx === x && p.ty === y) || null; }
 function removePile(p) { p.removed = true; p.reservedBy = null; G.piles = G.piles.filter(o => o !== p); }
@@ -1806,6 +1809,21 @@ function fellNode(n) {
     const p = new Pile(type, x, y, a); G.piles.push(p); out.push(p);
   }
   if (left > 0 && out.length) out[0].amount += left;   // sem lugar livre: fica tudo no primeiro monte
+  return out;
+}
+// Colheita: cenouras/palha caem em montes no chão da horta (e em volta, se precisar)
+function dropCrop(f, type, amount) {
+  let left = amount; const out = [], spots = [];
+  for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) spots.push([f.tx + i, f.ty + j]);
+  for (let j = -1; j <= f.h; j++) for (let i = -1; i <= f.w; i++) if (i < 0 || j < 0 || i >= f.w || j >= f.h) spots.push([f.tx + i, f.ty + j]);
+  for (const [x, y] of spots) {
+    if (left <= 0) break;
+    if (!World.inb(x, y) || pigCost(x, y) === Infinity) continue;
+    const o = pileAt(x, y);
+    if (o) { if (o.type !== type || o.amount >= CROP_PILE) continue; const a = Math.min(CROP_PILE - o.amount, left); o.amount += a; left -= a; continue; }
+    const a = Math.min(CROP_PILE, left); left -= a; const p = new Pile(type, x, y, a); G.piles.push(p); out.push(p);
+  }
+  if (left > 0) { const p = out[0] || new Pile(type, f.tx, f.ty, 0); if (!out.length) { G.piles.push(p); out.push(p); } p.amount += left; }
   return out;
 }
 
@@ -1846,7 +1864,7 @@ class Pig {
     if (this.dead) return;
     this.hurtT = Math.max(0, this.hurtT - dt); this.atkCool -= dt; this.attackFx = Math.max(0, this.attackFx - dt); this.movingT -= dt; this.animT += dt;
     this.blinkT -= dt; if (this.blinkT < -0.12) this.blinkT = 2 + Math.random() * 3;
-    if (this.cart) { const keep = this.job && (this.job.type === 'wood' || this.job.type === 'stone' || this.job.type === 'deliver') && !this.inHouse && !this.onTower; this.cartIdle = keep ? 0 : (this.cartIdle || 0) + dt; if (this.cartIdle > CART.park || this.inHouse || this.onTower) this.parkCart(); }
+    if (this.cart) { const keep = this.job && (this.job.type === 'wood' || this.job.type === 'stone' || this.job.type === 'deliver' || (this.job.type === 'farm' && this.job.target && this.job.target.kind === 'pile')) && !this.inHouse && !this.onTower; this.cartIdle = keep ? 0 : (this.cartIdle || 0) + dt; if (this.cartIdle > CART.park || this.inHouse || this.onTower) this.parkCart(); }
     if (this.inHouse) return this.updateHouse(dt);
     if (this.onTower) return this.updateTower(dt);
     if (this.hp < this.maxHp * 0.35 && !(this.job && (this.job.type === 'home' || this.job.type === 'camp' || this.job.type === 'flee'))) { this.abortJob(); this.goHome(true); }
@@ -1869,14 +1887,14 @@ class Pig {
     if (night) return this.goHome(false);                                        // noite sem tarefa → abrigo
     this.startIdle();
   }
-  capNow() { return this.carryCap + (this.cart ? CART.cap - CARRY_CAP : 0); }
+  capNow(t) { return isCrop(t) ? CROP_CARRY * (this.cart ? 2 : 1) : this.carryCap + (this.cart ? CART.cap - CARRY_CAP : 0); }
   // devolve o carrinho ao armazém (fica parado ao lado dele)
   parkCart() { const c = this.cart; if (!c) return; this.cart = null; c.holder = null; c.res = null; const st = G.buildings.filter(b => b.type === 'storage' && b.complete && !b.removed).sort((a, b) => dist(this.x, this.y, a.cx, a.cy) - dist(this.x, this.y, b.cx, b.cy))[0]; if (st) c.storage = st; }
   // carrinho livre num armazém perto (até 12 ladrilhos), reservado para este porquinho
   freeCart() { let best = null, bd = 12 * TILE; for (const c of G.carts || []) { if (c.holder || (c.res && c.res !== this && !c.res.dead)) continue; const st = homeOfCart(c); if (!st) continue; const d = dist(this.x, this.y, st.cx, st.cy); if (d < bd) { bd = d; best = c; } } return best; }
   startJob(c) {
     this.job = { type: c.type, target: c.target, step: 'go', hitT: 0.6, prog: 0, rethink: 2, post: c.post, chaseT: 0 };
-    if ((c.type === 'wood' || c.type === 'stone') && !this.cart && !this.carry.amount) { const k = this.freeCart(); if (k) { k.res = this; this.job.cart = k; } }
+    if ((c.type === 'wood' || c.type === 'stone' || (c.type === 'farm' && c.target && c.target.kind === 'pile')) && !this.cart && !this.carry.amount) { const k = this.freeCart(); if (k) { k.res = this; this.job.cart = k; } }
     if (c.target && c.type !== 'guard') c.target.reservedBy = this;
   }
   release() {
@@ -1895,7 +1913,7 @@ class Pig {
       case 'defend': return this.jobDefend(dt, j);
       case 'guard': return this.jobGuard(dt, j);
       case 'wood': case 'stone': return this.jobGather(dt, j);
-      case 'farm': return this.jobFarm(dt, j);
+      case 'farm': return j.target && j.target.kind === 'pile' ? this.jobGather(dt, j) : this.jobFarm(dt, j);
       case 'deliver': return this.jobDeliver(dt, j);
       case 'home': return this.jobHome(dt, j);
       case 'camp': return this.jobCamp(dt, j);
@@ -2074,12 +2092,12 @@ class Pig {
     if (this.carry.amount > 0 && this.carry.type !== p.type) { this.release(); this.job = null; this.startDeliver(); return; }
     this.state = 'GATHERING'; this.face(p.cx);
     j.prog += dt * this.tr('gather'); if (j.prog < 0.5) return;
-    const take = Math.min(Math.max(0, this.capNow() - this.carry.amount), p.amount);
+    const take = Math.min(Math.max(0, this.capNow(p.type) - this.carry.amount), p.amount);
     p.amount -= take; this.carry.type = p.type; this.carry.amount += take;
-    SFX.play(p.type === 'wood' ? 'chop' : 'pick', p.cx, p.cy); dust(p.cx, p.cy + 6);
+    SFX.play(p.type === 'wood' ? 'chop' : p.type === 'stone' ? 'pick' : 'farm', p.cx, p.cy); dust(p.cx, p.cy + 6);
     if (p.amount <= 0) removePile(p);
     this.release(); this.job = null; this.path = [];
-    if (this.carry.amount < this.capNow()) {
+    if (this.carry.amount < this.capNow(this.carry.type)) {
       const q = G.piles.find(o => o.type === this.carry.type && (!o.reservedBy || o.reservedBy === this || o.reservedBy.dead) && dist(o.cx, o.cy, this.x, this.y) <= 2.6 * TILE);
       if (q && this.pathTo({ rect: q.rect, inside: true })) return this.startJob({ type: j.type, target: q });
     }
@@ -2110,7 +2128,14 @@ class Pig {
     if (j.prog < dur) return;
     if (need === 'plant') { f.stage = 'growing'; f.growth = 0; f.dry = false; f.everPlanted = true; f.dryT = rnd(...FARM_WET_MIN); this.finishJob(); }
     else if (need === 'water') { f.dry = false; f.dryT = rnd(...FARM_WET_MIN); for (let i = 0; i < 6; i++) spark(f.cx + rnd(-20, 20), f.cy + rnd(-20, 20), '#7fc4ff'); this.finishJob(); }
-    else { f.stage = 'empty'; f.growth = 0; this.carry = f.crop === 'straw' ? { type: 'straw', amount: STRAW_HARVEST } : { type: 'food', amount: FOOD_HARVEST }; this.release(); this.job = null; this.startDeliver(); }
+    else {   // colheu: cai no chão em montes e quem colheu já começa a recolher (como a árvore derrubada)
+      f.stage = 'empty'; f.growth = 0;
+      const type = f.crop === 'straw' ? 'straw' : 'food', piles = dropCrop(f, type, type === 'straw' ? STRAW_HARVEST : FOOD_HARVEST);
+      floatText(f.cx, f.ty * TILE - 6, type === 'straw' ? 'Palha colhida!' : 'Cenouras colhidas!', '#ffe08a', 11);
+      this.release(); this.job = null; this.path = [];
+      const p = piles.sort((a, b) => dist(this.x, this.y, a.cx, a.cy) - dist(this.x, this.y, b.cx, b.cy))[0];
+      if (p && this.pathTo({ rect: p.rect, inside: true })) this.startJob({ type: 'farm', target: p }); else this.thinkT = 0.05;
+    }
   }
   startDeliver() {
     // leva ao ponto de entrega mais perto (fogueira ou armazém)
@@ -2273,7 +2298,7 @@ class Pig {
       case 'flee': return j.target ? 'Fugindo do lobo para casa' : 'Fugindo do lobo';
       case 'wood': return t && t.kind === 'pile' ? (j.step === 'go' ? 'Indo buscar madeira no chão' : 'Juntando madeira') : j.step === 'go' ? 'Indo cortar uma árvore' : 'Derrubando a árvore';
       case 'stone': return t && t.kind === 'pile' ? (j.step === 'go' ? 'Indo buscar pedras no chão' : 'Juntando pedras') : j.step === 'go' ? 'Indo quebrar uma pedra' : 'Quebrando a pedra';
-      case 'farm': { const a = j.action || farmNeed(t); return j.step === 'go' ? 'Indo para a horta' : (a === 'plant' ? 'Plantando sementes' : a === 'water' ? 'Regando a horta' : 'Colhendo'); }
+      case 'farm': { if (t && t.kind === 'pile') return j.step === 'go' ? `Indo buscar ${t.type === 'food' ? 'cenouras' : 'palha'} no chão` : `Juntando ${t.type === 'food' ? 'cenouras' : 'palha'}`; const a = j.action || farmNeed(t); return j.step === 'go' ? 'Indo para a horta' : (a === 'plant' ? 'Plantando sementes' : a === 'water' ? 'Regando a horta' : 'Colhendo'); }
       case 'deliver': return `Levando ${this.carry.amount} ${RES_NAMES[this.carry.type] || ''} ao armazém`;
       case 'home': return j.injured ? 'Indo se tratar em casa' : 'Voltando para casa';
       case 'idle': return 'Sem tarefas disponíveis';
@@ -2707,7 +2732,7 @@ const Tasks = {
       // montes no chão primeiro (ver find); depois árvores/pedras inteiras para derrubar
       case 'wood': return G.res.wood >= capOf('wood') ? G.nodes.filter(n => n.kind === 'tree' && n.amount > 0 && n.cut) : [...G.piles.filter(p => p.type === 'wood'), ...G.nodes.filter(n => n.kind === 'tree' && n.amount > 0)];
       case 'stone': return G.res.stone >= capOf('stone') ? G.nodes.filter(n => n.kind === 'rock' && n.amount > 0 && n.cut) : [...G.piles.filter(p => p.type === 'stone'), ...G.nodes.filter(n => n.kind === 'rock' && n.amount > 0)];
-      case 'farm': return G.buildings.filter(b => b.type === 'farm' && farmNeed(b) && !(farmNeed(b) === 'harvest' && G.res[b.crop || 'food'] >= capOf(b.crop || 'food')));
+      case 'farm': return [...G.piles.filter(p => isCrop(p.type) && G.res[p.type] < capOf(p.type)), ...G.buildings.filter(b => b.type === 'farm' && farmNeed(b) && !(farmNeed(b) === 'harvest' && G.res[b.crop || 'food'] >= capOf(b.crop || 'food')))];
     }
     return [];
   },
@@ -3368,6 +3393,15 @@ const R = {
   drawPile(p) {
     const g = this.g, n = p.amount >= 5 ? 3 : p.amount >= 3 ? 2 : 1;
     g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(p.cx, p.cy + 12, 13, 4, 0, 0, 7); g.fill();
+    if (isCrop(p.type)) {   // colheita no chão: cenouras (ícone) ou feixes de palha, 1 a 3 conforme o tamanho do monte
+      const k = p.amount >= 8 ? 3 : p.amount >= 4 ? 2 : 1, off = [[0, 0], [-8, -3], [8, -2]];
+      for (let i = k - 1; i >= 0; i--) {
+        const [ox, oy] = off[i], x = p.cx + ox, y = p.cy + 13 + oy;
+        if (p.type === 'straw' && imgReady('sheaf')) drawSpr(g, sprite('sheaf', () => ({ cv: PROP_IMG.sheaf, ax: PROP_IMG.sheaf.naturalWidth / 2, ay: PROP_IMG.sheaf.naturalHeight - 1 })), x, y, (i + p.seed) % 2 === 1);
+        else drawSpr(g, iconSpr(p.type), x, y - 10, false, 1.2);
+      }
+      return;
+    }
     drawSpr(g, sprite(`pile|${p.type}|${n}|${p.seed}`, () => p.type === 'wood' ? mk(artGroundLogs(n, p.seed), 9, 11) : mk(artGroundStones(n, p.seed), 8, 9)), p.cx, p.cy + 13);
   },
   drawFarm(b) {
