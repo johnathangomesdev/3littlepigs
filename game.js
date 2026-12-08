@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.48 · 06/12/2026';
+const GAME_VERSION = 'v0.49 · 08/12/2026';
 const CHANGELOG = [
+  { v: 'v0.49', d: '08/12/2026', items: [
+    'Toda construção de pedra usa a pedra da torre de pedra (mesmas cores e mesmos blocos): casa de tijolos, armazém de pedra, muro de pedra, portão de pedra, poço e caminho de pedra',
+    'Armazém de pedra com colunas de pedra mais largas',
+  ] },
   { v: 'v0.48', d: '06/12/2026', items: [
     'Cada lobo tem vida e dano fixos (os do seu tipo) em todas as ondas: o que aumenta é a quantidade de lobos',
     'Ondas com mais lobos para compensar: 1, 3, 5, 10, 18, 16, 24, 30, 38, 59 e, na 11ª, 50 lobos + 2 Lobos Alfa',
@@ -869,7 +873,7 @@ function artRuins(style) {
 }
 
 // ---------- Pedra (melhorias) ----------
-const STONE = { mortar: '#5d616c', d: '#7d828e', m: '#959aa6', l: '#b3b8c2', top: '#c9ced6' };
+const STONE = { mortar: '#575a66', d: '#787b88', m: '#a1a2ab', l: '#a1a2ab', top: '#d4d4d7' };   // v0.49: paleta da parede da torre de pedra (tower2.png)
 // alvenaria: blocos desencontrados com argamassa
 const masonry = (oy = 0) => (x, y) => { const yy = y - oy, row = Math.floor(yy / 4); if (yy % 4 === 3 || (x + (row % 2) * 3) % 6 === 5) return STONE.mortar; return hash2(Math.floor((x + (row % 2) * 3) / 6), row, 3) < 0.35 ? STONE.d : (yy % 4 === 0 ? STONE.l : STONE.m); };
 function artStoneTower(dmg) {
@@ -3230,7 +3234,7 @@ const R = {
   drawRoad(b) {
     const g = this.g, X = b.tx * TILE, Y = b.ty * TILE, lv = b.lv || 0, nb = (dx, dy) => { const o = buildingAt(b.tx + dx, b.ty + dy); return !!(o && o.type === 'road' && !o.removed); };
     const N = nb(0, -1), S = nb(0, 1), W = nb(-1, 0), E = nb(1, 0), vert = (N || S) && !(W || E);
-    const PAL = [{ edge: '#6e4a2a', base: '#a8794a', a: '#8c6238', b: '#c49562' }, { edge: '#4e3018', base: '#b5814a', a: '#6b4423', b: '#d3a26a' }, { edge: '#3f434c', base: '#5d616b', a: '#a3a8b2', b: '#c9cdd5' }][lv];
+    const PAL = [{ edge: '#6e4a2a', base: '#a8794a', a: '#8c6238', b: '#c49562' }, { edge: '#4e3018', base: '#b5814a', a: '#6b4423', b: '#d3a26a' }, { edge: '#363840', base: '#575a66', a: '#a1a2ab', b: '#d4d4d7' }][lv];
     const x0 = X + (W ? 0 : 4), x1 = X + TILE - (E ? 0 : 4), y0 = Y + (N ? 0 : 4), y1 = Y + TILE - (S ? 0 : 4);
     if (!b.complete) g.globalAlpha = 0.5;
     g.fillStyle = PAL.edge; g.fillRect(x0, y0, x1 - x0, y1 - y0);
