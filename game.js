@@ -23,8 +23,13 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.58 · 08/12/2026';
+const GAME_VERSION = 'v0.59 · 08/12/2026';
 const CHANGELOG = [
+  { v: 'v0.59', d: '08/12/2026', items: [
+    'Horta virou plantação de trigo (sprite forge): canteiro, brotos, trigo verde e trigo dourado maduro, mais as versões secas',
+    'Ao colher, o porquinho leva um feixe de palha na cabeça',
+    'Relógio (sol e lua no céu, hora, dia e período) foi para o cartão ao lado do medalhão; porquinhos, bestas e catapultas foram para junto dos recursos na faixa central',
+  ] },
   { v: 'v0.58', d: '08/12/2026', items: [
     'Porquinhos e Prioridades viraram abas da barra de baixo, junto de Casas, Produção, Defesa e Caminhos: abrem o painel e a barra mostra os retratos (clique seleciona o porquinho)',
   ] },
@@ -579,7 +584,7 @@ function mk(A, ax, ay, outline, flash) { return { cv: A.render(outline === undef
 // Sprites prontos em PNG (assets/props, gerados com o agent-sprite-forge): âncora = centro do pé (última linha antes do contorno).
 // Enquanto a imagem não carrega, propSpr devolve null e o jogo usa o desenho procedural antigo.
 const PROP_IMG = {};
-for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
+for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
 for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2', 'well',
   'fence_sticks', 'fence_wood', 'fence_stone', 'gate_sticks', 'gate', 'gate_stone', 'farm']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
 // Lagos: forma sorteada a cada partida e desenhada com o autotile de água (assets/ground/water.png: Wang de cantos,
@@ -3466,6 +3471,7 @@ const R = {
     if (p.carry.amount > 0 && p.carry.type) {
       const t = p.carry.type;
       if (t === 'wood' || t === 'stone') drawSpr(g, sprite(`pile|${t}|1|0`, () => t === 'wood' ? mk(artGroundLogs(1, 0), 9, 11) : mk(artGroundStones(1, 0), 8, 9)), x, y - 32, p.dir < 0);
+      else if (t === 'food' && p.carry.straw && imgReady('sheaf')) drawSpr(g, sprite('sheaf', () => ({ cv: PROP_IMG.sheaf, ax: PROP_IMG.sheaf.naturalWidth / 2, ay: PROP_IMG.sheaf.naturalHeight - 1 })), x, y - 30, p.dir < 0);   // colheita do trigo: feixe de palha
       else drawSpr(g, iconSpr(t), x, y - 40, false, 1.2);
     }
     if (p.job && p.job.type === 'camp' && p.state === 'SLEEPING') { g.fillStyle = '#e8f0ff'; g.font = 'bold 10px Trebuchet MS'; const k = (this.t * 0.8 + p.id * 0.3) % 1; g.globalAlpha = 1 - k; g.fillText('z', x + 8 + k * 6, y - 30 - k * 14); g.globalAlpha = 1; }

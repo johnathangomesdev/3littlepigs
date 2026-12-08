@@ -1,0 +1,6 @@
+Pixel art game asset sheet, top-down view (same camera as the reference: a square farm plot seen from above), flat solid magenta #FF00FF background, very dark outline #24151c, crisp pixel art, hard edges, no anti-aliasing, no gradients, no text, no labels, no cast shadows. ONE row of 5 separate pieces with wide magenta gaps; nothing touches another piece or the image edge. The first 4 pieces are SQUARE plots of exactly the same size, like the reference (a square of tilled brown soil with horizontal furrow rows and a thin light wooden frame border #d1a473 / #b08054 with small dark corner posts).
+ 1) empty plot: just tilled soil, dark furrows #542a14 and ridges #7c4224, a few seed dots;
+ 2) the same plot with small green WHEAT sprouts: 4 rows of tiny pale-green blades #b0df41 #7cc025;
+ 3) the same plot with tall young GREEN wheat: dense rows of green stalks #7cc025 #4aaa12 #556115 covering most of the soil, no ears yet;
+ 4) the same plot with RIPE GOLDEN WHEAT ready to harvest: dense rows of golden straw stalks #e8b23a #f9d26a #c9862a with heavy drooping wheat ears, a warm golden field like a hay field, soil only visible between rows;
+ 5) a small STRAW / WHEAT SHEAF bundle: golden stalks tied in the middle with a twine band, ears fanning out at the top, about one quarter the size of a plot, seen from the front so a little pig can carry it on its head.

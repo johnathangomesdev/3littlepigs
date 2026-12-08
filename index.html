@@ -13,23 +13,25 @@
   <!-- HUD: canto superior esquerdo (medalhão do porquinho + exército) -->
   <div id="hud-tl">
     <button id="medal" data-act="panel" data-p="pigs" title="Porquinhos"><img id="medal-img" alt=""></button>
-    <div id="tl-stats" class="pill">
-      <div class="res" title="Porquinhos vivos"><img data-icon="pig" alt=""><span id="r-pigs">3</span></div>
-      <div class="res" title="Bestas guardadas"><img data-icon="xbow" alt=""><span id="r-xbow">1</span></div>
-      <div class="res" title="Catapultas guardadas"><img data-icon="cata" alt=""><span id="r-cata">0</span></div>
+    <!-- relógio: sol/lua no céu, hora e dia -->
+    <div id="tl-stats" class="pill" title="Relógio da vila">
+      <canvas id="sky" width="64" height="28"></canvas>
+      <div class="clock-txt"><b id="c-time">07:00</b><small>Dia <span id="c-day">1</span> · <span id="c-period">Manhã</span></small></div>
     </div>
   </div>
 
-  <!-- HUD: faixa central (vila, recursos, relógio e onda) -->
+  <!-- HUD: faixa central (vila, recursos, porquinhos/armas e onda) -->
   <header id="topbar" class="parch">
-    <div id="village"><b>Vila dos Porquinhos</b><small>Dia <span id="c-day">1</span> · <span id="c-period">Manhã</span></small></div>
+    <div id="village"><b>Vila dos Porquinhos</b><small>Clareira da floresta</small></div>
     <div class="sep"></div>
     <div class="res" title="Madeira"><img data-icon="wood" alt=""><span id="r-wood">0</span></div>
     <div class="res" title="Pedra"><img data-icon="stone" alt=""><span id="r-stone">0</span></div>
     <div class="res" title="Comida"><img data-icon="food" alt=""><span id="r-food">0</span></div>
     <div class="res" title="Palha"><img data-icon="straw" alt=""><span id="r-straw">0</span></div>
     <div class="sep"></div>
-    <div id="clockbox" title="Relógio da vila"><canvas id="sky" width="64" height="28"></canvas><b id="c-time">07:00</b></div>
+    <div class="res" title="Porquinhos vivos"><img data-icon="pig" alt=""><span id="r-pigs">3</span></div>
+    <div class="res" title="Bestas guardadas"><img data-icon="xbow" alt=""><span id="r-xbow">1</span></div>
+    <div class="res" title="Catapultas guardadas"><img data-icon="cata" alt=""><span id="r-cata">0</span></div>
     <div class="sep"></div>
     <div id="wavebox">
       <div class="wave-n">Onda <b id="w-num">1</b>/<span id="w-total">11</span> <span id="w-state" class="badge day">Dia</span></div>
