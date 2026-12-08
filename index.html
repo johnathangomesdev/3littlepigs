@@ -10,49 +10,48 @@
 <div id="app">
   <canvas id="game"></canvas>
 
-  <!-- Barra superior -->
-  <header id="topbar" class="wood">
+  <!-- HUD: canto superior esquerdo (medalhão do porquinho + exército) -->
+  <div id="hud-tl">
+    <button id="medal" data-act="panel" data-p="pigs" title="Porquinhos"><img id="medal-img" alt=""></button>
+    <div id="tl-stats" class="pill">
+      <div class="res" title="Porquinhos vivos"><img data-icon="pig" alt=""><span id="r-pigs">3</span></div>
+      <div class="res" title="Bestas guardadas"><img data-icon="xbow" alt=""><span id="r-xbow">1</span></div>
+      <div class="res" title="Catapultas guardadas"><img data-icon="cata" alt=""><span id="r-cata">0</span></div>
+    </div>
+  </div>
+
+  <!-- HUD: faixa central (vila, recursos, relógio e onda) -->
+  <header id="topbar" class="parch">
+    <div id="village"><b>Vila dos Porquinhos</b><small>Dia <span id="c-day">1</span> · <span id="c-period">Manhã</span></small></div>
+    <div class="sep"></div>
     <div class="res" title="Madeira"><img data-icon="wood" alt=""><span id="r-wood">0</span></div>
     <div class="res" title="Pedra"><img data-icon="stone" alt=""><span id="r-stone">0</span></div>
     <div class="res" title="Comida"><img data-icon="food" alt=""><span id="r-food">0</span></div>
     <div class="res" title="Palha"><img data-icon="straw" alt=""><span id="r-straw">0</span></div>
-    <div class="res" title="Porquinhos vivos"><img data-icon="pig" alt=""><span id="r-pigs">3</span></div>
-    <div class="res" title="Bestas guardadas"><img data-icon="xbow" alt=""><span id="r-xbow">1</span></div>
-    <div class="res" title="Catapultas guardadas"><img data-icon="cata" alt=""><span id="r-cata">0</span></div>
     <div class="sep"></div>
-    <div id="clockbox" title="Relógio da vila">
-      <canvas id="sky" width="64" height="28"></canvas>
-      <div class="clock-txt"><b id="c-time">07:00</b><small id="c-period">Manhã</small></div>
-      <div class="clock-day">Dia <b id="c-day">1</b></div>
-    </div>
+    <div id="clockbox" title="Relógio da vila"><canvas id="sky" width="64" height="28"></canvas><b id="c-time">07:00</b></div>
     <div class="sep"></div>
     <div id="wavebox">
-      <div>Onda <b id="w-num">1</b>/<span id="w-total">11</span></div>
-      <div id="w-state" class="badge day">Dia</div>
+      <div class="wave-n">Onda <b id="w-num">1</b>/<span id="w-total">11</span> <span id="w-state" class="badge day">Dia</span></div>
       <div id="w-info">Ataque em 0:00</div>
-    </div>
-    <div class="grow"></div>
-    <div id="speedbox">
-      <button class="btn sm" data-act="speed" data-v="0" title="Pausar (Espaço)">II</button>
-      <button class="btn sm" data-act="speed" data-v="1" title="Velocidade normal">1x</button>
-      <button class="btn sm" data-act="speed" data-v="2" title="Velocidade 2x">2x</button>
-      <button class="btn sm" data-act="speed" data-v="3" title="Velocidade 3x">3x</button>
-      <button class="btn sm" id="btn-sound" data-act="sound" title="Som (M)">Som</button>
-      <button class="btn sm" data-act="menu" title="Menu (Esc)">Menu</button>
     </div>
   </header>
 
-  <!-- Menu lateral -->
-  <nav id="sidemenu">
-    <button class="btn side" data-act="panel" data-p="build"><img data-icon="hammer" alt=""><span>Construções</span></button>
-    <button class="btn side" data-act="panel" data-p="pigs"><img data-icon="pig" alt=""><span>Porquinhos</span></button>
-    <button class="btn side" data-act="panel" data-p="prio"><img data-icon="list" alt=""><span>Prioridades</span></button>
-    <button class="btn side" data-act="panel" data-p="village"><img data-icon="house" alt=""><span>Vila</span></button>
-  </nav>
+  <!-- HUD: canto superior direito (velocidade, som, menu) -->
+  <div id="speedbox">
+    <button class="rbtn" data-act="speed" data-v="0" title="Pausar (Espaço)">❚❚</button>
+    <button class="rbtn" data-act="speed" data-v="1" title="Velocidade normal">▶</button>
+    <button class="rbtn" data-act="speed" data-v="2" title="Velocidade 2x">▶▶</button>
+    <button class="rbtn" data-act="speed" data-v="3" title="Velocidade 3x">▶▶▶</button>
+    <button class="rbtn" id="btn-sound" data-act="sound" title="Som (M)">♪</button>
+    <button class="rbtn" data-act="menu" title="Menu (Esc)">☰</button>
+  </div>
 
-  <section id="panel-main" class="panel wood hidden"></section>
-  <section id="panel-select" class="panel wood hidden"></section>
-  <div id="buildbar" class="wood hidden"></div>
+  <section id="panel-main" class="panel parch hidden"></section>
+  <section id="panel-select" class="panel parch hidden"></section>
+  <div id="buildbar" class="parch hidden"></div>
+  <!-- HUD: doca de construção (embaixo, no centro) -->
+  <div id="dock"></div>
   <div id="toasts"></div>
   <div id="banner"></div>
 

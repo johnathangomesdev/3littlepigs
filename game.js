@@ -23,8 +23,13 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.56 · 08/12/2026';
+const GAME_VERSION = 'v0.57 · 08/12/2026';
 const CHANGELOG = [
+  { v: 'v0.57', d: '08/12/2026', items: [
+    'Interface nova em pergaminho: medalhão do porquinho com bestas/catapultas no canto, faixa da vila com recursos, relógio e onda no centro, botões redondos de velocidade à direita',
+    'Barra de construção embaixo com miniaturas e abas (Casas, Produção, Defesa, Caminhos); passar o mouse mostra a ficha da construção no canto',
+    'Confirmar/cancelar obra em botões ✔ ✖ acima da barra; avisos agora aparecem à esquerda, embaixo do medalhão',
+  ] },
   { v: 'v0.56', d: '08/12/2026', items: [
     'Cerca de gravetos e cerca de madeira refeitas no sprite forge',
     'Portões na vertical: portão em muro que desce na tela (gravetos, madeira e pedra) agora fica em pé no muro',
@@ -429,6 +434,13 @@ const HOUSE_STYLES = {
 for (const [k, s] of Object.entries(HOUSE_STYLES))
   BTYPES['h' + k] = { name: s.name, w: 3, h: 2, cost: s.cost, hp: s.hp, work: s.work, blocks: true, attackable: true, buildable: true, icon: 'house', style: k, desc: s.desc };
 const BUILD_MENU = ['hstraw', 'hwood', 'hbrick', 'storage', 'farm', 'well', 'fence', 'gate', 'tower', 'road'];
+// abas da doca de construção (embaixo): cada aba mostra só os quadrados da categoria
+const DOCK_TABS = [
+  { name: 'Casas', icon: 'house', items: ['hstraw', 'hwood', 'hbrick'] },
+  { name: 'Produção', icon: 'food', items: ['storage', 'farm', 'well', 'cart'] },
+  { name: 'Defesa', icon: 'xbow', items: ['fence', 'gate', 'tower'] },
+  { name: 'Caminhos', icon: 'hammer', items: ['road'] },
+];
 
 const PIG_DEFS = [
   { id: 'pratico', name: 'Prático', house: 'brick', speed: 68, hp: 100,
@@ -3123,7 +3135,7 @@ const Input = {
       if (k === ' ' || k === 'p') { e.preventDefault(); if (G.started && !G.over && UI.screen === null) UI.togglePause(); }
       else if (k === 'escape') UI.escape();
       else if (k === 'enter') Build.confirm();
-      else if (k === 'b') UI.openPanel(UI.panel === 'build' ? null : 'build');
+      else if (k === 'b') UI.nextTab();
       else if (k === 'm') UI.act('sound', {});
       else if (k === '1' || k === '2' || k === '3') UI.setSpeed(+k);
       else if (k === 'h') Cam.reset();
@@ -3583,11 +3595,13 @@ function fenceMask(b) {
 
 /* ================================= 13. INTERFACE ================================ */
 const UI = {
-  ready: false, panel: null, screen: 'start', moveMode: false, t: 0, lastMain: '', lastSel: '', lastBar: '', _dirty: true,
+  ready: false, panel: null, screen: 'start', moveMode: false, t: 0, lastMain: '', lastSel: '', lastBar: '', lastDock: '', _dirty: true, tab: 0, hoverType: null, lastMedal: '',
   init() {
     this.el = id => document.getElementById(id);
     document.querySelectorAll('img[data-icon]').forEach(img => { img.src = ICON[img.dataset.icon]; });
     this.el('start-pigs').innerHTML = PIG_DEFS.map(d => `<figure><img src="${portraitOf(d.id)}" alt=""><figcaption>${d.name}</figcaption></figure>`).join('');
+    // passar o mouse num quadrado da doca mostra o cartão da construção (canto de baixo à direita)
+    document.addEventListener('pointerover', e => { const h = e.target.closest && e.target.closest('[data-hover]'), v = h ? h.dataset.hover : null; if (v !== this.hoverType) { this.hoverType = v; this.dirty(); } });
     document.addEventListener('pointerdown', e => {
       const b = e.target.closest('[data-act]'); if (!b) return;
       e.preventDefault(); SFX.init(); this.act(b.dataset.act, b.dataset); SFX.play('click');
@@ -3595,9 +3609,14 @@ const UI = {
     this.ready = true; this.layout();
   },
   layout() {
-    const tb = this.el('topbar'); if (!tb) return; const top = tb.offsetTop + tb.offsetHeight + 8;
-    for (const id of ['sidemenu', 'panel-main', 'toasts']) this.el(id).style.top = top + 'px';
-    this.el('panel-main').style.maxHeight = `calc(100% - ${top + 10}px)`; this.el('panel-select').style.maxHeight = `calc(100% - ${top + 10}px)`;
+    // topo: medalhão (esquerda), faixa (centro), velocidade (direita); embaixo: doca de construção
+    const tl = this.el('hud-tl'), tb = this.el('topbar'); if (!tl || !tb) return;
+    const dock = this.el('dock'), top = Math.max(tl.offsetTop + tl.offsetHeight, tb.offsetTop + tb.offsetHeight) + 8;
+    const bot = (dock.offsetHeight ? window.innerHeight - dock.offsetTop : 0) + 8;
+    this.el('toasts').style.top = (tl.offsetTop + tl.offsetHeight + 6) + 'px';
+    this.el('panel-main').style.top = top + 'px'; this.el('panel-main').style.maxHeight = `calc(100% - ${top + bot}px)`;
+    this.el('panel-select').style.bottom = bot + 'px'; this.el('panel-select').style.maxHeight = `calc(100% - ${top + bot}px)`;
+    this.el('buildbar').style.bottom = bot + 'px';
   },
   dirty() { this._dirty = true; },
   onNewGame() { this.panel = null; this.moveMode = false; this.lastMain = this.lastSel = this.lastBar = ''; this.dirty(); this.el('toasts').innerHTML = ''; },
@@ -3606,6 +3625,7 @@ const UI = {
       case 'panel': this.openPanel(this.panel === d.p ? null : d.p); break;
       case 'close-panel': this.openPanel(null); break;
       case 'close-sel': Actions.deselect(); break;
+      case 'tab': this.tab = +d.i; break;
       case 'build': { const k = +(d.tier || 0); if (Build.type === d.type && (Build.tier || 0) === k) Build.cancel(); else Build.begin(d.type, k); break; }
       case 'build-confirm': Build.confirm(); break;
       case 'build-cancel': Build.cancel(); break;
@@ -3625,7 +3645,7 @@ const UI = {
 
       case 'center': { const s = G.selected; if (s) { Cam.x = s.onTower ? s.onTower.cx : (s.inHouse ? s.inHouse.cx : (s.cx !== undefined ? s.cx : s.x)); Cam.y = s.onTower ? s.onTower.cy : (s.inHouse ? s.inHouse.cy : (s.cy !== undefined ? s.cy : s.y)); Cam.clampPos(); } break; }
       case 'speed': this.setSpeed(+d.v); break;
-      case 'sound': SFX.on = !SFX.on; this.el('btn-sound').classList.toggle('on', !SFX.on); this.el('btn-sound').textContent = SFX.on ? 'Som' : 'Mudo'; break;
+      case 'sound': SFX.on = !SFX.on; this.el('btn-sound').classList.toggle('on', !SFX.on); this.el('btn-sound').textContent = SFX.on ? '♪' : '✕'; break;
       case 'menu': if (G.started && !G.over) this.showScreen('pause'); break;
       case 'play': SFX.init(); if (!G.started || G.over || (d.mode === 'endless') !== !!G.endless) Game.newGame(d.mode === 'endless'); this.showScreen(null); G.running = true; G.paused = false; this.introBanner(); break;
       case 'restart': SFX.init(); Game.newGame(G.endless); this.showScreen(null); G.running = true; G.paused = false; this.introBanner(); break;
@@ -3638,7 +3658,7 @@ const UI = {
   },
   introBanner() {
     this.banner(G.endless ? 'Modo Infinito — sobreviva o máximo de noites!' : 'Dia 1 — uma clareira na floresta', 'gold');
-    this.toast('Os porquinhos vão coletar madeira. Abra Construções (B) e faça as primeiras casas.');
+    this.toast('Os porquinhos vão coletar madeira. Escolha uma construção na barra de baixo e faça as primeiras casas.');
   },
   setSpeed(v) { if (v === 0) { G.paused = !G.paused; } else { G.speed = v; G.paused = false; } this.dirty(); },
   togglePause() { G.paused = !G.paused; this.dirty(); },
@@ -3667,7 +3687,8 @@ const UI = {
         : `${why || ''}<br>Você chegou à onda <b>${G.wave}</b> e derrotou <b>${G.kills}</b> lobos.`;
     this.showScreen('end');
   },
-  openPanel(p) { this.panel = p; if (p !== 'build' && Build.type && p) Build.cancel(); this.dirty(); },
+  openPanel(p) { if (p === 'build') p = null; this.panel = p; if (Build.type && p) Build.cancel(); this.dirty(); },
+  nextTab() { this.tab = (this.tab + 1) % DOCK_TABS.length; this.dirty(); },
   // Clique no mapa. Com um porquinho selecionado, o clique já é a ordem de movimento:
   //  torre armada → sobe nela · casa → se abriga · outra construção, árvore, pedra ou fogueira → vai até lá · chão → vai até o ponto.
   //  Clicar em outro porquinho troca a seleção; clicar no mesmo solta.
@@ -3703,7 +3724,13 @@ const UI = {
     this.render('panel-main', this.mainHtml(), 'lastMain');
     this.render('panel-select', this.selHtml(), 'lastSel');
     this.render('buildbar', this.barHtml(), 'lastBar');
-    document.querySelectorAll('#sidemenu .btn').forEach(b => b.classList.toggle('on', b.dataset.p === this.panel));
+    this.render('dock', this.dockHtml(), 'lastDock');
+    const mp = (G.selected && G.selected.kind === 'pig' ? G.selected : null) || G.pigs.find(p => !p.dead) || G.pigs[0];
+    if (mp && mp.def.id !== this.lastMedal) { this.lastMedal = mp.def.id; this.el('medal-img').src = portraitOf(mp.def.id); }
+    document.querySelectorAll('[data-act=panel]').forEach(b => b.classList.toggle('on', b.dataset.p === this.panel));
+    const pm = this.el('panel-main'), tl = pm.classList.contains('hidden') ? '10px' : (pm.offsetLeft + pm.offsetWidth + 8) + 'px';
+    if (this.el('toasts').style.left !== tl) this.el('toasts').style.left = tl;   // avisos ao lado do painel aberto
+    if (this.el('dock').offsetHeight !== this._dockH) { this._dockH = this.el('dock').offsetHeight; this.layout(); }
     document.querySelectorAll('#speedbox [data-act=speed]').forEach(b => b.classList.toggle('on', +b.dataset.v === 0 ? G.paused : (!G.paused && +b.dataset.v === G.speed)));
     R.cv.style.cursor = Build.type ? 'cell' : (G.selected && G.selected.kind === 'pig' && !G.selected.dead ? 'pointer' : 'crosshair');
   },
@@ -3745,16 +3772,6 @@ const UI = {
   mainHtml() {
     if (!this.panel || this.screen) return '';
     const head = (t, ic) => `<h2><img src="${ICON[ic]}" width="26" height="26" alt="">${t}<button class="btn sm x" data-act="close-panel">X</button></h2>`;
-    if (this.panel === 'build') {
-      return head('Construções', 'hammer') + BUILD_MENU.map(t => {
-        const bt = BTYPES[t];
-        const mt = maxTierOf(t), tiers = mt ? `<div class="btnrow tiers">${[...Array(mt + 1).keys()].map(k => `<button class="btn sm ${Build.type === t && (Build.tier || 0) === k ? 'on' : ''}" data-act="build" data-type="${t}" data-tier="${k}">${BLD_TIERS[t][k].name} ${this.costHtml(tierCost(t, k))}</button>`).join('')}</div>` : '';
-        const info = t === 'road' ? 'grátis · +20% de velocidade' : `vida ${bt.hp}`;
-        return `<div class="build-card ${Build.type === t ? 'on' : ''}" data-act="build" data-type="${t}"><img src="${ICON[bt.icon]}" alt=""><div class="info"><b>${bt.name}</b><small>${bt.desc}</small>${this.costHtml(bt.cost)} <span class="muted">· ${info}</span>${tiers}</div></div>`;
-      }).join('') + `<div class="build-card" data-act="cart"><img src="${ICON.cart}" alt=""><div class="info"><b>Carrinho de mão</b><small>Montado no armazém. Quem coleta madeira/pedra pega um antes: carrega ${CART.cap} em vez de ${CARRY_CAP} e anda ${Math.round((CART.speed - 1) * 100)}% mais rápido. Precisa de armazém de madeira (1 carrinho) ou de pedra (2).</small>${this.costHtml(CART.cost)} <span class="muted">· ${G.carts.length}/${cartLimit()}</span></div></div><div class="inset"><b>Melhorias</b> <span class="muted">(3 níveis: palha e gravetos → madeira → pedra)</span><p class="muted">Torre, cerca, portão e armazém começam de gravetos/palha. Selecione um pronto e clique em “Melhorar”: vira de madeira e depois de pedra (mais vida; a torre ganha alcance e o armazém guarda mais). Casas: palha → madeira → tijolos.</p></div>
-      <div class="inset"><b>Armas da torre</b><p class="muted"><b>Besta</b> (${costText(WEAPONS.xbow.cost)}): tiro rápido; níveis 2 e 3 disparam 2 e 3 flechas. <b>Catapulta</b> (${costText(WEAPONS.cata.cost)}): pedra lenta com dano em área; os níveis aumentam a área. Guardadas: <b>${G.wstock.xbow.length}</b> besta(s), <b>${G.wstock.cata.length}</b> catapulta(s).</p></div>
-      <p class="muted">Clique no mapa para marcar o local (verde = válido, vermelho = inválido). Cercas: arraste para fazer linhas. <b>Enter</b> ou “Confirmar” cria a obra · <b>Esc</b> cancela. Porquinhos com a tarefa <b>Construção</b> vão até lá e constroem.</p>`;
-    }
     if (this.panel === 'pigs') {
       return head('Porquinhos', 'pig') + G.pigs.map(p => `<div class="pig-card ${G.selected === p ? 'on' : ''}" data-act="selpig" data-id="${p.id}">
         <img class="portrait" src="${portraitOf(p.def.id)}" alt=""><div class="info"><b>${p.name}</b> <span class="state ${p.state}">${STATE_LABEL[p.state] || p.state}</span>
@@ -3792,7 +3809,9 @@ const UI = {
     return '';
   },
   selHtml() {
-    const s = G.selected; if (!s || this.screen) return '';
+    if (this.screen) return '';
+    const bk = this.hoverType || Build.type; if (bk && (bk === 'cart' || BTYPES[bk])) return this.buildCard(bk);
+    const s = G.selected; if (!s) return '';
     const close = `<button class="btn sm x" data-act="close-sel">X</button>`;
     if (s.kind === 'pig') {
       return `<h2>${s.name} ${close}</h2><div style="display:flex;gap:10px;align-items:center"><img class="portrait big" src="${portraitOf(s.def.id)}" alt="">
@@ -3879,13 +3898,49 @@ const UI = {
     }
     return '';
   },
+  // ---------- doca de construção (embaixo) ----------
+  // miniatura = a arte da construção no nível 1 (PNG; cerca/portão = quadro da tira ligado dos dois lados)
+  thumbHtml(t) {
+    const bt = BTYPES[t], strip = { fence: 'fence_sticks', gate: 'gate_sticks' }[t];
+    if (strip) return `<span class="thumb strip" style="background-image:url(assets/buildings/${strip}.png);background-position:-180px 0"></span>`;
+    const f = bt.style ? 'house_' + bt.style : { tower: 'tower0', storage: 'storage0', well: 'well', farm: 'farm' }[t];
+    return f ? `<img class="thumb" src="assets/buildings/${f}.png" alt="">` : `<img src="${ICON[bt.icon]}" alt="">`;
+  },
+  dockHtml() {
+    if (this.screen || !G.started) return '';
+    const T = DOCK_TABS[this.tab] || DOCK_TABS[0];
+    const slot = t => {
+      if (t === 'cart') { const ok = cartsOrdered() < cartLimit() && Build.affordable(CART.cost) && cartStorage(); return `<button class="slot ${ok ? '' : 'off'}" data-act="cart" data-hover="cart" title="Carrinho de mão"><img src="${ICON.cart}" alt=""><i>${G.carts.length}/${cartLimit()}</i></button>`; }
+      const bt = BTYPES[t];
+      return `<button class="slot ${Build.type === t ? 'on' : ''} ${Build.affordable(bt.cost) ? '' : 'off'}" data-act="build" data-type="${t}" data-hover="${t}" title="${bt.name}">${this.thumbHtml(t)}</button>`;
+    };
+    const side = [['pigs', 'pig', 'Porquinhos'], ['prio', 'list', 'Prioridades'], ['village', 'house', 'Vila']]
+      .map(([p, ic, n]) => `<button class="slot tool ${this.panel === p ? 'on' : ''}" data-act="panel" data-p="${p}" title="${n}"><img src="${ICON[ic]}" alt=""></button>`).join('');
+    return `<div class="dock-main parch"><div class="dock-slots">${T.items.map(slot).join('')}</div><div class="dock-sep"></div><div class="dock-tools">${side}</div></div>
+      <div class="dock-tabs">${DOCK_TABS.map((d, i) => `<button class="dtab ${i === this.tab ? 'on' : ''}" data-act="tab" data-i="${i}"><img src="${ICON[d.icon]}" alt="">${d.name}</button>`).join('')}</div>`;
+  },
+  buildCard(t) {
+    const row = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
+    if (t === 'cart') return `<div class="card-head"><span class="ch-ic"><img src="${ICON.cart}" alt=""></span><div><b>Carrinho de mão</b><small>Ferramenta do armazém</small></div></div>
+      <p class="desc">Quem coleta madeira ou pedra pega um antes: carrega ${CART.cap} em vez de ${CARRY_CAP} e anda ${Math.round((CART.speed - 1) * 100)}% mais rápido.</p>
+      ${row('Custo', this.costHtml(CART.cost))}${row('Carrinhos', `${G.carts.length}/${cartLimit()}`)}
+      <p class="muted">Precisa de armazém de madeira (1 carrinho) ou de pedra (2). Clique no quadrado para mandar fazer.</p>`;
+    const bt = BTYPES[t], mt = maxTierOf(t), house = !!bt.style;
+    const kind = house ? 'Moradia' : t === 'road' ? 'Caminho' : ['fence', 'gate', 'tower'].includes(t) ? 'Defesa' : 'Produção';
+    const tiers = mt ? `<div class="btnrow tiers">${[...Array(mt + 1).keys()].map(k => `<button class="btn sm ${Build.type === t && (Build.tier || 0) === k ? 'on' : ''}" data-act="build" data-type="${t}" data-tier="${k}">${BLD_TIERS[t][k].name} ${this.costHtml(tierCost(t, k))}</button>`).join('')}</div>` : '';
+    const extra = t === 'tower' ? `<p class="muted"><b>Besta</b> (${costText(WEAPONS.xbow.cost)}): tiro rápido. <b>Catapulta</b> (${costText(WEAPONS.cata.cost)}): pedra lenta com dano em área. Guardadas: ${G.wstock.xbow.length} / ${G.wstock.cata.length}.</p>` : '';
+    return `<div class="card-head"><span class="ch-ic">${this.thumbHtml(t)}</span><div><b>${bt.name}</b><small>${kind}</small></div></div>
+      <p class="desc">${bt.desc}</p>
+      ${row('Custo', this.costHtml(bt.cost))}${row(t === 'road' ? 'Efeito' : 'Vida', t === 'road' ? '+20% de velocidade' : bt.hp)}${BLD_TIERS[t] ? row('Níveis', t === 'road' ? 'terra → madeira → pedra' : house ? 'palha → madeira → tijolos' : 'gravetos → madeira → pedra') : ''}
+      ${tiers}${extra}
+      <p class="muted">${Build.type === t ? (t === 'fence' ? 'Arraste no mapa para fazer uma linha de cercas.' : 'Clique no mapa para marcar o local.') : 'Clique no quadrado para escolher o local.'}</p>`;
+  },
   barHtml() {
     if (!Build.type || this.screen) return '';
     const bt = BTYPES[Build.type], c = Build.cost(), n = Build.pending.length, ok = n && Build.affordable(c);
-    return `<img src="${ICON[bt.icon]}" alt=""><b>${bt.name}</b> ${this.costHtml(bt.cost)} <span class="muted">por unidade</span>
-      <span>${n ? `${n} local(is) · total ${this.costHtml(Object.fromEntries(Object.entries(c).filter(([, v]) => v)))}` : 'Clique no mapa para marcar o local'}</span>
-      <button class="btn sm green" data-act="build-confirm" ${ok ? '' : 'disabled'}>Confirmar (Enter)</button><button class="btn sm red" data-act="build-cancel">Cancelar (Esc)</button>
-      <div class="hint">${Build.type === 'fence' ? 'Arraste para desenhar uma linha de cercas.' : 'Clique em outro ponto para mudar o local.'} Botão direito arrasta o mapa.</div>`;
+    return `<button class="rbtn ok" data-act="build-confirm" ${ok ? '' : 'disabled'} title="Confirmar (Enter)">✔</button><button class="rbtn no" data-act="build-cancel" title="Cancelar (Esc)">✖</button>
+      <img src="${ICON[bt.icon]}" alt=""><b>${bt.name}</b>
+      <span>${n ? `${n} local(is) · ${this.costHtml(Object.fromEntries(Object.entries(c).filter(([, v]) => v)))}` : (Build.type === 'fence' ? 'Arraste no mapa' : 'Clique no mapa')}</span>`;
   },
 };
 
