@@ -23,8 +23,13 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.52 · 08/12/2026';
+const GAME_VERSION = 'v0.53 · 08/12/2026';
 const CHANGELOG = [
+  { v: 'v0.53', d: '08/12/2026', items: [
+    'Caminhos de terra, madeira e pedra viraram tilesets (autotile como o lago): cantos arredondados, curvas, cruzamentos e blocos emendam sem costura',
+    'Transição da grama para a estrada: contorno do material, faixa de grama escura e tufos de grama invadindo a borda',
+    'Madeira com o piso de tábuas da torre de madeira (tábuas atravessadas no sentido do caminho) e pedra com os blocos da torre de pedra (com luz e sombra)',
+  ] },
   { v: 'v0.52', d: '08/12/2026', items: [
     'Mais pedras: grupos novos nas bordas do mapa e pedras na margem de cada lago',
     'A carga em cima do porquinho agora é a mesma tora/pedra que cai da árvore e da pedra',
@@ -555,6 +560,10 @@ const LAKES = [{ w: 9, h: 6, tx: 5, ty: 32 }, { w: 7, h: 5, tx: 52, ty: 7 }];
 for (const [n, src] of [['water', 'assets/ground/water.png'], ['deco', 'assets/ground/deco.png']]) {
   const im = new Image(); im.onload = () => { if (World.tiles && World.ground) World.renderGround(); }; im.src = src; PROP_IMG[n] = im;
 }
+// Estradas (v0.53): tilesets de autotile por quartos de ladrilho (tools/arte/estradas_tileset.py). Cada folha: 4 variações
+// de 32x48 px de arte: (16,0) cantos internos, (0,16) bloco 2x2 com cantos externos, bordas e miolo. Madeira tem 2 folhas
+// (tábuas deitadas na estrada vertical, em pé na horizontal).
+for (const n of ['road_dirt', 'road_wood_v', 'road_wood_h', 'road_stone']) { const im = new Image(); im.src = 'assets/ground/' + n + '.png'; PROP_IMG[n] = im; }
 const imgReady = n => { const im = PROP_IMG[n]; return !!(im && im.complete && im.naturalWidth); };
 // Forma do lago: elipse com borda ondulada; tira água que não fecha um bloco 2x2 (sem canto de água ela não apareceria).
 function lakeShape(R, w, h) {
@@ -3279,6 +3288,22 @@ const R = {
   drawRoad(b) {
     const g = this.g, X = b.tx * TILE, Y = b.ty * TILE, lv = b.lv || 0, nb = (dx, dy) => { const o = buildingAt(b.tx + dx, b.ty + dy); return !!(o && o.type === 'road' && !o.removed); };
     const N = nb(0, -1), S = nb(0, 1), W = nb(-1, 0), E = nb(1, 0), vert = (N || S) && !(W || E);
+    const sheet = lv === 0 ? 'road_dirt' : lv === 2 ? 'road_stone' : (vert ? 'road_wood_v' : 'road_wood_h');
+    if (imgReady(sheet)) {                          // autotile: cada quarto escolhe canto externo, borda, canto interno ou miolo
+      const im = PROP_IMG[sheet], vo = 32 * Math.floor(hash2(b.tx, b.ty, 5) * 4);
+      if (!b.complete) g.globalAlpha = 0.5;
+      for (let qy = 0; qy < 2; qy++) for (let qx = 0; qx < 2; qx++) {
+        const hN = qx ? E : W, vN = qy ? S : N, dN = nb(qx ? 1 : -1, qy ? 1 : -1);
+        let sx, sy;
+        if (!hN && !vN) { sx = qx * 24; sy = 16 + qy * 24; }                       // canto externo
+        else if (hN && !vN) { sx = qx ? 8 : 16; sy = 16 + qy * 24; }               // borda de cima/baixo
+        else if (!hN && vN) { sx = qx * 24; sy = 16 + (qy ? 8 : 16); }             // borda dos lados
+        else if (!dN) { sx = 16 + qx * 8; sy = qy * 8; }                           // canto interno
+        else { sx = qx ? 8 : 16; sy = 16 + (qy ? 8 : 16); }                        // miolo
+        g.drawImage(im, vo + sx, sy, 8, 8, X + qx * 16, Y + qy * 16, 16, 16);
+      }
+      g.globalAlpha = 1; return;
+    }
     const PAL = [{ edge: '#6e4a2a', base: '#a8794a', a: '#8c6238', b: '#c49562' }, { edge: '#4e3018', base: '#b5814a', a: '#6b4423', b: '#d3a26a' }, { edge: '#363840', base: '#575a66', a: '#a1a2ab', b: '#d4d4d7' }][lv];
     const x0 = X + (W ? 0 : 4), x1 = X + TILE - (E ? 0 : 4), y0 = Y + (N ? 0 : 4), y1 = Y + TILE - (S ? 0 : 4);
     if (!b.complete) g.globalAlpha = 0.5;
