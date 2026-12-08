@@ -1,0 +1,7 @@
+﻿Pixel art game asset sheet, top-down 3/4 view (same camera as the references), flat solid magenta #FF00FF background, very dark outline #23171a, crisp pixel art, hard edges, no anti-aliasing, no gradients, no text, no labels, no ground, no cast shadows. ONE row of 5 separate pieces with wide magenta gaps; nothing touches another piece or the image edge. All pieces same scale.
+Style: EXACTLY like reference 1 (the current wooden fence/gate of the game) and the wooden watchtower of reference 2: square wooden posts #b46529 #da8738 with flat cut tops #f9a94a, grey iron brackets #a1a2ab #787b88, thick horizontal planks, dark wood #4a2217 #331a15.
+ 1) a straight horizontal wooden fence segment: two thick planks between square posts with iron brackets;
+ 2) a single square wooden post with iron bracket, flat top;
+ 3) the same wooden fence running away from the camera (north-south), seen from above at 3/4: a long vertical plank rail with posts at the top and bottom ends;
+ 4) a wooden gate in a horizontal fence: double plank door with iron hinges, front view;
+ 5) the SAME wooden gate but in a fence that runs north-south (VERTICAL gate): seen from above at 3/4 it is a tall narrow piece: square posts with iron brackets at the top and bottom ends, and between them the top edge of the plank gate seen from above, a narrow vertical band of planks with an iron hinge, the bottom post showing its front.

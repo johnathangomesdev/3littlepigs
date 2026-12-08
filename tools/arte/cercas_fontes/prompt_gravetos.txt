@@ -1,0 +1,7 @@
+﻿Pixel art game asset sheet, top-down 3/4 view (same camera as the references), flat solid magenta #FF00FF background, very dark outline #23171a, crisp pixel art, hard edges, no anti-aliasing, no gradients, no text, no labels, no ground, no cast shadows. ONE row of 5 separate pieces with wide magenta gaps; nothing touches another piece or the image edge. All pieces same scale.
+Style: a rustic TWIG / STICK fence like reference 1 (thin light-brown branches #da8738 #b46529 with darker bark #934b1e #4a2217, small knots, tied together with straw/twine #e8c35a).
+ 1) a straight horizontal twig fence segment seen from the front: crooked upright stick posts at each end, two horizontal branch rails tied with twine;
+ 2) a single crooked upright stick post with a twine tie;
+ 3) the same twig fence running away from the camera (north-south): seen from above at 3/4, a long vertical rail of branches with stick posts at the top and bottom ends;
+ 4) a twig gate in a horizontal fence: a lashed frame of sticks with a diagonal brace, between two stick posts, front view;
+ 5) the SAME twig gate but in a fence that runs north-south (VERTICAL gate): seen from above at 3/4 it is a tall narrow piece: stick posts at the top and bottom ends and between them the top edge of the lashed stick gate seen from above, a narrow vertical band of tied sticks, with the bottom post showing its front.
