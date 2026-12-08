@@ -23,8 +23,13 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.50 · 08/12/2026';
+const GAME_VERSION = 'v0.51 · 08/12/2026';
 const CHANGELOG = [
+  { v: 'v0.51', d: '08/12/2026', items: [
+    'Lobo arqueiro não chega mais perto para atacar: atira de longe também na cerca/portão que fecha o caminho e recua se um porquinho encostar',
+    'Cada onda é um ataque só: lobos, arqueiros e Alfas misturados, chegando juntos pelas 4 entradas (oeste, leste, norte e sul)',
+    'Arqueiros aparecem já a partir da 3ª onda (poucos); o total de lobos por onda continua o mesmo',
+  ] },
   { v: 'v0.50', d: '08/12/2026', items: [
     'Casa de pedra sem a fundação: as vigas de madeira e a porta vão até o chão',
     'A madeira das construções usa a paleta da torre de madeira: casa de madeira, armazém de madeira (e o de pedra), moldura da horta, poço e as vigas/porta da casa de pedra',
@@ -421,28 +426,24 @@ const ENEMY_TYPES = {
   // arqueiro: atira flechas de longe; não alcança o porquinho na torre (flecha em construção causa só 50%)
   archer: { name: 'Lobo arqueiro', hp: 32, dmg: 7, speed: 44, range: 150, atkInterval: 2.2, detect: 200, look: 'archer', ranged: true },
 };
-// v0.48: cada lobo tem vida e dano fixos (os do tipo); a onda fica mais difícil só pelo NÚMERO de lobos
-// (quantidades = as antigas × o antigo multiplicador de vida; a onda 11 traz 2 Alfas)
-const WAVES = [
-  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'W', type: 'wolf', n: 1 }] },
-  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'W', type: 'wolf', n: 2 }, { t: 8, from: 'N', type: 'wolf', n: 1 }] },
-  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'W', type: 'wolf', n: 2 }, { t: 6, from: 'E', type: 'wolf', n: 2 }, { t: 14, from: 'N', type: 'wolf', n: 1 }] },
-  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'E', type: 'wolf', n: 4 }, { t: 7, from: 'W', type: 'wolf', n: 3 }, { t: 14, from: 'N', type: 'wolf', n: 3 }] },
-  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'W', type: 'wolf', n: 6 }, { t: 5, from: 'E', type: 'wolf', n: 6 }, { t: 10, from: 'N', type: 'wolf', n: 3 }, { t: 16, from: 'N', type: 'wolf', n: 3 }] },
-  // ondas 6-10: chegam os lobos arqueiros
-  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'W', type: 'wolf', n: 7 }, { t: 6, from: 'E', type: 'archer', n: 4 }, { t: 12, from: 'N', type: 'wolf', n: 5 }] },
-  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'E', type: 'wolf', n: 8 }, { t: 5, from: 'N', type: 'archer', n: 6 }, { t: 12, from: 'W', type: 'wolf', n: 8 }, { t: 16, from: 'W', type: 'archer', n: 2 }] },
-  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'W', type: 'wolf', n: 11 }, { t: 6, from: 'W', type: 'archer', n: 6 }, { t: 12, from: 'N', type: 'wolf', n: 9 }, { t: 18, from: 'E', type: 'archer', n: 4 }] },
-  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'W', type: 'wolf', n: 12 }, { t: 4, from: 'E', type: 'wolf', n: 12 }, { t: 10, from: 'N', type: 'archer', n: 9 }, { t: 18, from: 'W', type: 'archer', n: 5 }] },
-  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'W', type: 'wolf', n: 16 }, { t: 5, from: 'E', type: 'archer', n: 10 }, { t: 10, from: 'N', type: 'wolf', n: 13 }, { t: 16, from: 'W', type: 'archer', n: 10 }, { t: 22, from: 'E', type: 'wolf', n: 10 }] },
-  // onda 11: o Lobo Alfa vem pelo norte no meio da matilha
-  { hp: 1, dmg: 1, groups: [{ t: 0, from: 'W', type: 'wolf', n: 14 }, { t: 4, from: 'E', type: 'wolf', n: 12 }, { t: 8, from: 'N', type: 'archer', n: 7 }, { t: 14, from: 'N', type: 'alpha', n: 2 }, { t: 20, from: 'E', type: 'archer', n: 7 }, { t: 24, from: 'W', type: 'wolf', n: 10 }] },
-];
-// Modo Infinito (G.endless): ondas 1-11 iguais; da 12ª em diante são geradas, cada vez maiores e mais fortes.
+// v0.48: cada lobo tem vida e dano fixos (os do tipo); a onda fica mais difícil só pelo NÚMERO de lobos.
+// v0.51: cada onda é UM ataque só: lobos, arqueiros e Alfas misturados, chegando juntos por todas as entradas.
+// WAVE_MIX[n-1] = [lobos, arqueiros, alfas]
+const WAVE_MIX = [[1, 0, 0], [3, 0, 0], [4, 1, 0], [8, 2, 0], [14, 4, 0], [12, 4, 0], [16, 8, 0], [20, 10, 0], [24, 14, 0], [39, 20, 0], [36, 14, 2]];
+const WAVE_DIRS = ['W', 'E', 'N', 'S'];
+// reparte cada tipo pelas 4 entradas (o resto vai girando de entrada, para não amontoar sempre no oeste)
+function mixWave(wolf, archer, alpha) {
+  const groups = [], L = WAVE_DIRS.length; let off = 0;
+  for (const [type, n] of [['wolf', wolf], ['archer', archer], ['alpha', alpha]]) {
+    for (let i = 0; i < L; i++) { const c = Math.floor(n / L) + ((i - off + L) % L < n % L ? 1 : 0); if (c) groups.push({ t: 0, from: WAVE_DIRS[i], type, n: c }); }
+    off = (off + n) % L;
+  }
+  return { hp: 1, dmg: 1, groups };
+}
+const WAVES = WAVE_MIX.map(m => mixWave(...m));
+// Modo Infinito (G.endless): ondas 1-11 iguais; da 12ª em diante são geradas, cada vez maiores.
 // k = noites depois da 11ª: vida e dano fixos; lobos 60 + 8·k (teto 150), ~30% arqueiros,
-// Lobos Alfa nas noites 16, 21, 26... (2, mais um a cada 5 noites). Entram em levas de até 5, alternando oeste/leste/norte.
-// 4ª entrada (sul, v0.34): da onda 3 em diante o último grupo de cada onda (fora o Alfa) vem pelo sul; ondas grandes mandam mais um
-WAVES.forEach((w, i) => { if (i < 2) return; const gs = w.groups.filter(g => g.type !== 'alpha'); gs[gs.length - 1].from = 'S'; if (gs.length >= 5) gs[1].from = 'S'; });
+// Lobos Alfa nas noites 16, 21, 26... (2, mais um a cada 5 noites). Tudo junto, pelas 4 entradas.
 const ENDLESS_MAX_WOLVES = 150;
 const ENDLESS_CACHE = new Map();
 function endlessWave(n) {
@@ -450,13 +451,7 @@ function endlessWave(n) {
   const k = n - TOTAL_WAVES;
   const total = Math.min(ENDLESS_MAX_WOLVES, 60 + 8 * k), archers = Math.round(total * 0.3);
   const alphas = (n - 1) % 5 === 0 ? 2 + Math.floor(k / 5) : 0;
-  const kinds = []; let a = archers, w = total - archers - alphas;
-  while (a + w > 0) { const take = Math.min(5, w > 0 ? w : a); if (w > 0 && (kinds.length % 3 !== 1 || a === 0)) { kinds.push(['wolf', take]); w -= take; } else { const t2 = Math.min(4, a); kinds.push(['archer', t2]); a -= t2; } }
-  const dirs = ['W', 'E', 'N', 'S'], step = Math.max(2.5, 5 - k * 0.05), groups = [];
-  kinds.forEach(([type, c], i) => groups.push({ t: Math.round(i * step * 10) / 10, from: dirs[i % 4], type, n: c }));
-  for (let i = 0; i < alphas; i++) groups.push({ t: 12 + i * 8, from: dirs[(i + 2) % 4], type: 'alpha', n: 1 });
-  groups.sort((x, y) => x.t - y.t);
-  const def = { hp: 1, dmg: 1, groups };
+  const def = mixWave(total - archers - alphas, archers, alphas);
   ENDLESS_CACHE.set(n, def); return def;
 }
 const waveDef = n => (G.endless && n > TOTAL_WAVES) ? endlessWave(n) : WAVES[n - 1];
@@ -2259,7 +2254,9 @@ class Wolf {
     // travado em algo: ataca se estiver no alcance, senão vai até ele
     if (this.target) {
       const t = this.target;
-      if (this.distTo(t) <= this.range) {
+      const dT = this.distTo(t);
+      if (this.def.ranged && t instanceof Pig && dT < 60 && this.atkT > 0.25 && this.backOff(t, dt)) return;   // porquinho colado: recua e atira de longe
+      if (dT <= this.range) {
         this.state = 'ATTACKING'; const tx = t instanceof Building ? clamp(this.x, t.tx * TILE, (t.tx + t.w) * TILE) : t.x; if (Math.abs(tx - this.x) > 2) this.dir = tx < this.x ? -1 : 1;
         if (this.atkT <= 0) {
           this.atkT = this.atkInterval * (this.def.ranged ? rnd(0.9, 1.1) : 1); this.atkAnim = 0.3;
@@ -2291,8 +2288,23 @@ class Wolf {
     }
     this.step(dt);
   }
+  backOff(t, dt) {                                 // arqueiro anda para longe do porquinho, se o chão atrás estiver livre
+    const [px, py] = pigPos(t), a = Math.atan2(this.y - py, this.x - px), sp = this.speed * 0.9 * dt;
+    for (const da of [0, 0.6, -0.6, 1.2, -1.2]) {
+      const nx = this.x + Math.cos(a + da) * sp, ny = this.y + Math.sin(a + da) * sp, tx = Math.floor(nx / TILE), ty = Math.floor(ny / TILE);
+      if (tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H || wolfCost(tx, ty) !== 1) continue;
+      this.x = nx; this.y = ny; this.dir = px < this.x ? -1 : 1; this.movingT = 0.08; this.walkT += dt; this.path = []; this.state = 'HUNTING'; return true;
+    }
+    return false;
+  }
   step(dt) {
     if (!this.path.length) return;
+    if (this.def.ranged) {                          // arqueiro: olha o caminho à frente; a 1ª construção que bloqueia, se já está no alcance, leva flecha daqui
+      for (let i = 0; i < this.path.length && i < 10; i++) {
+        const q = buildingAt(this.path[i][0], this.path[i][1]);
+        if (q && q.blocksNow()) { if (q.bt.attackable && q.distFrom(this.x, this.y) <= this.range - 6) { this.lockOn(q, 'block'); return; } break; }
+      }
+    }
     const [tx, ty] = this.path[0], b = buildingAt(tx, ty);
     if (b && b.blocksNow()) {                       // cerca/torre/casa no caminho até a presa → trava e derruba
       if (b.bt.attackable) this.lockOn(b, 'block'); else { this.path = []; this.repathT = 0; }
@@ -2649,7 +2661,13 @@ const Waves = {
   start(n) {
     const w = waveDef(n); if (!w) return;
     this.num = n; this.active = true; this.t = 0; this.killed = 0; this.mult = { hp: w.hp, dmg: w.dmg }; this.queue = [];
-    for (const g of w.groups) for (let i = 0; i < g.n; i++) this.queue.push({ t: g.t + i * 0.8, from: g.from, type: g.type });
+    const byDir = {};
+    for (const g of w.groups) { const d = byDir[g.from] || (byDir[g.from] = {}); d[g.type] = (d[g.type] || 0) + g.n; }
+    for (const [from, d] of Object.entries(byDir)) {          // intercala os tipos na mesma leva: o ataque chega misturado
+      const left = { ...d }; let i = 0;
+      while (Object.values(left).some(v => v > 0)) for (const type of ['wolf', 'archer', 'alpha']) if (left[type] > 0) { left[type]--; this.queue.push({ t: i++ * 0.6, from, type }); }
+    }
+    this.queue.sort((a, b) => a.t - b.t);
     this.total = this.queue.length;
     UI.banner(`Onda ${n}${G.endless ? ' (Infinito)' : ''} — ${this.total} lobos atacam!`, 'red'); SFX.play('howl');
   },
