@@ -23,8 +23,14 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.51 · 08/12/2026';
+const GAME_VERSION = 'v0.52 · 08/12/2026';
 const CHANGELOG = [
+  { v: 'v0.52', d: '08/12/2026', items: [
+    'Mais pedras: grupos novos nas bordas do mapa e pedras na margem de cada lago',
+    'A carga em cima do porquinho agora é a mesma tora/pedra que cai da árvore e da pedra',
+    'Casa de pedra com a variação de luz e sombra da torre de pedra (blocos claros, médios e escuros, sombra sob vigas e beiral)',
+    'Pedras soltas no chão ganharam o brilho da paleta da torre',
+  ] },
   { v: 'v0.51', d: '08/12/2026', items: [
     'Lobo arqueiro não chega mais perto para atacar: atira de longe também na cerca/portão que fecha o caminho e recua se um porquinho encostar',
     'Cada onda é um ataque só: lobos, arqueiros e Alfas misturados, chegando juntos pelas 4 entradas (oeste, leste, norte e sul)',
@@ -949,7 +955,7 @@ function artGroundLogs(n, seed) {
 }
 function artGroundStones(n, seed) {
   const A = new PixelArt(17, 10), S = STONE;
-  const st = (x, y, rx, ry) => { A.ell(x, y, rx, ry, S.m); A.ell(x - 0.6, y - 0.8, rx * 0.6, ry * 0.5, S.l); A.rect(Math.floor(x - rx + 1), Math.floor(y + ry - 1), Math.round(rx * 2 - 1), 1, S.d); };
+  const st = (x, y, rx, ry) => { A.ell(x, y, rx, ry, S.m); A.ell(x - 0.6, y - 0.8, rx * 0.6, ry * 0.5, S.top); A.rect(Math.floor(x - rx + 1), Math.floor(y + ry - 1), Math.round(rx * 2 - 1), 1, S.d); };
   const off = seed % 2;
   st(5 + off, 7, 3.5, 2.5); if (n >= 2) st(11 + off, 7.5, 3, 2.2); if (n >= 3) st(8 + off, 4, 3, 2.4);
   return A;
@@ -1401,8 +1407,11 @@ const World = {
     // clareira elíptica no centro; fora dela, floresta fechada
     const rr = (x, y) => Math.sqrt(((x + 0.5 - 32) / 1.25) ** 2 + (y + 0.5 - 22) ** 2);
     const camp = (x, y) => x >= CAMP.tx - 5 && x < CAMP.tx + CAMP.w + 2 && y >= CAMP.ty - 2 && y < CAMP.ty + CAMP.h + 2;   // fogueira + armazém inicial
-    const rock = (x, y) => {
-      if (!ok(x, y) || rr(x, y) <= 6.5 || camp(x, y)) return false;
+    // margem do lago: pedra pode encostar na água (a pedra é baixa, não cobre o lago como as árvores)
+    const shore = (x, y) => this.inb(x, y) && x > 0 && y > 0 && x < MAP_W - 1 && y < MAP_H - 1 && this.tiles[this.idx(x, y)] === T_GRASS && !this.bgrid[this.idx(x, y)] && !this.ngrid[this.idx(x, y)]
+      && !this.nearType(x, y, 1, T_PATH) && !this.noBuild[this.idx(x, y)];
+    const rock = (x, y, lake) => {
+      if (!(lake ? shore(x, y) : ok(x, y)) || rr(x, y) <= 6.5 || camp(x, y)) return false;
       const n = addNode('rock', x, y); n.variant = Math.floor(R() * 3); n.max = n.amount = 16 + Math.floor(R() * 9); n.flip = R() < 0.5; return true;
     };
     // pedras: grupos de 3 a 6 em lugares sorteados (os 8 primeiros na borda da clareira) + algumas soltas (v0.44: o dobro da v0.42)
@@ -1412,6 +1421,19 @@ const World = {
       for (let i = 0, put = 0; i < 14 && put < k; i++) if (rock(cx + Math.round(R() * 4 - 2), cy + Math.round(R() * 4 - 2))) put++;
     }
     for (let i = 0; i < 20; i++) rock(1 + Math.floor(R() * (MAP_W - 2)), 1 + Math.floor(R() * (MAP_H - 2)));
+    // v0.52: grupos nas bordas do mapa (faixa de 4 casas junto à borda)
+    for (let c = 0; c < 22; c++) {
+      const side = c % 4, t = R(), d = 1 + Math.floor(R() * 3);
+      const cx = side === 0 ? d : side === 1 ? MAP_W - 1 - d : 2 + Math.round(t * (MAP_W - 5)), cy = side === 2 ? d : side === 3 ? MAP_H - 1 - d : 2 + Math.round(t * (MAP_H - 5)), k = 3 + Math.floor(R() * 3);
+      for (let i = 0, put = 0; i < 14 && put < k; i++) if (rock(cx + Math.round(R() * 4 - 2), cy + Math.round(R() * 4 - 2))) put++;
+    }
+    // v0.52: pedras na margem de cada lago (casas de grama que encostam na água)
+    for (const p of this.ponds) {
+      const rim = [];
+      for (let j = -2; j <= p.rows.length + 1; j++) for (let i = -2; i <= p.rows[0].length + 1; i++) { const x = p.tx + i, y = p.ty + j; if (this.inb(x, y) && this.tiles[this.idx(x, y)] === T_GRASS && this.nearType(x, y, 1, T_WATER)) rim.push([x, y]); }
+      const want = Math.min(rim.length, 8 + Math.floor(R() * 5));
+      for (let i = 0, put = 0; i < 60 && put < want && rim.length; i++) { const [x, y] = rim.splice(Math.floor(R() * rim.length), 1)[0]; if (rock(x, y, true)) put++; }
+    }
     // árvores: manchas de carvalho, pinheiro e outono (ruído) + mistura aleatória, quantidade e lado sorteados
     for (let y = 1; y < MAP_H - 1; y++) for (let x = 1; x < MAP_W - 1; x++) {
       if (!ok(x, y) || camp(x, y)) continue;
@@ -3385,7 +3407,11 @@ const R = {
     g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y - 1, 10, 3, 0, 0, 7); g.fill();
     drawSpr(g, pigSprite(p.def.id, f), x, y, p.dir < 0);
     if (p.cart) this.drawCart(x + (p.dir < 0 ? -18 : 18), y, p.dir < 0 ? -1 : 1, p.carry.amount > 0 ? p.carry.type : null, p.movingT > 0 ? p.walkT : 0);
-    if (p.carry.amount > 0 && p.carry.type) drawSpr(g, iconSpr(p.carry.type), x, y - 40, false, 1.2);
+    if (p.carry.amount > 0 && p.carry.type) {
+      const t = p.carry.type;
+      if (t === 'wood' || t === 'stone') drawSpr(g, sprite(`pile|${t}|1|0`, () => t === 'wood' ? mk(artGroundLogs(1, 0), 9, 11) : mk(artGroundStones(1, 0), 8, 9)), x, y - 32, p.dir < 0);
+      else drawSpr(g, iconSpr(t), x, y - 40, false, 1.2);
+    }
     if (p.job && p.job.type === 'camp' && p.state === 'SLEEPING') { g.fillStyle = '#e8f0ff'; g.font = 'bold 10px Trebuchet MS'; const k = (this.t * 0.8 + p.id * 0.3) % 1; g.globalAlpha = 1 - k; g.fillText('z', x + 8 + k * 6, y - 30 - k * 14); g.globalAlpha = 1; }
   },
   drawWolf(w) {
