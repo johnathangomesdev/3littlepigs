@@ -1,0 +1,14 @@
+﻿Pixel art game asset sheet, top-down 3/4 view (same camera as the two reference towers), on a flat solid magenta #FF00FF background. Match EXACTLY the art style, outline color (very dark brown-black #23171a), pixel density and palettes of the two reference images: reference 1 = wooden watchtower (warm orange wood planks #b46529 #da8738 #f9a94a, dark wood #4a2217 #331a15, grey iron brackets on posts); reference 2 = stone watchtower (grey stone blocks #a1a2ab with light tops #d4d4d7, mortar #575a66, dark shadows #363840, perfectly flat straight top edge).
+
+Layout: a 2 x 4 grid of separate pieces, generous magenta gap between pieces, nothing touching another piece or the image edge, no text, no labels, no ground, no shadows on the background.
+Top row = STONE wall set (like the stone tower walls): 
+ 1) a straight horizontal stone wall segment seen from the front, with a FLAT straight light-grey top face (no merlons, no rounded pillars), front face of staggered grey stone blocks with mortar lines;
+ 2) a square stone pillar/end block, same height, flat top;
+ 3) the same wall running away from the camera (north-south): a long light-grey flat top face with stone slabs, short block front at the bottom;
+ 4) a stone gate: same flat-topped wall with a sturdy wooden door (planks like the wooden tower, iron bands) in the middle.
+Bottom row = WOOD fence set (like the wooden tower):
+ 5) a straight horizontal wooden fence segment: two thick horizontal planks between square wooden posts, posts with small grey iron brackets, flat cut post tops;
+ 6) a single square wooden post with iron bracket, flat top;
+ 7) the same wooden fence running away from the camera (north-south), seen from above at 3/4;
+ 8) a wooden gate: double plank door with iron hinges between two wooden posts.
+All pieces same scale, clean crisp pixel art, hard edges, no anti-aliasing, no gradients.

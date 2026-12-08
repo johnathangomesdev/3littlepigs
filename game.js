@@ -23,8 +23,13 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.54 · 08/12/2026';
+const GAME_VERSION = 'v0.55 · 08/12/2026';
 const CHANGELOG = [
+  { v: 'v0.55', d: '08/12/2026', items: [
+    'Cercas e portões de madeira e de pedra refeitos com arte gerada no sprite forge, com as torres como referência',
+    'Madeira: postes quadrados com cinta de ferro e tábuas da torre de madeira; portão de folha dupla com dobradiças',
+    'Pedra: muro de topo plano com os blocos da torre de pedra; portão com porta de tábuas e cintas de ferro',
+  ] },
   { v: 'v0.54', d: '08/12/2026', items: [
     'Muro e portão de pedra retos como a torre de pedra: topo plano, sem o pilar arredondado (a cerca de madeira continua igual)',
     'Telhados das casas de madeira e de pedra com telhas separadas e desencontradas, em vez de riscos contínuos',

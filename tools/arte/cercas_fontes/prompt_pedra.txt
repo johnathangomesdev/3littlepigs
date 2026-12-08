@@ -1,0 +1,8 @@
+﻿Pixel art game asset sheet, top-down 3/4 view (same camera as the reference stone tower), on a flat solid magenta #FF00FF background. Match EXACTLY the reference stone watchtower: very dark outline #23171a, grey stone blocks #a1a2ab, some darker blocks #787b88, light top faces #d4d4d7, mortar #575a66, shadow #363840, perfectly flat straight top edge.
+
+Layout: ONE row of 4 separate pieces, wide magenta gaps, nothing touching another piece or the image edge, no text, no ground, no cast shadows.
+ 1) a straight horizontal stone wall segment seen from the front: FLAT straight light-grey top face (about one quarter of the height), front face made of ONLY THREE rows of LARGE staggered stone blocks (big blocks like the lower part of the reference tower, each block clearly wider than tall), thick mortar lines; no merlons, no rounded pillars; the segment is about 1.5 times wider than tall;
+ 2) a square stone pillar, same height and same big blocks, flat top, about half as wide as tall;
+ 3) the same wall running away from the camera (north-south): a long flat light-grey top face made of large square stone slabs, and at its bottom end the short front face with big blocks;
+ 4) a stone gate: the same flat-topped wall, with a LARGE wooden door (vertical orange wood planks #b46529 #da8738, dark wood frame #4a2217, iron bands) in the middle; the door takes the middle half of the wall width and almost the full height of the front face, rectangular (no arch).
+All pieces same scale, crisp pixel art, hard edges, no anti-aliasing, no gradients.
