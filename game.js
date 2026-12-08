@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.59 · 08/12/2026';
+const GAME_VERSION = 'v0.60 · 08/12/2026';
 const CHANGELOG = [
+  { v: 'v0.60', d: '08/12/2026', items: [
+    'Casa que cresce ocupa o chão do desenho novo: madeira 3x3, tijolos 4x3 (palha continua 3x2). Os porquinhos não passam mais por dentro das paredes',
+    'Ao melhorar, o caminho construído embaixo da casa é desfeito; sem espaço livre atrás (ou ao lado, para tijolos), a melhoria avisa e não começa',
+  ] },
   { v: 'v0.59', d: '08/12/2026', items: [
     'Horta virou plantação de trigo (sprite forge): canteiro, brotos, trigo verde e trigo dourado maduro, mais as versões secas',
     'Ao colher, o porquinho leva um feixe de palha na cabeça',
@@ -434,13 +438,16 @@ function upgradeOf(b) { if (!b || b.kind !== 'building') return null; if (b.type
   const T = BLD_TIERS[b.type]; return T ? T[(b.lv || 0) + 1] || null : null; }
 // mesmo tipo e mesmo nível (para "Melhorar todas")
 function sameLevel(a, b) { return a.type === b.type && (a.lv || 0) === (b.lv || 0); }
+// Área sólida (quadros) de cada casa: o desenho cresce a cada nível (palha 2x3 de arte, madeira 3x4, tijolos 4x5),
+// então a casa ocupa mais chão para ninguém passar "por dentro" das paredes. Cresce para cima (a base e a porta ficam).
+const HOUSE_FP = { straw: [3, 2], wood: [3, 3], brick: [4, 3] };
 const HOUSE_STYLES = {
   straw: { name: 'Casa de palha',   hp: 120, work: 8,  cost: { wood: 12, straw: 4 },  desc: 'Barata e rápida, mas frágil. Abriga e cura um porquinho.' },
   wood:  { name: 'Casa de madeira', hp: 300, work: 16, cost: { wood: 40 },            desc: 'Abrigo resistente de troncos.' },
   brick: { name: 'Casa de tijolos', hp: 600, work: 26, cost: { wood: 15, stone: 45 }, desc: 'Muito resistente: o lobo sopra, sopra e nada.' },
 };
 for (const [k, s] of Object.entries(HOUSE_STYLES))
-  BTYPES['h' + k] = { name: s.name, w: 3, h: 2, cost: s.cost, hp: s.hp, work: s.work, blocks: true, attackable: true, buildable: true, icon: 'house', style: k, desc: s.desc };
+  BTYPES['h' + k] = { name: s.name, w: HOUSE_FP[k][0], h: HOUSE_FP[k][1], cost: s.cost, hp: s.hp, work: s.work, blocks: true, attackable: true, buildable: true, icon: 'house', style: k, desc: s.desc };
 const BUILD_MENU = ['hstraw', 'hwood', 'hbrick', 'storage', 'farm', 'well', 'fence', 'gate', 'tower', 'road'];
 // abas da doca de construção (embaixo): cada aba mostra só os quadrados da categoria
 const DOCK_TABS = [
@@ -1642,6 +1649,7 @@ class Building {
   constructor(type, tx, ty, o = {}) {
     this.id = NEXT_ID++; this.kind = 'building'; this.type = type; this.bt = BTYPES[type]; this.tx = tx; this.ty = ty; this.w = this.bt.w; this.h = this.bt.h;
     this.style = o.style || null;
+    if (type === 'house' && HOUSE_FP[this.style]) [this.w, this.h] = HOUSE_FP[this.style];
     this.name = type === 'house' ? HOUSE_STYLES[this.style].name : this.bt.name;
     this.maxHp = type === 'house' ? HOUSE_STYLES[this.style].hp : this.bt.hp;
     this.cost = type === 'house' ? HOUSE_STYLES[this.style].cost : this.bt.cost;
@@ -1658,7 +1666,7 @@ class Building {
   get cx() { return (this.tx + this.w / 2) * TILE; }
   get cy() { return (this.ty + this.h / 2) * TILE; }
   get bottom() { return (this.ty + this.h) * TILE; }
-  get door() { return { x: this.tx + 1, y: this.ty + this.h }; }
+  get door() { return { x: this.tx + (this.doorDx ?? 1), y: this.ty + this.h }; }   // a porta fica no mesmo quadro quando a casa cresce para a esquerda
   get dmgLvl() { const f = this.hp / this.maxHp; return f > 0.66 ? 0 : f > 0.33 ? 1 : 2; }
   // postos da torre: gravetos 1, madeira 2, pedra 3 (criados quando a torre melhora)
   get posts() { if (this.type !== 'tower') return []; const n = clamp((this.lv || 0) + 1, 1, 3); if (!this._posts) this._posts = []; while (this._posts.length < n) this._posts.push(new TowerSlot(this, this._posts.length)); return this._posts; }
@@ -2546,10 +2554,39 @@ function storeRes(k, a, x, y) {
   return put;
 }
 // ---------- melhorias: palha/gravetos → madeira → pedra (e casas: palha → madeira → tijolos) ----------
+// Casa que vai crescer: área nova (cresce para cima; se ficar mais larga, tenta à direita e depois à esquerda).
+function houseGrowRect(b, style) {
+  const [w, h] = HOUSE_FP[style]; if (w === b.w && h === b.h) return { tx: b.tx, ty: b.ty, w, h };
+  const ty = b.ty + b.h - h, opts = w > b.w ? [b.tx, b.tx - (w - b.w)] : [b.tx];
+  for (const tx of opts) if (houseAreaFree(b, tx, ty, w, h)) return { tx, ty, w, h };
+  return null;
+}
+function houseAreaFree(b, tx, ty, w, h) {
+  const c = G.camp;
+  for (let y = ty; y < ty + h; y++) for (let x = tx; x < tx + w; x++) {
+    if (!World.inb(x, y)) return false; const i = World.idx(x, y);
+    if (World.tiles[i] === T_WATER || World.noBuild[i]) return false;
+    const n = World.ngrid[i]; if (n && G.nodes[n - 1].amount > 0) return false;
+    const o = buildingAt(x, y); if (o && o !== b && o.type !== 'road') return false;   // caminho construído é desfeito
+    if (c && x >= c.tx && x < c.tx + c.w && y >= c.ty && y < c.ty + c.h) return false;
+  }
+  return true;
+}
+function growHouse(b, r) {
+  if (r.tx === b.tx && r.ty === b.ty && r.w === b.w && r.h === b.h) return;
+  for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) { const k = World.idx(b.tx + i, b.ty + j); if (World.bgrid[k] === b.id) World.bgrid[k] = 0; }
+  for (let y = r.ty; y < r.ty + r.h; y++) for (let x = r.tx; x < r.tx + r.w; x++) { const o = buildingAt(x, y); if (o && o !== b && o.type === 'road') removeBuilding(o); }
+  b.doorDx = (b.doorDx ?? 1) + (b.tx - r.tx); b.tx = r.tx; b.ty = r.ty; b.w = r.w; b.h = r.h;
+  for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) World.bgrid[World.idx(b.tx + i, b.ty + j)] = b.id;
+  World.noBuild[World.idx(b.door.x, b.door.y)] = 1;
+  pushEntitiesOff(b);   // quem estiver no espaço novo sai; quem passaria por ele refaz o caminho (moveStep)
+}
 function startUpgrade(b) {
   const d = upgradeOf(b);
   if (!d || !b.complete || b.ruined || b.upg) return false;
   if (!Build.affordable(d.cost)) return false;
+  // a casa cresce já no começo da obra (reserva o chão); sem espaço, não dá para melhorar
+  if (b.type === 'house') { const r = houseGrowRect(b, d.to); if (!r) { G.upgNoRoom = true; return false; } growHouse(b, r); }
   for (const k in d.cost) G.res[k] -= d.cost[k];
   b.upg = { def: d, progress: 0 }; b.reservedBy = null;
   for (const p of G.pigs) if (p.job && p.job.type === 'idle') p.abortJob();
@@ -3092,8 +3129,8 @@ const Actions = {
   upgrade(b, all) {
     const d = upgradeOf(b); if (!d) return;
     const list = all ? G.buildings.filter(o => sameLevel(o, b) && o.complete && !o.ruined && !o.upg && upgradeOf(o)) : [b];
-    let n = 0; for (const o of list) if (startUpgrade(o)) n++;
-    if (!n) { UI.toast(b.upg ? 'Essa melhoria já está em andamento.' : `Recursos insuficientes: precisa de ${costText(d.cost)}.`, 'bad'); SFX.play('bad'); return; }
+    G.upgNoRoom = false; let n = 0; for (const o of list) if (startUpgrade(o)) n++;
+    if (!n) { UI.toast(b.upg ? 'Essa melhoria já está em andamento.' : G.upgNoRoom ? 'Não há espaço para a casa crescer: ela precisa de um quadro livre atrás (e, para tijolos, um ao lado). Tire o que estiver encostado.' : `Recursos insuficientes: precisa de ${costText(d.cost)}.`, 'bad'); SFX.play('bad'); return; }
     SFX.play('build');
     const builders = G.pigs.filter(p => !p.dead && p.prio.build > 0).length;
     UI.toast(`${n} melhoria(s) marcada(s) → ${d.name}. ${builders ? 'Porquinhos com Construção vão fazer.' : 'Ninguém tem a tarefa Construção ligada!'}`, builders ? 'good' : 'bad');
