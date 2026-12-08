@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.57 · 08/12/2026';
+const GAME_VERSION = 'v0.58 · 08/12/2026';
 const CHANGELOG = [
+  { v: 'v0.58', d: '08/12/2026', items: [
+    'Porquinhos e Prioridades viraram abas da barra de baixo, junto de Casas, Produção, Defesa e Caminhos: abrem o painel e a barra mostra os retratos (clique seleciona o porquinho)',
+  ] },
   { v: 'v0.57', d: '08/12/2026', items: [
     'Interface nova em pergaminho: medalhão do porquinho com bestas/catapultas no canto, faixa da vila com recursos, relógio e onda no centro, botões redondos de velocidade à direita',
     'Barra de construção embaixo com miniaturas e abas (Casas, Produção, Defesa, Caminhos); passar o mouse mostra a ficha da construção no canto',
@@ -3625,7 +3628,7 @@ const UI = {
       case 'panel': this.openPanel(this.panel === d.p ? null : d.p); break;
       case 'close-panel': this.openPanel(null); break;
       case 'close-sel': Actions.deselect(); break;
-      case 'tab': this.tab = +d.i; break;
+      case 'tab': this.tab = +d.i; if (this.panel === 'pigs' || this.panel === 'prio') this.panel = null; break;
       case 'build': { const k = +(d.tier || 0); if (Build.type === d.type && (Build.tier || 0) === k) Build.cancel(); else Build.begin(d.type, k); break; }
       case 'build-confirm': Build.confirm(); break;
       case 'build-cancel': Build.cancel(); break;
@@ -3688,7 +3691,7 @@ const UI = {
     this.showScreen('end');
   },
   openPanel(p) { if (p === 'build') p = null; this.panel = p; if (Build.type && p) Build.cancel(); this.dirty(); },
-  nextTab() { this.tab = (this.tab + 1) % DOCK_TABS.length; this.dirty(); },
+  nextTab() { if (this.panel === 'pigs' || this.panel === 'prio') this.panel = null; else this.tab = (this.tab + 1) % DOCK_TABS.length; this.dirty(); },
   // Clique no mapa. Com um porquinho selecionado, o clique já é a ordem de movimento:
   //  torre armada → sobe nela · casa → se abriga · outra construção, árvore, pedra ou fogueira → vai até lá · chão → vai até o ponto.
   //  Clicar em outro porquinho troca a seleção; clicar no mesmo solta.
@@ -3914,10 +3917,13 @@ const UI = {
       const bt = BTYPES[t];
       return `<button class="slot ${Build.type === t ? 'on' : ''} ${Build.affordable(bt.cost) ? '' : 'off'}" data-act="build" data-type="${t}" data-hover="${t}" title="${bt.name}">${this.thumbHtml(t)}</button>`;
     };
-    const side = [['pigs', 'pig', 'Porquinhos'], ['prio', 'list', 'Prioridades'], ['village', 'house', 'Vila']]
-      .map(([p, ic, n]) => `<button class="slot tool ${this.panel === p ? 'on' : ''}" data-act="panel" data-p="${p}" title="${n}"><img src="${ICON[ic]}" alt=""></button>`).join('');
-    return `<div class="dock-main parch"><div class="dock-slots">${T.items.map(slot).join('')}</div><div class="dock-sep"></div><div class="dock-tools">${side}</div></div>
-      <div class="dock-tabs">${DOCK_TABS.map((d, i) => `<button class="dtab ${i === this.tab ? 'on' : ''}" data-act="tab" data-i="${i}"><img src="${ICON[d.icon]}" alt="">${d.name}</button>`).join('')}</div>`;
+    // abas Porquinhos/Prioridades: abrem o painel e a doca mostra os retratos (clique = seleciona o porquinho)
+    const PT = [['pigs', 'pig', 'Porquinhos'], ['prio', 'list', 'Prioridades']], pTab = PT.some(([p]) => p === this.panel);
+    const pigSlot = p => `<button class="slot pig ${G.selected === p ? 'on' : ''} ${p.dead ? 'off' : ''}" data-act="selpig" data-id="${p.id}" title="${p.name}"><img src="${portraitOf(p.def.id)}" alt=""></button>`;
+    const side = `<button class="slot tool ${this.panel === 'village' ? 'on' : ''}" data-act="panel" data-p="village" title="Vila"><img src="${ICON.house}" alt=""></button>`;
+    return `<div class="dock-main parch"><div class="dock-slots">${pTab ? G.pigs.map(pigSlot).join('') : T.items.map(slot).join('')}</div><div class="dock-sep"></div><div class="dock-tools">${side}</div></div>
+      <div class="dock-tabs">${DOCK_TABS.map((d, i) => `<button class="dtab ${i === this.tab && !pTab ? 'on' : ''}" data-act="tab" data-i="${i}"><img src="${ICON[d.icon]}" alt="">${d.name}</button>`).join('')}${
+        PT.map(([p, ic, n]) => `<button class="dtab ${this.panel === p ? 'on' : ''}" data-act="panel" data-p="${p}"><img src="${ICON[ic]}" alt="">${n}</button>`).join('')}</div>`;
   },
   buildCard(t) {
     const row = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;

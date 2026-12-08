@@ -112,6 +112,7 @@ img { image-rendering: pixelated; }
 .slot.tool { width: 44px; height: 44px; background: linear-gradient(#d9b98a, #b98d5b); }
 .slot.tool img { width: 28px; height: 28px; }
 .slot.tool.on { background: linear-gradient(#ffe9a8, #f0c860); }
+.slot.pig img { width: 46px; height: 46px; }
 .slot i { position: absolute; right: 2px; bottom: 0; font-style: normal; font-size: 10px; color: #3b2414; }
 .dock-tabs { display: flex; gap: 4px; margin-top: -3px; }
 .dtab { font: inherit; font-size: 12px; display: flex; align-items: center; gap: 4px; padding: 3px 12px 4px; cursor: pointer; color: #4a2e1a;
