@@ -23,8 +23,13 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.49 · 08/12/2026';
+const GAME_VERSION = 'v0.50 · 08/12/2026';
 const CHANGELOG = [
+  { v: 'v0.50', d: '08/12/2026', items: [
+    'Casa de pedra sem a fundação: as vigas de madeira e a porta vão até o chão',
+    'A madeira das construções usa a paleta da torre de madeira: casa de madeira, armazém de madeira (e o de pedra), moldura da horta, poço e as vigas/porta da casa de pedra',
+    'A parede da casa de madeira tem a mesma textura do piso de tábuas da torre de madeira',
+  ] },
   { v: 'v0.49', d: '08/12/2026', items: [
     'Toda construção de pedra usa a pedra da torre de pedra (mesmas cores e mesmos blocos): casa de tijolos, armazém de pedra, muro de pedra, portão de pedra, poço e caminho de pedra',
     'Armazém de pedra com colunas de pedra mais largas',
