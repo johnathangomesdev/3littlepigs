@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.62 · 08/12/2026';
+const GAME_VERSION = 'v0.63 · 08/12/2026';
 const CHANGELOG = [
+  { v: 'v0.63', d: '08/12/2026', items: [
+    'Colheita igual à madeira e à pedra: as cenouras e a palha caem no chão da horta em montes e os porquinhos com Agricultura levam ao armazém (12 por viagem, 24 com carrinho de mão)',
+  ] },
   { v: 'v0.62', d: '08/12/2026', items: [
     'Carrinho de mão novo (pixel art): a carga (madeira, pedra, comida ou palha) vai dentro da caçamba, não mais na cabeça do porquinho',
     'Borda do mapa fechada por uma faixa de árvores (pedras perto dos lagos): os porquinhos não dão mais a volta no mapa pela beirada; só as trilhas dos lobos ficam abertas',
@@ -3398,7 +3401,7 @@ const R = {
       for (let i = k - 1; i >= 0; i--) {
         const [ox, oy] = off[i], x = p.cx + ox, y = p.cy + 13 + oy;
         if (p.type === 'straw' && imgReady('sheaf')) drawSpr(g, sprite('sheaf', () => ({ cv: PROP_IMG.sheaf, ax: PROP_IMG.sheaf.naturalWidth / 2, ay: PROP_IMG.sheaf.naturalHeight - 1 })), x, y, (i + p.seed) % 2 === 1);
-        else drawSpr(g, iconSpr(p.type), x, y - 10, false, 1.2);
+        else drawSpr(g, iconSpr(p.type), x, y - 3, false, 1.2);
       }
       return;
     }
