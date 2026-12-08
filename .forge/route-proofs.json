@@ -1,0 +1,18 @@
+{
+  "schema": "generate2dmedia.route_proofs.v1",
+  "proofs": [
+    {
+      "route": "antigravity-cli",
+      "tool": "image_gen",
+      "version": "1.5.26",
+      "versionText": "1.5.26",
+      "recipe": "agy-stream-image/1",
+      "level": "VERIFIED",
+      "verifiedAt": "2026-12-08T22:03:09.420Z",
+      "runId": "c4f4e5c77c4b4bada198554791b0020a",
+      "method": "cli_media.py run: native tool output adopted from the CLI's own run folder with scoped checks",
+      "jobDir": "../forge62/gen1",
+      "artifactSha256": "7fe4c32a915b047b632912983f8a3b6f3b01faffa752458838aefd8acb86742f"
+    }
+  ]
+}

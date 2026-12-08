@@ -1,0 +1,7 @@
+Pixel art game asset sheet in the SAME style and palette as the reference image (a cozy wooden farm building: warm brown planks, very dark outline #23171a, light wood highlights #c8904f / #e0b77a, crisp pixel art, hard edges, no anti-aliasing, no gradients). Flat solid magenta #FF00FF background, no text, no labels, no cast shadows. ONE row of 5 separate pieces with wide magenta gaps; nothing touches another piece or the image edge.
+All 5 pieces are the SAME small wooden WHEELBARROW seen exactly from the SIDE (side view, like a 2D platformer prop), all the same size and in the same position: an open wooden tray/bucket made of brown planks with a dark outline, ONE round wooden wheel with a grey iron rim at the FRONT on the RIGHT side under the tray, two straight wooden handles going back and slightly down to the LEFT, and one short wooden leg/stand under the back of the tray. The tray is wide and low (about twice as wide as tall).
+ 1) empty wheelbarrow;
+ 2) the same wheelbarrow loaded with a pile of chopped LOGS (brown bark #8a5426, light round cut ends #e0b77a) sticking up above the tray;
+ 3) the same wheelbarrow loaded with a heap of grey STONES (#8f949f, #b3b8c2, dark grey shadows) above the tray;
+ 4) the same wheelbarrow loaded with orange CARROTS with green leaves above the tray;
+ 5) the same wheelbarrow loaded with golden STRAW / wheat bundles (#e8b23a, #f9d26a) above the tray.

@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.61 · 08/12/2026';
+const GAME_VERSION = 'v0.62 · 08/12/2026';
 const CHANGELOG = [
+  { v: 'v0.62', d: '08/12/2026', items: [
+    'Carrinho de mão novo (pixel art): a carga (madeira, pedra, comida ou palha) vai dentro da caçamba, não mais na cabeça do porquinho',
+    'Borda do mapa fechada por uma faixa de árvores (pedras perto dos lagos): os porquinhos não dão mais a volta no mapa pela beirada; só as trilhas dos lobos ficam abertas',
+  ] },
   { v: 'v0.61', d: '08/12/2026', items: [
     'Duas hortas: de comida (cenouras, 36 de comida por colheita) e de palha (trigo, 20 de palha por colheita)',
     'A barra de construção mostra cada nível liberado como um quadrado próprio (ex.: torre de gravetos, de madeira e de pedra), sem escolher no cartão',
@@ -598,7 +602,7 @@ function mk(A, ax, ay, outline, flash) { return { cv: A.render(outline === undef
 // Sprites prontos em PNG (assets/props, gerados com o agent-sprite-forge): âncora = centro do pé (última linha antes do contorno).
 // Enquanto a imagem não carrega, propSpr devolve null e o jogo usa o desenho procedural antigo.
 const PROP_IMG = {};
-for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
+for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf', 'cart']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
 for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2', 'well',
   'fence_sticks', 'fence_wood', 'fence_stone', 'gate_sticks', 'gate', 'gate_stone', 'farm', 'farm_straw']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
 // Lagos: forma sorteada a cada partida e desenhada com o autotile de água (assets/ground/water.png: Wang de cantos,
@@ -1503,6 +1507,15 @@ const World = {
       if (vnoise(x * 0.08 + so, y * 0.08, 13) > 0.66) v = 2;
       if (R() < 0.1) v = Math.floor(R() * 3);
       const n = addNode('tree', x, y); n.variant = v; n.max = n.amount = 8 + Math.floor(R() * 5); n.flip = R() < 0.5;
+    }
+    // v0.62: faixa de 2 casas fechada em toda a borda do mapa (antes a borda ficava livre e os porquinhos davam a volta
+    // no mapa por ela). Só as trilhas dos lobos (e 1 casa de cada lado) ficam abertas; perto de lago vira pedra.
+    for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+      if (Math.min(x, y, MAP_W - 1 - x, MAP_H - 1 - y) > 1) continue;
+      const k = this.idx(x, y);
+      if (this.tiles[k] !== T_GRASS || this.ngrid[k] || this.bgrid[k] || this.noBuild[k] || this.nearType(x, y, 1, T_PATH)) continue;
+      if (nearPond(x, y)) { const n = addNode('rock', x, y); n.variant = Math.floor(R() * 3); n.max = n.amount = 16 + Math.floor(R() * 9); n.flip = R() < 0.5; continue; }
+      const sp = vnoise(x * 0.12 + so, y * 0.12, 11), n = addNode('tree', x, y); n.variant = sp < 0.4 ? 0 : sp > 0.6 ? 1 : (R() < 0.5 ? 0 : 1); n.max = n.amount = 8 + Math.floor(R() * 5); n.flip = R() < 0.5;
     }
   },
   renderGround() {
@@ -3439,10 +3452,17 @@ const R = {
       if (b.occupants.length && Clock.isNight()) { g.fillStyle = '#e8f0ff'; g.font = 'bold 12px Trebuchet MS'; const k = (this.t * 0.8) % 1; g.globalAlpha = 1 - k; g.fillText('z', b.cx + 30 + k * 10, b.ty * TILE - 40 - k * 20); g.globalAlpha = 1; }
     }
     if (b.type === 'tower') this.drawTowerTop(b);
-    if (b.type === 'storage') (G.carts || []).filter(c => !c.holder && c.storage === b).forEach((c, i) => this.drawCart(b.tx * TILE + b.w * TILE + 10 + i * 4, b.bottom - 2 - i * 8, -1, null, 0));
+    if (b.type === 'storage') (G.carts || []).filter(c => !c.holder && c.storage === b).forEach((c, i) => this.drawCart(b.tx * TILE - 30 - i * 6, b.bottom - 2 - i * 14, 1, null, 0));   // estacionado à esquerda (à direita fica a fogueira)
   },
   // carrinho de mão (pixel = 2 px): caçamba de madeira, roda na frente (lado dir), cabos para trás; carga em cima
   drawCart(x, y, dir, load, wt) {
+    if (imgReady('cart')) {   // v0.62: arte do agent-sprite-forge (tools/arte/carrinho_forge.py): 5 quadros vazio/madeira/pedra/comida/palha
+      const im = PROP_IMG.cart, fw = im.naturalWidth / 5, fh = im.naturalHeight, fr = Math.max(0, ['', 'wood', 'stone', 'food', 'straw'].indexOf(load || ''));
+      const s = sprite('cart|' + fr, () => { const cv = document.createElement('canvas'); cv.width = fw; cv.height = fh; cv.getContext('2d').drawImage(im, fr * fw, 0, fw, fh, 0, 0, fw, fh); return { cv, ax: fw / 2, ay: fh - 1 }; });
+      this.g.fillStyle = 'rgba(0,0,0,.22)'; this.g.beginPath(); this.g.ellipse(x, y - 1, 22, 4, 0, 0, 7); this.g.fill();
+      drawSpr(this.g, s, x, y - (wt && Math.floor(wt * 10) % 2 ? ART : 0), dir < 0);
+      return;
+    }
     const g = this.g, X = v => Math.round(x + dir * v), R = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(dir > 0 ? X(a) : X(a + w) , y + b, w, h); };
     g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(x, y - 1, 12, 3, 0, 0, 7); g.fill();
     R(-14, -8, 6, 2, '#6b4220'); R(-8, -6, 2, 6, '#6b4220');                       // cabo e pé
@@ -3495,7 +3515,7 @@ const R = {
   },
   pigFrame(p) {
     const moving = p.movingT > 0, f = { leg: 0, bob: 0, pose: 'stand', tool: null, tp: 0, blink: p.blinkT < 0 ? 1 : 0, inj: p.hp < p.maxHp * 0.5 ? 1 : 0, flash: p.hurtT > 0.18 ? 1 : 0, hurt: p.hurtT > 0 ? 1 : 0 };
-    if (moving) { f.leg = Math.floor(p.walkT * 9) % 4; f.bob = (f.leg % 2) ? -1 : 0; if (p.carry.amount > 0) f.pose = 'carry'; if (p.back) f.back = 1; }
+    if (moving) { f.leg = Math.floor(p.walkT * 9) % 4; f.bob = (f.leg % 2) ? -1 : 0; if (p.carry.amount > 0 && !p.cart) f.pose = 'carry'; if (p.back) f.back = 1; }
     const SW = [0, 0, 1, 2, 2, 1], swing = SW[Math.floor(p.animT * 8) % 6];
     const j = p.job;
     if (!moving) {
@@ -3513,8 +3533,8 @@ const R = {
     const g = this.g, f = this.pigFrame(p);
     g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y - 1, 10, 3, 0, 0, 7); g.fill();
     drawSpr(g, pigSprite(p.def.id, f), x, y, p.dir < 0);
-    if (p.cart) this.drawCart(x + (p.dir < 0 ? -18 : 18), y, p.dir < 0 ? -1 : 1, p.carry.amount > 0 ? p.carry.type : null, p.movingT > 0 ? p.walkT : 0);
-    if (p.carry.amount > 0 && p.carry.type) {
+    if (p.cart) this.drawCart(x + (p.dir < 0 ? -32 : 32), y, p.dir < 0 ? -1 : 1, p.carry.amount > 0 ? p.carry.type : null, p.movingT > 0 ? p.walkT : 0);
+    if (p.carry.amount > 0 && p.carry.type && !p.cart) {   // com carrinho de mão a carga vai na caçamba, não na cabeça
       const t = p.carry.type;
       if (t === 'wood' || t === 'stone') drawSpr(g, sprite(`pile|${t}|1|0`, () => t === 'wood' ? mk(artGroundLogs(1, 0), 9, 11) : mk(artGroundStones(1, 0), 8, 9)), x, y - 32, p.dir < 0);
       else if (t === 'straw' && imgReady('sheaf')) drawSpr(g, sprite('sheaf', () => ({ cv: PROP_IMG.sheaf, ax: PROP_IMG.sheaf.naturalWidth / 2, ay: PROP_IMG.sheaf.naturalHeight - 1 })), x, y - 30, p.dir < 0);   // colheita do trigo: feixe de palha

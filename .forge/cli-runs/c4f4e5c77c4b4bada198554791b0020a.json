@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 2,
+  "provider": "google",
+  "kind": "image",
+  "route": "antigravity-cli",
+  "requestedModel": "agy-image_gen",
+  "options": {
+    "tool": "image_gen"
+  },
+  "promptSha256": "f2a2be9dbeedd1c74c0c645a9d980975adb123de301c79583d6747bf1db676b5",
+  "references": [
+    {
+      "sha256": "886478bfc55f5eb79671079ce67c98c27b10e4cbb45edab09afcbef97e12562b",
+      "bytes": 1153
+    }
+  ],
+  "fingerprint": "65288b6d13eba475de9d4253c579f67cf9aff8d8b8d38e9a8118ea6a770be990",
+  "estimate": {
+    "usd": 0.0,
+    "currency": "USD",
+    "pricesVersion": "2026-10-06",
+    "items": [],
+    "basis": "subscription quota call: no per-call USD price; counted by call caps"
+  },
+  "consent": {
+    "provider": "google",
+    "model": "agy-image_gen",
+    "calls": 1,
+    "estimateUsd": 0.0,
+    "route": "antigravity-cli",
+    "quota": true,
+    "account": "the user's own Antigravity sign-in",
+    "note": "uses the subscription quota of that sign-in, never API credit"
+  },
+  "artSource": "host_image",
+  "execution": "execute",
+  "status": "done",
+  "outputDir": "../../../forge62/gen1",
+  "receipt": {
+    "startedAt": "2026-12-08T22:02:27.348Z",
+    "submittedAt": "2026-12-08T22:02:27.359Z",
+    "completedAt": "2026-12-08T22:03:09.387Z",
+    "wallMs": 42039,
+    "providerMs": 41695,
+    "attempt": 1,
+    "purpose": "route_media image",
+    "toolVersion": "cli_media/0.7.0",
+    "outcomeCode": "ok"
+  },
+  "ledger": {
+    "projectDir": "../..",
+    "reservationId": "1e16bd24e08948019424c21d5334038e",
+    "status": "done"
+  },
+  "cliRun": {
+    "tool": "agy",
+    "runId": "c4f4e5c77c4b4bada198554791b0020a",
+    "cwd": "../forge62/.gen1.forge-cli-c4f4e5c77c4b-fdfeb7de",
+    "startedAt": "2026-12-08T22:02:27.348Z",
+    "version": "1.5.26",
+    "versionText": "1.5.26",
+    "recipe": "agy-stream-image/1",
+    "home": "AGY_HOME",
+    "verifiedBefore": false,
+    "conversationId": "5ab5e4bc-0542-4f81-9e6f-c91ea1c3f0d5",
+    "conversations": [
+      "fd5a409e-e703-436b-b838-2c39acd12835"
+    ],
+    "sourceRel": "brain/5ab5e4bc-0542-4f81-9e6f-c91ea1c3f0d5/wheelbarrow_sheet_1796767377465.jpg"
+  },
+  "adoption": {
+    "method": "native-run-folder",
+    "source": "AGY_HOME/brain/5ab5e4bc-0542-4f81-9e6f-c91ea1c3f0d5/wheelbarrow_sheet_1796767377465.jpg",
+    "sourceSha256": "09b54d10892d2e27baa5376011edd9292808f6c50669d583db6b84208a716076",
+    "sourceMtime": "2026-12-08T22:02:57Z",
+    "freshAfter": "2026-12-08T22:02:27.363Z",
+    "checks": [
+      "inside AGY_HOME/brain/<conversation>/ or the run folder",
+      "no symlink or junction",
+      "regular file of a sane size",
+      "newer than the run",
+      "magic bytes",
+      "decodes",
+      "named in the agent's answer, else the newest image of the run",
+      "not a reference image",
+      "PNG (converted when agy saved another format)",
+      "exclusive copy with matching sha256"
+    ],
+    "finalAnswerNamesFile": true,
+    "locatedBy": "answer",
+    "converted": {
+      "from": "JPEG",
+      "to": "PNG",
+      "sourceBytes": 440277,
+      "sourceSize": [
+        1344,
+        756
+      ]
+    }
+  },
+  "artifact": {
+    "path": "../../../forge62/gen1/generated.png",
+    "sha256": "7fe4c32a915b047b632912983f8a3b6f3b01faffa752458838aefd8acb86742f",
+    "bytes": 768036,
+    "format": "PNG",
+    "size": [
+      1344,
+      756
+    ]
+  }
+}
