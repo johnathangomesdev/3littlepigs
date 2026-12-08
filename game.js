@@ -23,8 +23,13 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.53 · 08/12/2026';
+const GAME_VERSION = 'v0.54 · 08/12/2026';
 const CHANGELOG = [
+  { v: 'v0.54', d: '08/12/2026', items: [
+    'Muro e portão de pedra retos como a torre de pedra: topo plano, sem o pilar arredondado (a cerca de madeira continua igual)',
+    'Telhados das casas de madeira e de pedra com telhas separadas e desencontradas, em vez de riscos contínuos',
+    'Não dá mais para fazer caminho em cima das trilhas de terra da clareira',
+  ] },
   { v: 'v0.53', d: '08/12/2026', items: [
     'Caminhos de terra, madeira e pedra viraram tilesets (autotile como o lago): cantos arredondados, curvas, cruzamentos e blocos emendam sem costura',
     'Transição da grama para a estrada: contorno do material, faixa de grama escura e tufos de grama invadindo a borda',
@@ -2958,6 +2963,7 @@ const Build = {
       if (x < 1 || y < 1 || x >= MAP_W - 1 || y >= MAP_H - 1) return false;
       const k = World.idx(x, y);
       if (World.tiles[k] === T_WATER || World.bgrid[k] || World.noBuild[k]) return false;
+      if (type === 'road' && (World.tiles[k] === T_PATH || World.tiles[k] === T_PLAZA)) return false;   // v0.54: não faz caminho em cima das trilhas
       const n = nodeAt(x, y); if (n && n.amount > 0) return false;
       if (pileAt(x, y)) return false;   // monte de recurso no chão: recolha antes de construir ali
       if (!ignorePending && this.pending.some(p => x >= p.tx && x < p.tx + bt.w && y >= p.ty && y < p.ty + bt.h)) return false;
@@ -2971,7 +2977,7 @@ const Build = {
     if (!this.type) return;
     const f = this.footprint(this.type, wx, wy);
     if (this.type === 'fence' || this.type === 'road') { this.drag = f; this.updateLine(f); return; }
-    if (this.canPlace(this.type, f.tx, f.ty, true)) { this.pending = [f]; SFX.play('click'); } else { UI.toast('Local inválido para construir.', 'bad'); SFX.play('bad'); }
+    if (this.canPlace(this.type, f.tx, f.ty, true)) { this.pending = [f]; SFX.play('click'); } else { const tt = World.inb(f.tx, f.ty) && World.tiles[World.idx(f.tx, f.ty)]; UI.toast(this.type === 'road' && (tt === T_PATH || tt === T_PLAZA) ? 'Aqui já é caminho de terra: não dá para fazer caminho em cima.' : 'Local inválido para construir.', 'bad'); SFX.play('bad'); }
     UI.dirty();
   },
   pointerMove(wx, wy) { this.hover = this.type ? this.footprint(this.type, wx, wy) : null; if (this.drag) this.updateLine(this.hover); },
