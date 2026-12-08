@@ -1,7 +1,7 @@
 """Horta de trigo (palha) a partir da folha gerada no agent-sprite-forge (rota de imagem), com a horta antiga como referência.
 Folha (fundo magenta), 5 peças numa linha: canteiro vazio, brotos, trigo verde, trigo maduro dourado, feixe de palha.
 Saída:
-  farm.png  = 8 quadros de 32x32 (vazio, broto, médio, maduro; depois os mesmos secos), como a tira antiga
+  farm_straw.png (horta de palha; desde a v0.61 — farm.png voltou a ser a horta de cenouras) = 8 quadros de 32x32 (vazio, broto, médio, maduro; depois os mesmos secos), como a tira antiga
   sheaf.png = feixe de palha que o porquinho carrega na cabeça depois de colher
 As versões secas usam o mapa de cores úmido → seco medido na horta antiga (quadro 0 x quadro 4) para a terra e a moldura;
 o verde vira oliva e o dourado fica desbotado.

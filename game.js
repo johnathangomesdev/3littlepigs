@@ -23,8 +23,13 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.60 · 08/12/2026';
+const GAME_VERSION = 'v0.61 · 08/12/2026';
 const CHANGELOG = [
+  { v: 'v0.61', d: '08/12/2026', items: [
+    'Duas hortas: de comida (cenouras, 36 de comida por colheita) e de palha (trigo, 20 de palha por colheita)',
+    'A barra de construção mostra cada nível liberado como um quadrado próprio (ex.: torre de gravetos, de madeira e de pedra), sem escolher no cartão',
+    'Cartões de informação no canto de baixo à esquerda; painéis da Vila/Porquinhos/Prioridades à direita; botão redondo da Vila encaixado no medalhão',
+  ] },
   { v: 'v0.60', d: '08/12/2026', items: [
     'Casa que cresce ocupa o chão do desenho novo: madeira 3x3, tijolos 4x3 (palha continua 3x2). Os porquinhos não passam mais por dentro das paredes',
     'Ao melhorar, o caminho construído embaixo da casa é desfeito; sem espaço livre atrás (ou ao lado, para tijolos), a melhoria avisa e não começa',
@@ -314,7 +319,7 @@ const DAY_START = 6 * 60, NOON = 12 * 60, PREP_START = 18 * 60, ATTACK_START = 1
 const MIN_PER_SEC = 4.8;          // minutos de jogo por segundo real (velocidade 1x) → dia ≈ 150 s
 const FF_MIN_PER_SEC = 90;        // avanço rápido até o amanhecer depois de vencer a onda
 const CARRY_CAP = 5, FOOD_HARVEST = 36, FOOD_PER_PIG = 1;
-const STRAW_HARVEST = 10;   // palha que vem junto com cada colheita (ingrediente da casa de palha, da torre de gravetos e do armazém de palha)   // colheita: 45 → 36 na v0.39 (sobrava comida)
+const STRAW_HARVEST = 20;   // palha de cada colheita da horta de palha (antes vinha 10 junto com a comida)   // palha que vem junto com cada colheita (ingrediente da casa de palha, da torre de gravetos e do armazém de palha)   // colheita: 45 → 36 na v0.39 (sobrava comida)
 // Carrinho de mão: feito no armazém (1 com armazém de madeira, 2 com armazém de pedra). Quem vai coletar madeira/pedra
 // pega um carrinho livre no armazém antes: carrega CART.cap em vez de CARRY_CAP e anda CART.speed× mais rápido.
 const CART = { cost: { wood: 20, stone: 5 }, work: 6, cap: 12, speed: 1.15, park: 1.5 };
@@ -382,8 +387,10 @@ const BTYPES = {
              desc: 'Ninguém passa: os lobos precisam derrubá-la. Arraste para desenhar uma linha (deixe um portão). Melhora para madeira e pedra.' },
   gate:    { name: 'Portão de gravetos', w: 1, h: 1, cost: { wood: 4 }, hp: 100, work: 2, blocks: true, attackable: true, buildable: true, icon: 'gate',
              desc: 'Passagem na cerca: os porquinhos atravessam, os lobos precisam derrubá-lo. Melhora para madeira e pedra.' },
-  farm:    { name: 'Horta', w: 2, h: 2, cost: { wood: 10 }, hp: 80, work: 6, blocks: false, attackable: false, buildable: true, icon: 'farm',
-             desc: 'Plantar, regar e colher gera comida e palha para os porquinhos.' },
+  farm:    { name: 'Horta de comida', w: 2, h: 2, cost: { wood: 10 }, hp: 80, work: 6, blocks: false, attackable: false, buildable: true, icon: 'farm', crop: 'food',
+             desc: 'Cenouras: plantar, regar e colher gera comida para os porquinhos.' },
+  strawfarm: { name: 'Horta de palha', w: 2, h: 2, cost: { wood: 10 }, hp: 80, work: 6, blocks: false, attackable: false, buildable: true, icon: 'farm', crop: 'straw',
+             desc: 'Trigo: plantar, regar e colher gera palha (casa de palha, torre de gravetos e armazém de palha).' },
   storage: { name: 'Armazém de palha', w: 2, h: 2, cost: { wood: 12, straw: 4 }, hp: 90, work: 5, blocks: true, attackable: true, buildable: true, icon: 'storage',
              desc: 'Guarda madeira, pedra, comida e palha (a fogueira não guarda nada). Melhora para madeira e depois pedra: guarda bem mais.' },
   road:    { name: 'Caminho de terra', w: 1, h: 1, cost: {}, hp: 1, work: 0.8, blocks: false, attackable: false, buildable: true, icon: 'road',
@@ -448,11 +455,11 @@ const HOUSE_STYLES = {
 };
 for (const [k, s] of Object.entries(HOUSE_STYLES))
   BTYPES['h' + k] = { name: s.name, w: HOUSE_FP[k][0], h: HOUSE_FP[k][1], cost: s.cost, hp: s.hp, work: s.work, blocks: true, attackable: true, buildable: true, icon: 'house', style: k, desc: s.desc };
-const BUILD_MENU = ['hstraw', 'hwood', 'hbrick', 'storage', 'farm', 'well', 'fence', 'gate', 'tower', 'road'];
+const BUILD_MENU = ['hstraw', 'hwood', 'hbrick', 'storage', 'farm', 'strawfarm', 'well', 'fence', 'gate', 'tower', 'road'];
 // abas da doca de construção (embaixo): cada aba mostra só os quadrados da categoria
 const DOCK_TABS = [
   { name: 'Casas', icon: 'house', items: ['hstraw', 'hwood', 'hbrick'] },
-  { name: 'Produção', icon: 'food', items: ['storage', 'farm', 'well', 'cart'] },
+  { name: 'Produção', icon: 'food', items: ['storage', 'farm', 'strawfarm', 'well', 'cart'] },
   { name: 'Defesa', icon: 'xbow', items: ['fence', 'gate', 'tower'] },
   { name: 'Caminhos', icon: 'hammer', items: ['road'] },
 ];
@@ -593,7 +600,7 @@ function mk(A, ax, ay, outline, flash) { return { cv: A.render(outline === undef
 const PROP_IMG = {};
 for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
 for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2', 'well',
-  'fence_sticks', 'fence_wood', 'fence_stone', 'gate_sticks', 'gate', 'gate_stone', 'farm']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
+  'fence_sticks', 'fence_wood', 'fence_stone', 'gate_sticks', 'gate', 'gate_stone', 'farm', 'farm_straw']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
 // Lagos: forma sorteada a cada partida e desenhada com o autotile de água (assets/ground/water.png: Wang de cantos,
 // 16 combinações × 4 variações; feito no codeart2d autotile_build, com a grama do atlas apagada para aparecer a do chão).
 // Índice da coluna = 8·TL + 4·TR + 2·BL + BR (1 = grama), linha = variação. Um canto é água se os 4 ladrilhos em volta são água.
@@ -1159,8 +1166,9 @@ function artWell(dmg = 0) {
 // Horta em PNG (assets/buildings/farm.png: 8 quadros 32x32 = vazia, broto, crescendo, madura; molhada e depois seca).
 // Sem a imagem, usa o desenho procedural antigo.
 const FARM_STAGES = ['empty', 'sprout', 'mid', 'ripe'];
-function drawFarmArt(g, stage, dry, x, y) {
-  if (imgReady('farm')) { const i = Math.max(0, FARM_STAGES.indexOf(stage)) + (dry ? 4 : 0); g.drawImage(PROP_IMG.farm, i * 32, 0, 32, 32, x, y, 64, 64); return; }
+function drawFarmArt(g, stage, dry, x, y, crop) {
+  const n = crop === 'straw' ? 'farm_straw' : 'farm';   // cenoura (comida) ou trigo (palha)
+  if (imgReady(n)) { const i = Math.max(0, FARM_STAGES.indexOf(stage)) + (dry ? 4 : 0); g.drawImage(PROP_IMG[n], i * 32, 0, 32, 32, x, y, 64, 64); return; }
   const s = sprite(`farm|${stage}|${!!dry}`, () => mk(artFarm(stage, dry), 0, 0, null)); g.drawImage(s.cv, 1, 1, 32, 32, x, y, 64, 64);
 }
 function artFarm(stage, dry) {
@@ -1649,8 +1657,9 @@ class Building {
   constructor(type, tx, ty, o = {}) {
     this.id = NEXT_ID++; this.kind = 'building'; this.type = type; this.bt = BTYPES[type]; this.tx = tx; this.ty = ty; this.w = this.bt.w; this.h = this.bt.h;
     this.style = o.style || null;
+    if (type === 'farm') this.crop = o.crop === 'straw' ? 'straw' : 'food';   // horta de comida (cenoura) ou de palha (trigo)
     if (type === 'house' && HOUSE_FP[this.style]) [this.w, this.h] = HOUSE_FP[this.style];
-    this.name = type === 'house' ? HOUSE_STYLES[this.style].name : this.bt.name;
+    this.name = type === 'house' ? HOUSE_STYLES[this.style].name : this.crop === 'straw' ? BTYPES.strawfarm.name : this.bt.name;
     this.maxHp = type === 'house' ? HOUSE_STYLES[this.style].hp : this.bt.hp;
     this.cost = type === 'house' ? HOUSE_STYLES[this.style].cost : this.bt.cost;
     this.complete = !!o.complete; this.hp = this.complete ? this.maxHp : 1; this.progress = 0; this.work = type === 'house' ? HOUSE_STYLES[this.style].work : this.bt.work;
@@ -2088,7 +2097,7 @@ class Pig {
     if (j.prog < dur) return;
     if (need === 'plant') { f.stage = 'growing'; f.growth = 0; f.dry = false; f.everPlanted = true; f.dryT = rnd(...FARM_WET_MIN); this.finishJob(); }
     else if (need === 'water') { f.dry = false; f.dryT = rnd(...FARM_WET_MIN); for (let i = 0; i < 6; i++) spark(f.cx + rnd(-20, 20), f.cy + rnd(-20, 20), '#7fc4ff'); this.finishJob(); }
-    else { f.stage = 'empty'; f.growth = 0; this.carry = { type: 'food', amount: FOOD_HARVEST, straw: STRAW_HARVEST }; this.release(); this.job = null; this.startDeliver(); }
+    else { f.stage = 'empty'; f.growth = 0; this.carry = f.crop === 'straw' ? { type: 'straw', amount: STRAW_HARVEST } : { type: 'food', amount: FOOD_HARVEST }; this.release(); this.job = null; this.startDeliver(); }
   }
   startDeliver() {
     // leva ao ponto de entrega mais perto (fogueira ou armazém)
@@ -2685,7 +2694,7 @@ const Tasks = {
       // montes no chão primeiro (ver find); depois árvores/pedras inteiras para derrubar
       case 'wood': return G.res.wood >= capOf('wood') ? G.nodes.filter(n => n.kind === 'tree' && n.amount > 0 && n.cut) : [...G.piles.filter(p => p.type === 'wood'), ...G.nodes.filter(n => n.kind === 'tree' && n.amount > 0)];
       case 'stone': return G.res.stone >= capOf('stone') ? G.nodes.filter(n => n.kind === 'rock' && n.amount > 0 && n.cut) : [...G.piles.filter(p => p.type === 'stone'), ...G.nodes.filter(n => n.kind === 'rock' && n.amount > 0)];
-      case 'farm': return G.buildings.filter(b => b.type === 'farm' && farmNeed(b) && !(farmNeed(b) === 'harvest' && G.res.food >= capOf('food') && G.res.straw >= capOf('straw')));
+      case 'farm': return G.buildings.filter(b => b.type === 'farm' && farmNeed(b) && !(farmNeed(b) === 'harvest' && G.res[b.crop || 'food'] >= capOf(b.crop || 'food')));
     }
     return [];
   },
@@ -3067,7 +3076,7 @@ const Build = {
       if (!this.canPlace(this.type, p.tx, p.ty, true)) continue;
       const bt = BTYPES[this.type];
       for (let j = 0; j < bt.h; j++) for (let i = 0; i < bt.w; i++) { const nd = nodeAt(p.tx + i, p.ty + j); if (nd) { World.ngrid[World.idx(nd.tx, nd.ty)] = 0; nd.removed = true; } }
-      const nb = bt.style ? new Building('house', p.tx, p.ty, { style: bt.style }) : new Building(this.type, p.tx, p.ty, { complete: false });
+      const nb = bt.style ? new Building('house', p.tx, p.ty, { style: bt.style }) : bt.crop ? new Building('farm', p.tx, p.ty, { complete: false, crop: bt.crop }) : new Building(this.type, p.tx, p.ty, { complete: false });
       if (!bt.style && BLD_TIERS[this.type] && this.tier) setTier(nb, this.tier);   // nível já liberado: constrói direto
       placeBuilding(nb);
       const uc = this.unitCost(); for (const k in uc) G.res[k] -= uc[k];
@@ -3351,7 +3360,7 @@ const R = {
   drawFarm(b) {
     const g = this.g, stage = b.stage === 'growing' ? (b.growth < 0.4 ? 'sprout' : 'mid') : b.stage;
     if (!b.complete) { g.globalAlpha = 0.45; }
-    drawFarmArt(g, stage, b.dry, b.tx * TILE, b.ty * TILE); g.globalAlpha = 1;
+    drawFarmArt(g, stage, b.dry, b.tx * TILE, b.ty * TILE, b.crop); g.globalAlpha = 1;
     if (b.complete && b.dry && b.stage === 'growing') this.bubble(b.cx, b.ty * TILE - 4, '💧', '#7fc4ff');
     if (b.complete && b.stage === 'ripe') this.bubble(b.cx, b.ty * TILE - 4, '!', '#ffd23f');
     if (!b.complete) this.drawSiteBits(b);
@@ -3508,7 +3517,7 @@ const R = {
     if (p.carry.amount > 0 && p.carry.type) {
       const t = p.carry.type;
       if (t === 'wood' || t === 'stone') drawSpr(g, sprite(`pile|${t}|1|0`, () => t === 'wood' ? mk(artGroundLogs(1, 0), 9, 11) : mk(artGroundStones(1, 0), 8, 9)), x, y - 32, p.dir < 0);
-      else if (t === 'food' && p.carry.straw && imgReady('sheaf')) drawSpr(g, sprite('sheaf', () => ({ cv: PROP_IMG.sheaf, ax: PROP_IMG.sheaf.naturalWidth / 2, ay: PROP_IMG.sheaf.naturalHeight - 1 })), x, y - 30, p.dir < 0);   // colheita do trigo: feixe de palha
+      else if (t === 'straw' && imgReady('sheaf')) drawSpr(g, sprite('sheaf', () => ({ cv: PROP_IMG.sheaf, ax: PROP_IMG.sheaf.naturalWidth / 2, ay: PROP_IMG.sheaf.naturalHeight - 1 })), x, y - 30, p.dir < 0);   // colheita do trigo: feixe de palha
       else drawSpr(g, iconSpr(t), x, y - 40, false, 1.2);
     }
     if (p.job && p.job.type === 'camp' && p.state === 'SLEEPING') { g.fillStyle = '#e8f0ff'; g.font = 'bold 10px Trebuchet MS'; const k = (this.t * 0.8 + p.id * 0.3) % 1; g.globalAlpha = 1 - k; g.fillText('z', x + 8 + k * 6, y - 30 - k * 14); g.globalAlpha = 1; }
@@ -3624,7 +3633,7 @@ const R = {
       g.fillStyle = ok ? 'rgba(80,220,90,.35)' : 'rgba(230,60,50,.4)'; g.fillRect(tx * TILE, ty * TILE, bt.w * TILE, bt.h * TILE);
       g.strokeStyle = ok ? '#7dff8a' : '#ff6a5a'; g.lineWidth = 2; g.strokeRect(tx * TILE + 1, ty * TILE + 1, bt.w * TILE - 2, bt.h * TILE - 2);
       g.globalAlpha = alpha;
-      if (type === 'farm') drawFarmArt(g, 'empty', false, tx * TILE, ty * TILE);
+      if (bt.crop) drawFarmArt(g, 'empty', false, tx * TILE, ty * TILE, bt.crop);
       else { const b = { type: bt.style ? 'house' : type, style: bt.style, ruined: false, dmgLvl: 0, lv: Build.tier || 0, tx, ty, w: bt.w, h: bt.h, complete: false, hp: 1, maxHp: 1, get cx() { return (tx + bt.w / 2) * TILE; } }; const s = this.buildingSprite(b); if (s) drawSpr(g, s, (tx + bt.w / 2) * TILE, (ty + bt.h) * TILE); }
       g.globalAlpha = 1;
       if (type === 'tower') { g.strokeStyle = 'rgba(255,255,255,.35)'; g.setLineDash([6, 6]); g.beginPath(); g.arc((tx + 1) * TILE, (ty + 1) * TILE, BLD_TIERS.tower[0].range, 0, 7); g.stroke(); g.setLineDash([]); }
@@ -3659,9 +3668,10 @@ const UI = {
     const tl = this.el('hud-tl'), tb = this.el('topbar'); if (!tl || !tb) return;
     const dock = this.el('dock'), top = Math.max(tl.offsetTop + tl.offsetHeight, tb.offsetTop + tb.offsetHeight) + 8;
     const bot = (dock.offsetHeight ? window.innerHeight - dock.offsetTop : 0) + 8;
-    this.el('toasts').style.top = (tl.offsetTop + tl.offsetHeight + 6) + 'px';
+    this.el('toasts').style.top = (tl.offsetTop + tl.offsetHeight + 16) + 'px';   // abaixo do botão da Vila (encaixado no medalhão)
     this.el('panel-main').style.top = top + 'px'; this.el('panel-main').style.maxHeight = `calc(100% - ${top + bot}px)`;
-    this.el('panel-select').style.bottom = bot + 'px'; this.el('panel-select').style.maxHeight = `calc(100% - ${top + bot}px)`;
+    const sel = this.el('panel-select'), dl = dock.offsetHeight ? dock.getBoundingClientRect().left : 1e9, sb = dl > 340 ? 8 : bot;   // cartões: canto de baixo à esquerda
+    sel.style.bottom = sb + 'px'; sel.style.maxHeight = `calc(100% - ${top + sb}px)`;
     this.el('buildbar').style.bottom = bot + 'px';
   },
   dirty() { this._dirty = true; },
@@ -3774,8 +3784,6 @@ const UI = {
     const mp = (G.selected && G.selected.kind === 'pig' ? G.selected : null) || G.pigs.find(p => !p.dead) || G.pigs[0];
     if (mp && mp.def.id !== this.lastMedal) { this.lastMedal = mp.def.id; this.el('medal-img').src = portraitOf(mp.def.id); }
     document.querySelectorAll('[data-act=panel]').forEach(b => b.classList.toggle('on', b.dataset.p === this.panel));
-    const pm = this.el('panel-main'), tl = pm.classList.contains('hidden') ? '10px' : (pm.offsetLeft + pm.offsetWidth + 8) + 'px';
-    if (this.el('toasts').style.left !== tl) this.el('toasts').style.left = tl;   // avisos ao lado do painel aberto
     if (this.el('dock').offsetHeight !== this._dockH) { this._dockH = this.el('dock').offsetHeight; this.layout(); }
     document.querySelectorAll('#speedbox [data-act=speed]').forEach(b => b.classList.toggle('on', +b.dataset.v === 0 ? G.paused : (!G.paused && +b.dataset.v === G.speed)));
     R.cv.style.cursor = Build.type ? 'cell' : (G.selected && G.selected.kind === 'pig' && !G.selected.dead ? 'pointer' : 'crosshair');
@@ -3856,7 +3864,7 @@ const UI = {
   },
   selHtml() {
     if (this.screen) return '';
-    const bk = this.hoverType || Build.type; if (bk && (bk === 'cart' || BTYPES[bk])) return this.buildCard(bk);
+    const bk = this.hoverType || (Build.type ? `${Build.type}|${Build.tier || 0}` : null); if (bk && (bk === 'cart' || BTYPES[this.bkey(bk).t])) return this.buildCard(bk);
     const s = G.selected; if (!s) return '';
     const close = `<button class="btn sm x" data-act="close-sel">X</button>`;
     if (s.kind === 'pig') {
@@ -3901,7 +3909,7 @@ const UI = {
       } else if (b.type === 'farm') {
         const hrs = Math.ceil((1 - b.growth) * FARM_GROW_DAYS * 24), well = nearestWell(b.cx, b.cy);
         const st = { empty: 'Vazia — precisa plantar', growing: b.dry ? (well ? 'Seca — precisa regar!' : 'Seca — construa um poço!') : `Crescendo (${Math.floor(b.growth * 100)}% · pronta em ~${hrs} h)`, ripe: 'Pronta para colher!' }[b.stage];
-        extra = `<div class="inset"><div class="kv"><span>Plantação</span><b>${st}</b></div>${b.stage === 'growing' ? this.hpBar(b.growth, 'prog') : ''}<p class="muted">Porquinhos com Agricultura plantam, regam e colhem (${FOOD_HARVEST} de comida e ${STRAW_HARVEST} de palha por colheita). Leva <b>${FARM_GROW_DAYS} dias</b> para ficar pronta; seca ela para de crescer. Para regar, buscam água no <b>Poço</b>${well ? '' : ' (não há nenhum!)'}.</p></div>`;
+        extra = `<div class="inset"><div class="kv"><span>Plantação</span><b>${st}</b></div>${b.stage === 'growing' ? this.hpBar(b.growth, 'prog') : ''}<p class="muted">Porquinhos com Agricultura plantam, regam e colhem (${b.crop === 'straw' ? `${STRAW_HARVEST} de palha` : `${FOOD_HARVEST} de comida`} por colheita). Leva <b>${FARM_GROW_DAYS} dias</b> para ficar pronta; seca ela para de crescer. Para regar, buscam água no <b>Poço</b>${well ? '' : ' (não há nenhum!)'}.</p></div>`;
       } else if (b.type === 'well') {
         extra = `<div class="inset"><p class="muted">Quem tem Agricultura vem aqui encher o regador antes de regar as hortas. Sem poço, a horta seca e para de crescer.</p></div>`;
       } else if (b.type === 'house') {
@@ -3945,44 +3953,51 @@ const UI = {
     return '';
   },
   // ---------- doca de construção (embaixo) ----------
-  // miniatura = a arte da construção no nível 1 (PNG; cerca/portão = quadro da tira ligado dos dois lados)
-  thumbHtml(t) {
-    const bt = BTYPES[t], strip = { fence: 'fence_sticks', gate: 'gate_sticks' }[t];
-    if (strip) return `<span class="thumb strip" style="background-image:url(assets/buildings/${strip}.png);background-position:-180px 0"></span>`;
-    const f = bt.style ? 'house_' + bt.style : { tower: 'tower0', storage: 'storage0', well: 'well', farm: 'farm' }[t];
+  // chave de um quadrado: 'tipo' ou 'tipo|nível' (cada nível liberado tem o seu quadrado)
+  bkey(k) { const [t, l] = String(k).split('|'); return { t, k: +(l || 0) }; },
+  // miniatura = a arte da construção naquele nível (PNG; cerca/portão = quadro da tira ligado dos dois lados; horta = madura)
+  thumbHtml(t, k = 0) {
+    const bt = BTYPES[t], span = (src, x, y, w, h, sc) => `<span class="thumb strip" style="width:${w}px;height:${h}px;transform:scale(${sc});background-image:url(${src});background-position:-${x}px -${y}px"></span>`;
+    if (t === 'fence') return span(`assets/buildings/${['fence_sticks', 'fence_wood', 'fence_stone'][k]}.png`, 180, 0, 18, 24, 1.6);
+    if (t === 'gate') return span(`assets/buildings/${['gate_sticks', 'gate', 'gate_stone'][k]}.png`, 180, 0, 18, 24, 1.6);
+    if (t === 'farm' || t === 'strawfarm') return span(`assets/buildings/${t === 'farm' ? 'farm' : 'farm_straw'}.png`, 96, 0, 32, 32, 1.15);
+    if (t === 'road') return span(`assets/ground/${['road_dirt', 'road_wood_h', 'road_stone'][k]}.png`, 8, 24, 16, 16, 2.2);
+    const f = bt.style ? 'house_' + bt.style : { tower: 'tower' + k, storage: 'storage' + k, well: 'well' }[t];
     return f ? `<img class="thumb" src="assets/buildings/${f}.png" alt="">` : `<img src="${ICON[bt.icon]}" alt="">`;
   },
   dockHtml() {
     if (this.screen || !G.started) return '';
     const T = DOCK_TABS[this.tab] || DOCK_TABS[0];
+    const slot1 = (t, k) => {
+      const bt = BTYPES[t], name = BLD_TIERS[t] ? BLD_TIERS[t][k].name : bt.name, key = BLD_TIERS[t] ? `${t}|${k}` : t;
+      return `<button class="slot ${Build.type === t && (Build.tier || 0) === k ? 'on' : ''} ${Build.affordable(BLD_TIERS[t] ? tierCost(t, k) : bt.cost) ? '' : 'off'}" data-act="build" data-type="${t}" data-tier="${k}" data-hover="${key}" title="${name}">${this.thumbHtml(t, k)}</button>`;
+    };
     const slot = t => {
       if (t === 'cart') { const ok = cartsOrdered() < cartLimit() && Build.affordable(CART.cost) && cartStorage(); return `<button class="slot ${ok ? '' : 'off'}" data-act="cart" data-hover="cart" title="Carrinho de mão"><img src="${ICON.cart}" alt=""><i>${G.carts.length}/${cartLimit()}</i></button>`; }
-      const bt = BTYPES[t];
-      return `<button class="slot ${Build.type === t ? 'on' : ''} ${Build.affordable(bt.cost) ? '' : 'off'}" data-act="build" data-type="${t}" data-hover="${t}" title="${bt.name}">${this.thumbHtml(t)}</button>`;
+      return [...Array(maxTierOf(t) + 1).keys()].map(k => slot1(t, k)).join('');
     };
     // abas Porquinhos/Prioridades: abrem o painel e a doca mostra os retratos (clique = seleciona o porquinho)
     const PT = [['pigs', 'pig', 'Porquinhos'], ['prio', 'list', 'Prioridades']], pTab = PT.some(([p]) => p === this.panel);
     const pigSlot = p => `<button class="slot pig ${G.selected === p ? 'on' : ''} ${p.dead ? 'off' : ''}" data-act="selpig" data-id="${p.id}" title="${p.name}"><img src="${portraitOf(p.def.id)}" alt=""></button>`;
-    const side = `<button class="slot tool ${this.panel === 'village' ? 'on' : ''}" data-act="panel" data-p="village" title="Vila"><img src="${ICON.house}" alt=""></button>`;
-    return `<div class="dock-main parch"><div class="dock-slots">${pTab ? G.pigs.map(pigSlot).join('') : T.items.map(slot).join('')}</div><div class="dock-sep"></div><div class="dock-tools">${side}</div></div>
+    return `<div class="dock-main parch"><div class="dock-slots">${pTab ? G.pigs.map(pigSlot).join('') : T.items.map(slot).join('')}</div></div>
       <div class="dock-tabs">${DOCK_TABS.map((d, i) => `<button class="dtab ${i === this.tab && !pTab ? 'on' : ''}" data-act="tab" data-i="${i}"><img src="${ICON[d.icon]}" alt="">${d.name}</button>`).join('')}${
         PT.map(([p, ic, n]) => `<button class="dtab ${this.panel === p ? 'on' : ''}" data-act="panel" data-p="${p}"><img src="${ICON[ic]}" alt="">${n}</button>`).join('')}</div>`;
   },
-  buildCard(t) {
+  buildCard(key) {
     const row = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
-    if (t === 'cart') return `<div class="card-head"><span class="ch-ic"><img src="${ICON.cart}" alt=""></span><div><b>Carrinho de mão</b><small>Ferramenta do armazém</small></div></div>
+    if (key === 'cart') return `<div class="card-head"><span class="ch-ic"><img src="${ICON.cart}" alt=""></span><div><b>Carrinho de mão</b><small>Ferramenta do armazém</small></div></div>
       <p class="desc">Quem coleta madeira ou pedra pega um antes: carrega ${CART.cap} em vez de ${CARRY_CAP} e anda ${Math.round((CART.speed - 1) * 100)}% mais rápido.</p>
       ${row('Custo', this.costHtml(CART.cost))}${row('Carrinhos', `${G.carts.length}/${cartLimit()}`)}
       <p class="muted">Precisa de armazém de madeira (1 carrinho) ou de pedra (2). Clique no quadrado para mandar fazer.</p>`;
-    const bt = BTYPES[t], mt = maxTierOf(t), house = !!bt.style;
+    const { t, k } = this.bkey(key), bt = BTYPES[t], T = BLD_TIERS[t] ? BLD_TIERS[t][k] : null, house = !!bt.style;
     const kind = house ? 'Moradia' : t === 'road' ? 'Caminho' : ['fence', 'gate', 'tower'].includes(t) ? 'Defesa' : 'Produção';
-    const tiers = mt ? `<div class="btnrow tiers">${[...Array(mt + 1).keys()].map(k => `<button class="btn sm ${Build.type === t && (Build.tier || 0) === k ? 'on' : ''}" data-act="build" data-type="${t}" data-tier="${k}">${BLD_TIERS[t][k].name} ${this.costHtml(tierCost(t, k))}</button>`).join('')}</div>` : '';
-    const extra = t === 'tower' ? `<p class="muted"><b>Besta</b> (${costText(WEAPONS.xbow.cost)}): tiro rápido. <b>Catapulta</b> (${costText(WEAPONS.cata.cost)}): pedra lenta com dano em área. Guardadas: ${G.wstock.xbow.length} / ${G.wstock.cata.length}.</p>` : '';
-    return `<div class="card-head"><span class="ch-ic">${this.thumbHtml(t)}</span><div><b>${bt.name}</b><small>${kind}</small></div></div>
-      <p class="desc">${bt.desc}</p>
-      ${row('Custo', this.costHtml(bt.cost))}${row(t === 'road' ? 'Efeito' : 'Vida', t === 'road' ? '+20% de velocidade' : bt.hp)}${BLD_TIERS[t] ? row('Níveis', t === 'road' ? 'terra → madeira → pedra' : house ? 'palha → madeira → tijolos' : 'gravetos → madeira → pedra') : ''}
-      ${tiers}${extra}
-      <p class="muted">${Build.type === t ? (t === 'fence' ? 'Arraste no mapa para fazer uma linha de cercas.' : 'Clique no mapa para marcar o local.') : 'Clique no quadrado para escolher o local.'}</p>`;
+    const mats = t === 'road' ? ['terra', 'madeira', 'pedra'] : ['gravetos', 'madeira', 'pedra'];
+    const extra = t === 'tower' ? `${row('Alcance', `${Math.round(T.range / TILE)} quadros`)}${row('Postos', k + 1)}<p class="muted"><b>Besta</b> (${costText(WEAPONS.xbow.cost)}): tiro rápido. <b>Catapulta</b> (${costText(WEAPONS.cata.cost)}): pedra lenta com dano em área. Guardadas: ${G.wstock.xbow.length} / ${G.wstock.cata.length}.</p>` : '';
+    const effect = t === 'road' ? `+${Math.round((ROAD_SPEED[k] - 1) * 100)}% de velocidade` : null;
+    return `<div class="card-head"><span class="ch-ic">${this.thumbHtml(t, k)}</span><div><b>${T ? T.name : bt.name}</b><small>${kind}${T ? ` · nível ${k + 1} (${mats[k]})` : ''}</small></div></div>
+      <p class="desc">${k && T.desc ? T.desc + ' ' : ''}${bt.desc}</p>
+      ${row('Custo', this.costHtml(T ? tierCost(t, k) : bt.cost))}${row(effect ? 'Efeito' : 'Vida', effect || (T ? T.hp : bt.hp))}${extra}
+      <p class="muted">${Build.type === t && (Build.tier || 0) === k ? (t === 'fence' || t === 'road' ? 'Arraste no mapa para fazer uma linha.' : 'Clique no mapa para marcar o local.') : 'Clique no quadrado para escolher o local.'}</p>`;
   },
   barHtml() {
     if (!Build.type || this.screen) return '';
@@ -4194,11 +4209,13 @@ const Bot = {
     const cx = CAMP.tx, cy = CAMP.ty, G0 = [];
     const nearCap = k => G.res[k] >= capOf(k) - 6;
     if (houses.length < pigs.length) G0.push({ name: 'casa de palha', cost: BTYPES.hstraw.cost, run: () => this.place('hstraw', cx - 1 + (houses.length % 3 - 1) * 4, cy + 4 + Math.floor(houses.length / 3) * 3) });
-    if (!farms.length) G0.push({ name: 'horta', cost: BTYPES.farm.cost, run: () => this.place('farm', cx + 5, cy + 3) });
+    const foodF = farms.filter(f => f.crop !== 'straw'), strawF = farms.filter(f => f.crop === 'straw');
+    if (!foodF.length) G0.push({ name: 'horta', cost: BTYPES.farm.cost, run: () => this.place('farm', cx + 5, cy + 3) });
+    if (!strawF.length) G0.push({ name: 'horta de palha', cost: BTYPES.strawfarm.cost, run: () => this.place('strawfarm', cx + 5, cy + 6) });
     if (farms.length && !this.list('well').length) G0.push({ name: 'poço', cost: BTYPES.well.cost, run: () => this.place('well', cx - 6, cy + 1) });
     if (!towers.length) G0.push({ name: 'torre 1', cost: BTYPES.tower.cost, run: () => this.placeTower() });
     if (!stor.length && (day >= 2 || nearCap('wood') || nearCap('stone'))) G0.push({ name: 'armazém', cost: BTYPES.storage.cost, run: () => this.place('storage', cx + 4, cy - 3) });
-    if (farms.length < 2 && day >= 2) G0.push({ name: 'horta 2', cost: BTYPES.farm.cost, run: () => this.place('farm', cx + 7, cy + 3) });
+    if (foodF.length < 2 && day >= 2) G0.push({ name: 'horta 2', cost: BTYPES.farm.cost, run: () => this.place('farm', cx + 7, cy + 3) });
     // torres no ritmo de antes (uma a cada 2 dias, até uma por entrada): elas seguram as mordidas enquanto a muralha sobe
     if (towers.length < Math.min(4, 1 + Math.floor(day / 2))) G0.push({ name: `torre ${towers.length + 1}`, cost: BTYPES.tower.cost, run: () => this.placeTower() });
     // 1º FOCO: muralha em volta de TODAS as construções (com um portão por lado). Fechada, os porquinhos trocam de torre

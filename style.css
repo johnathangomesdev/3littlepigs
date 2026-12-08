@@ -55,6 +55,10 @@ img { image-rendering: pixelated; }
   box-shadow: inset 0 0 0 3px #fff3d6, 0 3px 0 #3b2414, 0 6px 12px rgba(0,0,0,.3); overflow: hidden; }
 #medal img { width: 100%; height: 100%; display: block; }
 #medal.on { border-color: #e0a321; }
+/* botão redondo da Vila: encaixado embaixo, à direita do medalhão */
+#btn-village { position: absolute; left: 50px; top: 50px; width: 34px; height: 34px; z-index: 3; }
+.rbtn.ic img { width: 20px; height: 20px; display: block; margin: auto; }
+.rbtn.ic.on { background: linear-gradient(#ffd96a, #e0a321); }
 #tl-stats { display: flex; gap: 8px; align-items: center; margin-left: -16px; padding: 4px 14px 4px 24px; }
 #tl-stats .clock-txt { display: flex; flex-direction: column; line-height: 1.05; }
 #tl-stats .clock-txt b { font-size: 16px; color: #3b2414; }
@@ -123,8 +127,8 @@ img { image-rendering: pixelated; }
 
 /* ---------- painéis ---------- */
 .panel { position: absolute; z-index: 9; padding: 10px 12px; overflow-y: auto; font-size: 13px; }
-#panel-main { left: 8px; top: 92px; width: 360px; max-height: calc(100% - 180px); }
-#panel-select { right: 8px; bottom: 90px; width: 320px; max-height: calc(100% - 180px); }
+#panel-main { right: 8px; top: 60px; width: 360px; max-height: calc(100% - 180px); }
+#panel-select { left: 8px; bottom: 8px; width: 320px; max-height: calc(100% - 180px); }   /* cartões de informação: canto de baixo à esquerda */
 .panel h2 { margin: 0 0 8px; font-size: 17px; display: flex; align-items: center; gap: 8px; color: #3b2414; }
 .panel h2 .x { margin-left: auto; }
 .panel h3 { margin: 10px 0 4px; font-size: 14px; color: #8a5a2c; }
@@ -292,9 +296,9 @@ table.matrix td.name { text-align: left; white-space: nowrap; }
 .hbuff.good { background: #2f5a24; border-color: #8fe36b; }
 
 /* Modo DEV */
-#dev-btn { position: absolute; left: 8px; bottom: 8px; z-index: 30; opacity: .75; }
+#dev-btn { position: absolute; right: 8px; bottom: 32px; z-index: 30; opacity: .75; }
 #dev-btn.on { opacity: 1; background: #c0392b; }
-#dev-panel { position: absolute; left: 8px; bottom: 44px; z-index: 30; width: 270px; padding: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+#dev-panel { position: absolute; right: 8px; bottom: 66px; z-index: 30; width: 270px; padding: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 #dev-panel.hidden { display: none; }
 .dev-title { font-size: 16px; color: #ffd966; text-shadow: 0 2px 0 #24150c; }
 .dev-sec { display: flex; flex-direction: column; gap: 4px; padding: 6px; background: rgba(0,0,0,.18); border-radius: 4px; }
