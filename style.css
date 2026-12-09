@@ -248,23 +248,12 @@ table.matrix td.name { text-align: left; white-space: nowrap; }
 .help { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 16px; text-align: left; font-size: 12px; font-weight: 600; margin-top: 10px; background: rgba(36,21,12,.35); border: 2px solid #4a2c14; border-radius: 6px; padding: 8px 10px; }
 #testlog { position: absolute; left: 0; top: 0; z-index: 99; background: #000; color: #0f0; font: 11px monospace; padding: 8px; max-height: 100%; overflow: auto; }
 
-/* ---------- telas menores ---------- */
-@media (max-width: 1250px) { #village, #village + .sep { display: none; } }
-@media (max-width: 1080px) {
-  #topbar { max-width: calc(100vw - 20px); top: 92px; flex-wrap: wrap; }
-}
-@media (max-width: 900px) {
-  #panel-main { width: min(360px, calc(100% - 16px)); }
-  #panel-select { width: min(320px, calc(100% - 16px)); max-height: 45%; }
-  #w-info { min-width: 0; }
-  .res { font-size: 13px; min-width: 40px; }
-  .res img { width: 20px; height: 20px; }
-  .slot { width: 44px; height: 44px; } .slot img { width: 30px; height: 30px; }
-  .slot.tool { width: 38px; height: 38px; } .slot.tool img { width: 24px; height: 24px; }
-  .rbtn { width: 30px; height: 30px; font-size: 10px; }
-}
-@media (max-height: 560px) {
-  #panel-select { max-height: 55%; }
+/* ---------- escala da HUD: --ui = min(largura/1500, altura/850), calculado em UI.layout ---------- */
+#hud-tl, #topbar, #speedbox, .panel, #buildbar, #dock, #toasts, .overlay .card, #dev-btn, #dev-panel, #game-version { zoom: var(--ui, 1); }
+/* telas estreitas (a escala já está no mínimo): faixa central desce para baixo do medalhão */
+@media (max-width: 760px) {
+  #village, #village + .sep { display: none; }
+  #topbar { top: 92px; flex-wrap: wrap; }
 }
 
 /* versão do jogo + novidades */

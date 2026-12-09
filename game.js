@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.63 · 08/12/2026';
+const GAME_VERSION = 'v0.64 · 09/12/2026';
 const CHANGELOG = [
+  { v: 'v0.64', d: '09/12/2026', items: [
+    'HUD responsiva: medalhão, barra de recursos, botões, painéis, doca e telas crescem e diminuem junto com a janela (do celular deitado ao 4K) e não cobrem mais o jogo em telas pequenas',
+  ] },
   { v: 'v0.63', d: '08/12/2026', items: [
     'Colheita igual à madeira e à pedra: as cenouras e a palha caem no chão da horta em montes e os porquinhos com Agricultura levam ao armazém (12 por viagem, 24 com carrinho de mão)',
   ] },
@@ -3723,13 +3726,19 @@ const UI = {
   layout() {
     // topo: medalhão (esquerda), faixa (centro), velocidade (direita); embaixo: doca de construção
     const tl = this.el('hud-tl'), tb = this.el('topbar'); if (!tl || !tb) return;
-    const dock = this.el('dock'), top = Math.max(tl.offsetTop + tl.offsetHeight, tb.offsetTop + tb.offsetHeight) + 8;
-    const bot = (dock.offsetHeight ? window.innerHeight - dock.offsetTop : 0) + 8;
-    this.el('toasts').style.top = (tl.offsetTop + tl.offsetHeight + 16) + 'px';   // abaixo do botão da Vila (encaixado no medalhão)
-    this.el('panel-main').style.top = top + 'px'; this.el('panel-main').style.maxHeight = `calc(100% - ${top + bot}px)`;
-    const sel = this.el('panel-select'), dl = dock.offsetHeight ? dock.getBoundingClientRect().left : 1e9, sb = dl > 340 ? 8 : bot;   // cartões: canto de baixo à esquerda
-    sel.style.bottom = sb + 'px'; sel.style.maxHeight = `calc(100% - ${top + sb}px)`;
-    this.el('buildbar').style.bottom = bot + 'px';
+    // escala da HUD (CSS zoom em --ui): 1 em 1500x850, acompanha a menor proporção da tela
+    const W = window.innerWidth || 800, H = window.innerHeight || 600, s = Math.max(0.5, Math.min(1.8, W / 1500, H / 850));
+    document.documentElement.style.setProperty('--ui', s.toFixed(3)); this.uiScale = s;
+    // medidas em px da tela (getBoundingClientRect); os elementos têm zoom, então os px aplicados são divididos por s
+    const px = v => (v / s) + 'px';
+    tb.style.maxWidth = px(W - (W < 760 ? 20 : 500) * s);   // telas estreitas: a faixa desce para baixo do medalhão (CSS)
+    const rTl = tl.getBoundingClientRect(), rTb = tb.getBoundingClientRect(), dock = this.el('dock'), rD = dock.getBoundingClientRect();
+    const top = Math.max(rTl.bottom, rTb.bottom) + 8 * s, bot = (rD.height ? H - rD.top : 0) + 8 * s;
+    this.el('toasts').style.top = px(Math.max(rTl.bottom + 16 * s, W < 760 ? rTb.bottom + 8 * s : 0));   // abaixo do botão da Vila (e da faixa, quando ela desce)
+    this.el('panel-main').style.top = px(top); this.el('panel-main').style.maxHeight = px(Math.max(80, H - top - bot));
+    const sel = this.el('panel-select'), sb = (rD.height ? rD.left : 1e9) > 340 * s ? 8 * s : bot;   // cartões: canto de baixo à esquerda
+    sel.style.bottom = px(sb); sel.style.maxHeight = px(Math.max(80, H - top - sb));
+    this.el('buildbar').style.bottom = px(bot);
   },
   dirty() { this._dirty = true; },
   onNewGame() { this.panel = null; this.moveMode = false; this.lastMain = this.lastSel = this.lastBar = ''; this.dirty(); this.el('toasts').innerHTML = ''; },
