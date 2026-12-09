@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.65 · 09/12/2026';
+const GAME_VERSION = 'v0.66 · 09/12/2026';
 const CHANGELOG = [
+  { v: 'v0.66', d: '09/12/2026', items: [
+    'Barra de recursos colada no topo da tela; no celular ela ocupa a largura toda e o medalhão, o relógio e os botões ficam logo abaixo',
+    'Barra de construções: clicar na aba aberta (ex.: Casas) esconde os quadrados e deixa só as abas; a partida começa com ela fechada',
+  ] },
   { v: 'v0.65', d: '09/12/2026', items: [
     'Celular: HUD própria para telas pequenas (barra de recursos quebra em linhas embaixo do medalhão, doca e abas cabem na tela, só os 2 avisos mais novos aparecem, o texto não aumenta sozinho)',
     'Celular: arrastar um dedo move o mapa, pinça com dois dedos dá zoom, toque rápido = clique',
@@ -3760,25 +3764,33 @@ const UI = {
     de.style.setProperty('--ui', s.toFixed(3)); de.classList.toggle('narrow', narrow); de.classList.toggle('mobile', mob); this.uiScale = s;
     // medidas em px da tela (getBoundingClientRect); os elementos têm zoom, então os px aplicados são divididos por s
     const px = v => (v / s) + 'px';
-    tb.style.maxWidth = px(W - (narrow ? 16 : 500) * s);
+    tb.style.maxWidth = narrow ? '' : px(W - 500 * s);
     this.el('dock').style.maxWidth = px(W - 8 * s);
     for (const id of ['panel-main', 'panel-select']) this.el(id).style.maxWidth = px(W - 16 * s);
-    const rTl = tl.getBoundingClientRect(), rTb = tb.getBoundingClientRect(), dock = this.el('dock'), rD = dock.getBoundingClientRect();
+    // faixa de recursos colada no topo; em tela estreita ela ocupa a largura toda e o medalhão/velocidade ficam logo abaixo
+    const rTb = tb.getBoundingClientRect(), below = narrow ? px(rTb.bottom + 4 * s) : '';
+    tl.style.top = below; this.el('speedbox').style.top = below;
+    this.el('game-version').style.top = mob ? px(this.el('speedbox').getBoundingClientRect().bottom + 4 * s) : '';   // celular: embaixo dos botões de velocidade
+    const rTl = tl.getBoundingClientRect(), dock = this.el('dock'), rD = dock.getBoundingClientRect();
     const top = Math.max(rTl.bottom, rTb.bottom) + 8 * s, bot = (rD.height ? H - rD.top : 0) + 8 * s;
-    this.el('toasts').style.top = px(Math.max(rTl.bottom + 16 * s, narrow ? rTb.bottom + 8 * s : 0));   // abaixo do botão da Vila (e da faixa, quando ela desce)
+    this.el('toasts').style.top = px(rTl.bottom + 16 * s);   // abaixo do botão da Vila (e da faixa, quando ela desce)
     this.el('panel-main').style.top = px(top); this.el('panel-main').style.maxHeight = px(Math.max(80, H - top - bot));
     const sel = this.el('panel-select'), sb = (rD.height ? rD.left : 1e9) > 340 * s ? 8 * s : bot;   // cartões: canto de baixo à esquerda
     sel.style.bottom = px(sb); sel.style.maxHeight = px(Math.max(80, H - top - sb));
     this.el('buildbar').style.bottom = px(bot);
   },
   dirty() { this._dirty = true; },
-  onNewGame() { this.panel = null; this.moveMode = false; this.lastMain = this.lastSel = this.lastBar = ''; this.dirty(); this.el('toasts').innerHTML = ''; },
+  onNewGame() { this.panel = null; this.moveMode = false; this.dockShut = true; this.lastMain = this.lastSel = this.lastBar = ''; this.dirty(); this.el('toasts').innerHTML = ''; },
   act(a, d) {
     switch (a) {
       case 'panel': this.openPanel(this.panel === d.p ? null : d.p); break;
       case 'close-panel': this.openPanel(null); break;
       case 'close-sel': Actions.deselect(); break;
-      case 'tab': this.tab = +d.i; if (this.panel === 'pigs' || this.panel === 'prio') this.panel = null; break;
+      case 'tab': {
+        const pTab = this.panel === 'pigs' || this.panel === 'prio';
+        this.dockShut = !pTab && !this.dockShut && this.tab === +d.i;   // mesma aba aberta = esconde; outra aba = abre
+        this.tab = +d.i; if (pTab) this.panel = null; break;
+      }
       case 'build': { const k = +(d.tier || 0); if (Build.type === d.type && (Build.tier || 0) === k) Build.cancel(); else Build.begin(d.type, k); break; }
       case 'build-confirm': Build.confirm(); break;
       case 'build-cancel': Build.cancel(); break;
@@ -3841,7 +3853,7 @@ const UI = {
     this.showScreen('end');
   },
   openPanel(p) { if (p === 'build') p = null; this.panel = p; if (Build.type && p) Build.cancel(); this.dirty(); },
-  nextTab() { if (this.panel === 'pigs' || this.panel === 'prio') this.panel = null; else this.tab = (this.tab + 1) % DOCK_TABS.length; this.dirty(); },
+  nextTab() { if (this.panel === 'pigs' || this.panel === 'prio') this.panel = null; else if (this.dockShut) this.dockShut = false; else this.tab = (this.tab + 1) % DOCK_TABS.length; this.dirty(); },
   // Clique no mapa. Com um porquinho selecionado, o clique já é a ordem de movimento:
   //  torre armada → sobe nela · casa → se abriga · outra construção, árvore, pedra ou fogueira → vai até lá · chão → vai até o ponto.
   //  Clicar em outro porquinho troca a seleção; clicar no mesmo solta.
@@ -4076,8 +4088,9 @@ const UI = {
     // abas Porquinhos/Prioridades: abrem o painel e a doca mostra os retratos (clique = seleciona o porquinho)
     const PT = [['pigs', 'pig', 'Porquinhos'], ['prio', 'list', 'Prioridades']], pTab = PT.some(([p]) => p === this.panel);
     const pigSlot = p => `<button class="slot pig ${G.selected === p ? 'on' : ''} ${p.dead ? 'off' : ''}" data-act="selpig" data-id="${p.id}" title="${p.name}"><img src="${portraitOf(p.def.id)}" alt=""></button>`;
-    return `<div class="dock-main parch"><div class="dock-slots">${pTab ? G.pigs.map(pigSlot).join('') : T.items.map(slot).join('')}</div></div>
-      <div class="dock-tabs">${DOCK_TABS.map((d, i) => `<button class="dtab ${i === this.tab && !pTab ? 'on' : ''}" data-act="tab" data-i="${i}"><img src="${ICON[d.icon]}" alt="">${d.name}</button>`).join('')}${
+    const shut = this.dockShut && !pTab;   // clicar de novo na aba aberta esconde os quadrados (só ficam as abas)
+    return `${shut ? '' : `<div class="dock-main parch"><div class="dock-slots">${pTab ? G.pigs.map(pigSlot).join('') : T.items.map(slot).join('')}</div></div>`}
+      <div class="dock-tabs ${shut ? 'solo' : ''}">${DOCK_TABS.map((d, i) => `<button class="dtab ${i === this.tab && !pTab && !shut ? 'on' : ''}" data-act="tab" data-i="${i}"><img src="${ICON[d.icon]}" alt="">${d.name}</button>`).join('')}${
         PT.map(([p, ic, n]) => `<button class="dtab ${this.panel === p ? 'on' : ''}" data-act="panel" data-p="${p}"><img src="${ICON[ic]}" alt="">${n}</button>`).join('')}</div>`;
   },
   buildCard(key) {

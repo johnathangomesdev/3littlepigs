@@ -50,7 +50,7 @@ img { image-rendering: pixelated; }
   box-shadow: inset 0 0 0 2px #fff8ea, 0 3px 0 #3b2414, 0 5px 10px rgba(0,0,0,.25); }
 
 /* ---------- canto superior esquerdo: medalhão ---------- */
-#hud-tl { position: absolute; top: 8px; left: 8px; z-index: 11; display: flex; align-items: center; }
+#hud-tl { position: absolute; top: 4px; left: 6px; z-index: 11; display: flex; align-items: center; }
 #medal { width: 72px; height: 72px; padding: 0; border-radius: 50%; cursor: pointer; position: relative; z-index: 2;
   background: radial-gradient(#9fd67a, #4f8f2f 70%); border: 4px solid #6b4426;
   box-shadow: inset 0 0 0 3px #fff3d6, 0 3px 0 #3b2414, 0 6px 12px rgba(0,0,0,.3); overflow: hidden; }
@@ -67,7 +67,7 @@ img { image-rendering: pixelated; }
 
 /* ---------- faixa central ---------- */
 #topbar {
-  position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 10; max-width: calc(100vw - 500px);
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 10; border-top: none; border-radius: 0 0 12px 12px;
   display: flex; align-items: center; gap: 9px; padding: 4px 14px; flex-wrap: nowrap; justify-content: center; white-space: nowrap;
 }
 #village { display: flex; flex-direction: column; line-height: 1.05; align-items: center; }
@@ -92,7 +92,7 @@ img { image-rendering: pixelated; }
 #w-info { font-size: 11px; color: #8a6440; }
 
 /* ---------- canto superior direito: botões redondos ---------- */
-#speedbox { position: absolute; top: 10px; right: 10px; z-index: 10; display: flex; gap: 5px; }
+#speedbox { position: absolute; top: 4px; right: 6px; z-index: 10; display: flex; gap: 5px; }
 .rbtn { font: inherit; font-size: 12px; width: 36px; height: 36px; padding: 0; border-radius: 50%; cursor: pointer; color: #4a2e1a;
   background: linear-gradient(#fbf1dc, #e6cfa4); border: 3px solid #6b4426; letter-spacing: -2px;
   box-shadow: inset 0 0 0 2px #fff8ea, 0 3px 0 #3b2414, 0 5px 8px rgba(0,0,0,.25); }
@@ -125,6 +125,8 @@ img { image-rendering: pixelated; }
   background: linear-gradient(#e9d3aa, #d2b080); border: 3px solid #6b4426; border-top: none; border-radius: 0 0 10px 10px; box-shadow: 0 3px 0 #3b2414; }
 .dtab img { width: 16px; height: 16px; }
 .dtab.on { background: linear-gradient(#fbf1dc, #f1dfbc); color: #3b2414; padding-bottom: 6px; }
+.dock-tabs.solo { margin-top: 0; }   /* doca fechada: só as abas, com borda completa */
+.dock-tabs.solo .dtab { border-top: 3px solid #6b4426; border-radius: 10px; padding: 4px 12px; }
 
 /* ---------- painéis ---------- */
 .panel { position: absolute; z-index: 9; padding: 10px 12px; overflow-y: auto; font-size: 13px; }
@@ -253,13 +255,13 @@ table.matrix td.name { text-align: left; white-space: nowrap; }
 #hud-tl, #topbar, #speedbox, .panel, #buildbar, #dock, #toasts, .overlay .card, #dev-btn, #dev-panel, #game-version { zoom: var(--ui, 1); }
 /* html.narrow / html.mobile vêm de UI.layout: a faixa central não cabe entre o medalhão e os botões */
 html.narrow #village, html.narrow #village + .sep { display: none; }
-html.narrow #topbar { top: 92px; flex-wrap: wrap; row-gap: 2px; }
+html.narrow #topbar { left: 0; right: 0; transform: none; border-left: none; border-right: none; border-radius: 0; flex-wrap: wrap; row-gap: 2px; gap: 6px 10px; padding: 3px 8px; }
 /* celular: doca e abas quebram linha em vez de sair da tela; avisos mais curtos */
 html.mobile .dock-slots, html.mobile .dock-tabs { flex-wrap: wrap; justify-content: center; }
 html.mobile .toast { max-width: 340px; }
 html.mobile .toast:not(:nth-last-child(-n+2)) { display: none; }   /* só os 2 avisos mais novos */
 html.mobile #banner { white-space: normal; width: 92vw; }
-html.mobile #game-version { bottom: auto; top: 50px; }
+html.mobile #game-version { bottom: auto; }
 
 /* versão do jogo + novidades */
 #game-version { position: absolute; right: 8px; bottom: 6px; z-index: 30; font: 700 12px 'Trebuchet MS', sans-serif; color: #fff6dc; background: rgba(36,21,12,.6); border: 1px solid #4a2c14; border-radius: 4px; padding: 2px 7px; pointer-events: auto; cursor: help; }
