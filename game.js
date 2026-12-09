@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.64 · 09/12/2026';
+const GAME_VERSION = 'v0.65 · 09/12/2026';
 const CHANGELOG = [
+  { v: 'v0.65', d: '09/12/2026', items: [
+    'Celular: HUD própria para telas pequenas (barra de recursos quebra em linhas embaixo do medalhão, doca e abas cabem na tela, só os 2 avisos mais novos aparecem, o texto não aumenta sozinho)',
+    'Celular: arrastar um dedo move o mapa, pinça com dois dedos dá zoom, toque rápido = clique',
+  ] },
   { v: 'v0.64', d: '09/12/2026', items: [
     'HUD responsiva: medalhão, barra de recursos, botões, painéis, doca e telas crescem e diminuem junto com a janela (do celular deitado ao 4K) e não cobrem mais o jogo em telas pequenas',
   ] },
@@ -3225,6 +3229,8 @@ const Cam = {
 };
 const Input = {
   keys: {}, mouse: { x: 0, y: 0, wx: 0, wy: 0, pan: false, lx: 0, ly: 0 },
+  tp: new Map(), tap: null, pinch: null,   // dedos na tela (toque)
+  pinchInfo() { const [a, b] = [...this.tp.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)) }; },
   init() {
     const cv = R.cv;
     addEventListener('keydown', e => {
@@ -3245,6 +3251,11 @@ const Input = {
     cv.addEventListener('pointerdown', e => {
       SFX.init(); cv.setPointerCapture(e.pointerId);
       const w = R.s2w(e.offsetX, e.offsetY); this.mouse.wx = w.x; this.mouse.wy = w.y;
+      if (e.pointerType === 'touch') {   // celular: toque = clique, arrastar = mover o mapa, dois dedos = zoom
+        this.tp.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+        if (this.tp.size >= 2) { this.tap = null; this.mouse.pan = false; this.pinch = this.pinchInfo(); Build.pointerUp(); return; }
+        if (!Build.type && !DEV.clickSpawn) { this.tap = { x: e.offsetX, y: e.offsetY }; this.mouse.lx = e.offsetX; this.mouse.ly = e.offsetY; return; }
+      }
       if (e.button === 1 || e.button === 2) { this.mouse.pan = true; this.mouse.lx = e.offsetX; this.mouse.ly = e.offsetY; if (e.button === 2 && Build.type && !Build.pending.length) Build.cancel(); return; }
       if (!G.started || UI.screen) return;
       if (DEV.clickSpawn) { DEV.spawnAt(w.x, w.y); return; }
@@ -3253,10 +3264,25 @@ const Input = {
     });
     cv.addEventListener('pointermove', e => {
       this.mouse.x = e.offsetX; this.mouse.y = e.offsetY; const w = R.s2w(e.offsetX, e.offsetY); this.mouse.wx = w.x; this.mouse.wy = w.y;
+      if (e.pointerType === 'touch' && this.tp.has(e.pointerId)) {
+        this.tp.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+        if (this.pinch && this.tp.size >= 2) {
+          const p = this.pinchInfo(); Cam.zoomAt(p.x, p.y, p.d / this.pinch.d);
+          Cam.x -= (p.x - this.pinch.x) / Cam.z; Cam.y -= (p.y - this.pinch.y) / Cam.z; Cam.clampPos(); this.pinch = p; return;
+        }
+        if (this.tap && Math.hypot(e.offsetX - this.tap.x, e.offsetY - this.tap.y) > 10) { this.tap = null; this.mouse.pan = true; }
+      }
       if (this.mouse.pan) { Cam.x -= (e.offsetX - this.mouse.lx) / Cam.z; Cam.y -= (e.offsetY - this.mouse.ly) / Cam.z; this.mouse.lx = e.offsetX; this.mouse.ly = e.offsetY; Cam.clampPos(); }
       Build.pointerMove(w.x, w.y);
     });
-    cv.addEventListener('pointerup', () => { this.mouse.pan = false; Build.pointerUp(); });
+    const touchEnd = (e, cancel) => {
+      this.tp.delete(e.pointerId); if (this.tp.size < 2) this.pinch = null;
+      const t = this.tap; this.tap = null;
+      if (t && !cancel && G.started && !UI.screen) { const w = R.s2w(t.x, t.y); UI.clickWorld(w.x, w.y); }
+      return this.tp.size > 0;
+    };
+    cv.addEventListener('pointerup', e => { if (e.pointerType === 'touch' && touchEnd(e)) return; this.mouse.pan = false; Build.pointerUp(); });
+    cv.addEventListener('pointercancel', e => { if (e.pointerType === 'touch') touchEnd(e, true); this.mouse.pan = false; Build.pointerUp(); });
     cv.addEventListener('wheel', e => { e.preventDefault(); Cam.zoomAt(e.offsetX, e.offsetY, e.deltaY < 0 ? 1.12 : 1 / 1.12); }, { passive: false });
   },
   updateCamera(rdt) {
@@ -3727,14 +3753,19 @@ const UI = {
     // topo: medalhão (esquerda), faixa (centro), velocidade (direita); embaixo: doca de construção
     const tl = this.el('hud-tl'), tb = this.el('topbar'); if (!tl || !tb) return;
     // escala da HUD (CSS zoom em --ui): 1 em 1500x850, acompanha a menor proporção da tela
-    const W = window.innerWidth || 800, H = window.innerHeight || 600, s = Math.max(0.5, Math.min(1.8, W / 1500, H / 850));
-    document.documentElement.style.setProperty('--ui', s.toFixed(3)); this.uiScale = s;
+    // celular (lado menor < 600 px): base menor (900x520) e piso maior, para o texto continuar legível
+    const W = window.innerWidth || 800, H = window.innerHeight || 600, mob = Math.min(W, H) < 600;
+    const s = mob ? Math.max(0.62, Math.min(1, W / 900, H / 520)) : Math.max(0.5, Math.min(1.8, W / 1500, H / 850));
+    const narrow = W / s < 1150, de = document.documentElement;   // não cabe tudo numa linha: a faixa desce para baixo do medalhão
+    de.style.setProperty('--ui', s.toFixed(3)); de.classList.toggle('narrow', narrow); de.classList.toggle('mobile', mob); this.uiScale = s;
     // medidas em px da tela (getBoundingClientRect); os elementos têm zoom, então os px aplicados são divididos por s
     const px = v => (v / s) + 'px';
-    tb.style.maxWidth = px(W - (W < 760 ? 20 : 500) * s);   // telas estreitas: a faixa desce para baixo do medalhão (CSS)
+    tb.style.maxWidth = px(W - (narrow ? 16 : 500) * s);
+    this.el('dock').style.maxWidth = px(W - 8 * s);
+    for (const id of ['panel-main', 'panel-select']) this.el(id).style.maxWidth = px(W - 16 * s);
     const rTl = tl.getBoundingClientRect(), rTb = tb.getBoundingClientRect(), dock = this.el('dock'), rD = dock.getBoundingClientRect();
     const top = Math.max(rTl.bottom, rTb.bottom) + 8 * s, bot = (rD.height ? H - rD.top : 0) + 8 * s;
-    this.el('toasts').style.top = px(Math.max(rTl.bottom + 16 * s, W < 760 ? rTb.bottom + 8 * s : 0));   // abaixo do botão da Vila (e da faixa, quando ela desce)
+    this.el('toasts').style.top = px(Math.max(rTl.bottom + 16 * s, narrow ? rTb.bottom + 8 * s : 0));   // abaixo do botão da Vila (e da faixa, quando ela desce)
     this.el('panel-main').style.top = px(top); this.el('panel-main').style.maxHeight = px(Math.max(80, H - top - bot));
     const sel = this.el('panel-select'), sb = (rD.height ? rD.left : 1e9) > 340 * s ? 8 * s : bot;   // cartões: canto de baixo à esquerda
     sel.style.bottom = px(sb); sel.style.maxHeight = px(Math.max(80, H - top - sb));

@@ -4,9 +4,10 @@ html, body {
   margin: 0; height: 100%; overflow: hidden; background: #1b2a18;
   font-family: "Trebuchet MS", Verdana, Tahoma, sans-serif; font-weight: 700;
   color: #fff4dc; user-select: none; -webkit-user-select: none;
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;   /* celular não aumenta o texto sozinho (iOS deitado) */
 }
 #app { position: fixed; inset: 0; }
-#game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; image-rendering: pixelated; }
+#game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; image-rendering: pixelated; touch-action: none; }
 img { image-rendering: pixelated; }
 .hidden { display: none !important; }
 
@@ -250,11 +251,15 @@ table.matrix td.name { text-align: left; white-space: nowrap; }
 
 /* ---------- escala da HUD: --ui = min(largura/1500, altura/850), calculado em UI.layout ---------- */
 #hud-tl, #topbar, #speedbox, .panel, #buildbar, #dock, #toasts, .overlay .card, #dev-btn, #dev-panel, #game-version { zoom: var(--ui, 1); }
-/* telas estreitas (a escala já está no mínimo): faixa central desce para baixo do medalhão */
-@media (max-width: 760px) {
-  #village, #village + .sep { display: none; }
-  #topbar { top: 92px; flex-wrap: wrap; }
-}
+/* html.narrow / html.mobile vêm de UI.layout: a faixa central não cabe entre o medalhão e os botões */
+html.narrow #village, html.narrow #village + .sep { display: none; }
+html.narrow #topbar { top: 92px; flex-wrap: wrap; row-gap: 2px; }
+/* celular: doca e abas quebram linha em vez de sair da tela; avisos mais curtos */
+html.mobile .dock-slots, html.mobile .dock-tabs { flex-wrap: wrap; justify-content: center; }
+html.mobile .toast { max-width: 340px; }
+html.mobile .toast:not(:nth-last-child(-n+2)) { display: none; }   /* só os 2 avisos mais novos */
+html.mobile #banner { white-space: normal; width: 92vw; }
+html.mobile #game-version { bottom: auto; top: 50px; }
 
 /* versão do jogo + novidades */
 #game-version { position: absolute; right: 8px; bottom: 6px; z-index: 30; font: 700 12px 'Trebuchet MS', sans-serif; color: #fff6dc; background: rgba(36,21,12,.6); border: 1px solid #4a2c14; border-radius: 4px; padding: 2px 7px; pointer-events: auto; cursor: help; }
