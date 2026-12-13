@@ -427,3 +427,20 @@ html.mobile #toasts { width: 240px; height: 84px; }
 /* v0.81: fundo escuro nos cards para o texto branco */
 .res span.full { color: #ffd34a !important; } #clock-plank b { letter-spacing: 2px; }
 .sbar::after { background: #000; }
+
+/* ---------- v0.83: relógio com hora e avatar à direita do círculo, corrente em pixels; recursos de largura fixa ---------- */
+#hud-tl { width: 236px; height: 164px; }
+#sky { left: 0; top: 0; z-index: 3; }
+#clock-plank { left: 86px; top: 8px; width: 132px; height: 40px; padding-left: 16px; }
+#medal { left: 88px; top: 50px; width: 72px; height: 72px; z-index: 2; border: 10px solid transparent; border-image: url("assets/ui/wood.png") 10 fill / 10px repeat; background: none; }
+#medal .av { margin: -6px; }
+#date-sign { left: 14px; top: 118px; width: 76px; }
+#date-sign::before, #date-sign::after { top: -30px; width: 12px; height: 22px; border: 0; background: url("assets/ui/chain.png") no-repeat; image-rendering: pixelated; }
+#date-sign::before { left: 6px; } #date-sign::after { right: 6px; }
+#avatar-pick { top: 164px; }
+/* largura fixa: a faixa não muda de tamanho quando os números mudam */
+#topbar .res span { display: inline-block; width: 72px; text-align: left; white-space: nowrap; }
+#topbar .res:nth-of-type(n) span#r-pigs { width: 36px; }
+#topbar span#r-xbow, #topbar span#r-cata { width: 24px; }
+#wavebox .wave-n { display: inline-block; min-width: 190px; }
+#w-state { display: inline-block; width: 84px; text-align: center; }

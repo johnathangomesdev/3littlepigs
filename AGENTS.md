@@ -77,6 +77,7 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 
 ## 7. Histórico (o que mudou e como)
 
+- **v0.83:** `#village` e `#btn-village` removidos (o painel `village` ficou sem botão); números da barra de cima com largura fixa; `#sky` à esquerda com `#clock-plank` e `#medal` (moldura `wood.png`) colados à direita; correntes do `#date-sign` em `assets/ui/chain.png`.
 - **v0.82:** nível 3 da fogueira virou `assets/buildings/lighthouse.png` (34x67), do agent-sprite-forge (`ask-cast` com `tower2.png` de régua → cast 16). Saiu `artLighthouse`; facho e brilho continuam por código (`CAMP_TIERS[2].glow`).
 - **v0.81:** todo texto da UI e do mapa branco com contorno preto (regra global no fim do `style.css`; só `.cost .bad` segue vermelho). `#toasts` virou caixa fixa 300x108 com rolagem (guarda 40 avisos, não somem). `.dock-tabs` dentro de um card `parch`.
 - **v0.80:** canto superior esquerdo refeito (referência do usuário): `#clock-plank` (hora), `#sky` 52x52 redondo desenhado em `UI.drawSky` (aro de madeira, céu por período, sol/lua, nuvens, estrelas), `#date-sign` (dia e período) e o avatar do jogador no `#medal` (`AVATARS`/`avatarHtml`, `localStorage['tlp_avatar']`, escolha na tela inicial ou clicando no avatar). O medalhão não abre mais o menu Porquinhos (use a aba da doca).
