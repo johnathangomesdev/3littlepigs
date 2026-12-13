@@ -77,6 +77,7 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 
 ## 7. Histórico (o que mudou e como)
 
+- **v0.73:** fogueira do centro com 3 níveis (`CAMP_TIERS`: `light`, `fog`/`k`, `see`, `hit`, `glow`, custo/obra). `G.camp` não é `Building`: ganhou `lv/upg/complete/...` e entra em `upgradeOf`, `applyUpgrade`, `Tasks.targets('build')`, clique, painel. Artes por código (cota do Forge esgotada): `artCampfire` (30x28), `artCandelabrum` (32x58), `artLighthouse` (32x72), contorno `#23171a`. Nível 1 = luz/névoa de antes (robô não melhora). `wolfSeen` considera o `see` dos níveis 2 e 3; facho giratório em `drawLighting`. `tower0.png`: travessas diagonais nos pilares (mesmo tamanho e altura de plataforma).
 - **v0.72:** ataque de costas dos três lobos (no fim de cada `assets/wolves/*.png`, mesmos tempos do de frente, rabo batendo). `Wolf.update` marca `back` também ao atacar (alvo acima: `dy < -|dx|*0.6`); `wolfFrame` soma `ms.length+10` quando `back`; a flecha sai do lado do arco.
 - **v0.71:** focinho dos lobos mais 1 px acima; na caminhada de costas o rabo abana (inclinação -2, -1, 2, 1 por quadro, base presa) e o arqueiro tem uma única aljava na borda, desenhada por cima da pata. Só as folhas `assets/wolves/*.png` mudaram.
 - **v0.70:** focinho dos lobos 1 px mais curto e cauda (vista de costas) em pé, 2x3 px com ponta clara, a pedido do usuário. Só as folhas `assets/wolves/*.png` mudaram.

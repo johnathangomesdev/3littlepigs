@@ -23,8 +23,13 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.72 · 13/12/2026';
+const GAME_VERSION = 'v0.73 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.73', d: '13/12/2026', items: [
+    'A fogueira do centro agora melhora: Lampião da praça (candelabro com três lanternas) e Farol da vila, com facho giratório',
+    'Cada nível ilumina mais, abre a névoa da noite e mostra os lobos por perto (as torres passam a poder mirar neles)',
+    'Fogueira redesenhada; torre de gravetos com travessas nos pilares',
+  ] },
   { v: 'v0.72', d: '13/12/2026', items: [
     'Lobos atacam de costas quando o alvo está acima deles',
   ] },
@@ -483,7 +488,7 @@ const UPGRADES = {
   straw:   { name: 'Casa de madeira',  cost: { wood: 30 },  work: 10, to: 'wood',  desc: 'Troca a palha por troncos.' },
   wood:    { name: 'Casa de tijolos',  cost: { stone: 45, wood: 5 }, work: 18, to: 'brick', desc: 'Paredes de tijolo: o lobo sopra e nada.' },
 };
-function upgradeOf(b) { if (!b || b.kind !== 'building') return null; if (b.type === 'house') return UPGRADES[b.style] || null;
+function upgradeOf(b) { if (b && b.kind === 'camp') return CAMP_TIERS[b.lv + 1] || null; if (!b || b.kind !== 'building') return null; if (b.type === 'house') return UPGRADES[b.style] || null;
   const T = BLD_TIERS[b.type]; return T ? T[(b.lv || 0) + 1] || null : null; }
 // mesmo tipo e mesmo nível (para "Melhorar todas")
 function sameLevel(a, b) { return a.type === b.type && (a.lv || 0) === (b.lv || 0); }
@@ -1365,22 +1370,73 @@ function artStorageSmall(dmg = 0) {
 }
 // ---------- Acampamento: fogueira e pilhas de madeira/pedra ----------
 function artCampfire(fr, big) {
-  const A = new PixelArt(22, 24), cx = 11, cy = 19, base = 18, h = big ? 15 : 10, wob = [0, 1, -1][fr];
+  const A = new PixelArt(30, 28), cx = 15, base = 20, h = big ? 18 : 13, wob = [0, 1, -1][fr];
+  A.ell(cx, 22, 11, 4.5, '#2a1a14'); A.ell(cx, 22, 7, 2.6, '#4a2217');                       // cinza no chão
   const stones = [];
-  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; stones.push([Math.round(cx + Math.cos(a) * 8) - 1, Math.round(cy + Math.sin(a) * 3) - 1, Math.sin(a), i]); }
-  const stone = ([x, y, , i]) => { A.rect(x, y, 3, 2, i % 2 ? '#8f949f' : '#a7adb7'); A.rect(x, y, 2, 1, '#c9ced6'); };
+  for (let i = 0; i < 10; i++) { const a = (i + 0.5) / 10 * Math.PI * 2; stones.push([Math.round(cx + Math.cos(a) * 11.5) - 2, Math.round(22 + Math.sin(a) * 4) - 2, Math.sin(a)]); }
+  const stone = ([x, y]) => { A.rect(x + 1, y, 3, 1, '#d4d4d7'); A.rect(x, y + 1, 5, 2, '#a1a2ab'); A.rect(x + 1, y + 1, 2, 1, '#d4d4d7'); A.rect(x, y + 3, 5, 1, '#575a66'); A.p(x + 4, y + 2, '#787b88'); };
   for (const s of stones) if (s[2] < 0) stone(s);
-  A.line(5, 20, 17, 17, '#7a4a24', 2); A.line(5, 17, 17, 20, '#5b331b', 2); A.p(5, 17, '#e0b77a'); A.p(17, 17, '#e0b77a');
-  for (let y = base - h; y <= base; y++) {                          // chama: laranja, amarelo e miolo claro
-    const t = (y - (base - h)) / h, hw = 0.6 + 4 * Math.pow(t, 0.7), sx = wob * (1 - t);
-    A.rect(Math.round(cx + sx - hw), y, Math.round(hw * 2), 1, '#ff7a1a');
-    if (t > 0.3) { const iw = hw * 0.55; A.rect(Math.round(cx + sx - iw), y, Math.max(1, Math.round(iw * 2)), 1, '#ffd23f'); }
-    if (t > 0.65) { const kw = hw * 0.25; A.rect(Math.round(cx + sx - kw), y, Math.max(1, Math.round(kw * 2)), 1, '#fff6c0'); }
-  }
-  A.p(cx + wob * 2 - 3, base - h + 4, '#ff7a1a'); A.p(cx - wob * 2 + 3, base - h + 3, '#ff7a1a');   // labaredas soltas
+  A.line(7, 23, 17, 17, '#934b1e', 3); A.line(23, 23, 13, 17, '#4a2217', 3); A.line(8, 22, 16, 17, '#f9a94a'); A.line(21, 22, 14, 18, '#934b1e');   // lenha cruzada
+  A.rect(6, 22, 2, 2, '#fbc66f'); A.rect(22, 22, 2, 2, '#fbc66f');
+  const tongue = (mx, th, w, sway) => { for (let y = base - th; y <= base; y++) {            // chama: vermelho, laranja, amarelo e miolo
+    const t = (y - (base - th)) / th, hw = (0.5 + w * Math.pow(t, 0.7)) * (t > 0.85 ? 0.85 : 1), x = mx + sway * (1 - t);
+    A.rect(Math.round(x - hw), y, Math.max(1, Math.round(hw * 2)), 1, '#e8481c');
+    if (t > 0.2) A.rect(Math.round(x - hw * 0.72), y, Math.max(1, Math.round(hw * 1.44)), 1, '#ff7a1a');
+    if (t > 0.45) A.rect(Math.round(x - hw * 0.45), y, Math.max(1, Math.round(hw * 0.9)), 1, '#ffd23f');
+    if (t > 0.7) A.rect(Math.round(x - hw * 0.2), y, Math.max(1, Math.round(hw * 0.4)), 1, '#fff6c0');
+  } };
+  tongue(cx - 4, Math.round(h * 0.55) + wob, 2.6, -wob - 1); tongue(cx + 4, Math.round(h * 0.6) - wob, 2.6, wob + 1); tongue(cx, h, 5, wob * 1.5);
+  A.p(cx + wob * 2 - 5, base - h + 4, '#ffb43f'); A.p(cx - wob * 2 + 5, base - h + 2, '#ffd23f'); A.p(cx + wob, base - h - 2, '#ff7a1a');   // fagulhas
   for (const s of stones) if (s[2] >= 0) stone(s);
   return A;
 }
+// lanterna de ferro com vidro e vela (chama mexe com o quadro)
+function artLantern(A, x, y, w, h, fr) {
+  const m = x + Math.floor(w / 2);
+  A.tri(x - 1, y + 3, m, y - 1, x + w + 1, y + 3, '#526070'); A.rect(x - 1, y + 2, w + 2, 1, '#313941'); A.p(m - 1, y, '#bec7cf');
+  A.rect(x, y + 3, w, h, '#ffd23f'); A.rect(x + 1, y + 3, w - 2, h, '#ffe27a');
+  A.rect(m - 1, y + h - 1, 2, 4, '#fff6c0'); A.p(m - 1 + (fr === 1 ? 1 : 0), y + h - 2 - (fr === 2 ? 1 : 0), '#ff7a1a');
+  A.rect(x, y + 3, 1, h, '#313941'); A.rect(x + w - 1, y + 3, 1, h, '#313941'); A.rect(x - 1, y + 3 + h, w + 2, 2, '#313941'); A.rect(x, y + 3 + h, w, 1, '#7a8a9c');
+}
+// nível 2: candelabro de rua, poste de madeira com aros de ferro e três lanternas
+function artCandelabrum(fr) {
+  const A = new PixelArt(32, 58);
+  A.rect(8, 52, 16, 5, '#787b88'); A.rect(8, 52, 16, 1, '#d4d4d7'); A.rect(8, 56, 16, 1, '#575a66'); A.rect(11, 48, 10, 4, '#a1a2ab'); A.rect(11, 48, 10, 1, '#d4d4d7'); A.rect(16, 49, 1, 3, '#575a66'); A.rect(13, 53, 1, 3, '#575a66'); A.rect(19, 53, 1, 3, '#575a66');
+  A.rect(14, 18, 4, 30, '#934b1e'); A.rect(14, 18, 1, 30, '#f9a94a'); A.rect(17, 18, 1, 30, '#4a2217');
+  for (const y of [22, 34, 45]) { A.rect(13, y, 6, 2, '#526070'); A.rect(13, y, 6, 1, '#bec7cf'); }
+  A.rect(4, 20, 24, 2, '#526070'); A.rect(4, 20, 24, 1, '#7a8a9c');                                        // travessa
+  A.line(14, 29, 7, 22, '#526070'); A.line(17, 29, 24, 22, '#526070'); A.p(3, 19, '#526070'); A.p(28, 19, '#526070');   // mãos-francesas e pontas
+  A.rect(5, 22, 1, 3, '#313941'); A.rect(26, 22, 1, 3, '#313941');
+  artLantern(A, 2, 25, 7, 7, fr); artLantern(A, 23, 25, 7, 7, (fr + 1) % 3);
+  artLantern(A, 11, 5, 10, 9, (fr + 2) % 3); A.rect(15, 1, 2, 3, '#7a8a9c');
+  return A;
+}
+// nível 3: farol de pedra com sacada, sala de vidro e telhado vermelho
+function artLighthouse(fr) {
+  const A = new PixelArt(32, 72);
+  for (let y = 30; y <= 70; y++) {                                              // torre que afina para cima
+    const hw = 7 + Math.round((y - 30) / 40 * 5), x = 16 - hw, w = hw * 2, row = (y - 30) % 6;
+    A.rect(x, y, w, 1, row === 5 ? '#575a66' : '#a1a2ab');
+    if (row < 5) { for (let i = x + ((Math.floor((y - 30) / 6) % 2) ? 3 : 7); i < x + w - 1; i += 8) A.p(i, y, '#787b88'); if (row === 0) A.rect(x + 1, y, Math.floor(w / 2), 1, '#d4d4d7'); }
+    A.rect(x, y, 2, 1, row === 5 ? '#787b88' : '#d4d4d7'); A.rect(x + w - 3, y, 3, 1, row === 5 ? '#363a44' : '#787b88');
+  }
+  A.rect(12, 59, 8, 12, '#23171a'); A.rect(13, 60, 6, 11, '#934b1e'); A.rect(14, 60, 1, 11, '#b46529'); A.rect(17, 60, 1, 11, '#4a2217'); A.p(17, 65, '#fbc66f');   // porta
+  A.rect(13, 40, 6, 7, '#23171a'); A.rect(14, 41, 4, 5, '#ffd23f'); A.rect(15, 41, 1, 5, '#313941');        // janela acesa
+  A.rect(5, 27, 22, 3, '#934b1e'); A.rect(5, 27, 22, 1, '#f9a94a'); A.rect(5, 29, 22, 1, '#4a2217');        // sacada
+  A.rect(9, 15, 14, 12, '#ffe27a'); A.rect(11, 17, 10, 10, '#fff6c0'); A.ell(16 + [0, 1, -1][fr], 21, 3, 3.5, '#ffffff');   // sala da lâmpada
+  for (const x of [9, 13, 18, 22]) A.rect(x, 15, 1, 12, '#313941');
+  A.rect(8, 14, 16, 2, '#526070'); A.rect(8, 14, 16, 1, '#bec7cf');
+  for (let x = 5; x <= 26; x += 4) A.rect(x, 22, 1, 5, '#313941'); A.rect(5, 22, 4, 1, '#7a8a9c'); A.rect(23, 22, 4, 1, '#7a8a9c');   // guarda-corpo
+  A.tri(6, 14, 16, 3, 26, 14, '#c3352c'); A.tri(6, 14, 16, 3, 13, 14, '#e0553f'); A.rect(6, 13, 20, 1, '#801c1f'); A.rect(15, 0, 2, 3, '#bec7cf');   // telhado
+  return A;
+}
+// fogueira do centro: 3 níveis. light = luz; fog/k = névoa que abre; see = raio em que os lobos aparecem à noite
+const CAMP_TIERS = [
+  { name: 'Fogueira do acampamento', light: 170, fog: 400, k: 0.45, see: 0, hit: 16, glow: 0 },
+  { name: 'Lampião da praça', light: 250, fog: 480, k: 0.75, see: 220, hit: 90, glow: 90, cost: { wood: 30, stone: 10 }, work: 10, desc: 'Candelabro alto com três lanternas: ilumina mais longe, abre a névoa e mostra os lobos por perto.' },
+  { name: 'Farol da vila', light: 340, fog: 620, k: 1, see: 340, hit: 118, glow: 102, cost: { stone: 50, wood: 15 }, work: 18, desc: 'Farol de pedra com luz giratória: clareia o meio da vila inteiro.' },
+];
+const campTier = () => CAMP_TIERS[(G.camp && G.camp.lv) || 0];
 const PILE_POS = [[0, 9], [8, 9], [16, 9], [4, 5], [12, 5], [8, 1]];
 function artLogPile(n) {
   const A = new PixelArt(26, 14);
@@ -2772,6 +2828,11 @@ function startUpgrade(b) {
 }
 function applyUpgrade(b) {
   const d = b.upg.def; b.upg = null;
+  if (b.kind === 'camp') {
+    b.lv++; b.name = d.name;
+    for (let i = 0; i < 14; i++) spark(b.cx + rnd(-28, 28), b.cy + 16 - rnd(0, d.hit), i % 2 ? '#c9ced6' : '#ffe08a');
+    SFX.play('build'); UI.toast(`Melhoria pronta: ${b.name}!`, 'good'); UI.dirty(); return;
+  }
   if (b.type === 'house') { b.style = d.to; b.name = HOUSE_STYLES[d.to].name; b.maxHp = HOUSE_STYLES[d.to].hp; b.cost = HOUSE_STYLES[d.to].cost; }
   else {
     b.lv = (b.lv || 0) + 1; b.tier = b.lv >= 2 ? 1 : 0; b.name = d.name; b.maxHp = d.hp;
@@ -2807,6 +2868,7 @@ function fogOn() { return Clock.darkness() > 0.3; }
 function towerLightR(b) { return towerRange(b) * TOWER_LIGHT; }
 function wolfSeen(w) {
   if (!fogOn()) return true;
+  const T = campTier(); if (G.camp && T.see && dist(G.camp.cx, G.camp.cy, w.x, w.y) <= T.see) return true;
   for (const b of G.buildings) if (b.type === 'tower' && b.complete && dist(b.cx, b.cy, w.x, w.y) <= towerLightR(b)) return true;
   return false;
 }
@@ -2856,7 +2918,7 @@ function nearestWolf(x, y, r) { let best = null, bd = r; for (const w of G.wolve
 const Tasks = {
   targets(type, pig) {
     switch (type) {
-      case 'build': return G.buildings.filter(b => !b.complete || (b.upg && !b.ruined) || (b.cartJob && !b.ruined && !b.removed));
+      case 'build': return [...G.buildings.filter(b => !b.complete || (b.upg && !b.ruined) || (b.cartJob && !b.ruined && !b.removed)), ...(G.camp && G.camp.upg ? [G.camp] : [])];
       case 'repair': return G.res.wood > 0 ? G.buildings.filter(b => b.complete && b.bt.attackable && b.hp < b.maxHp - 0.5) : [];
       case 'defend': return G.buildings.filter(b => b.type === 'tower' && b.complete && !b.removed).flatMap(b => b.posts.filter(s => s.crossbow && (!s.operator || s.operator === pig || s.operator.dead)));
       // estoque cheio → ninguém coleta (até construírem/melhorarem um armazém ou gastarem)
@@ -3093,6 +3155,7 @@ const Game = {
     G.camp = {
       kind: 'camp', name: 'Fogueira do acampamento', tx: CAMP.tx, ty: CAMP.ty, w: CAMP.w, h: CAMP.h,
       rect: { x: CAMP.tx, y: CAMP.ty, w: CAMP.w, h: CAMP.h }, cx: (CAMP.tx + CAMP.w / 2) * TILE, cy: (CAMP.ty + CAMP.h / 2) * TILE,
+      lv: 0, upg: null, complete: true, ruined: false, removed: false, reservedBy: null, prio: false, bottom: (CAMP.ty + CAMP.h) * TILE,
     };
     for (let j = 0; j < CAMP.h; j++) for (let i = 0; i < CAMP.w; i++) World.noBuild[World.idx(CAMP.tx + i, CAMP.ty + j)] = 1;
     placeBuilding(new Building('storage', CAMP.tx - 3, CAMP.ty, { complete: true }));
@@ -3423,7 +3486,7 @@ function pickAt(wx, wy) {
   if (best) return best;
   for (const w of G.wolves) { if (w.dead || !wolfSeen(w)) continue; if (wx > w.x - 22 && wx < w.x + 22 && wy > w.y - (w.def.boss ? 42 : 32) && wy < w.y + 12) consider(w, w.y + 500); }
   if (best) return best;
-  const c = G.camp; if (c && wx >= c.tx * TILE && wx < (c.tx + c.w) * TILE && wy >= c.ty * TILE - 16 && wy < (c.ty + c.h) * TILE) return c;
+  const c = G.camp; if (c && wx >= c.tx * TILE && wx < (c.tx + c.w) * TILE && wy >= c.ty * TILE - CAMP_TIERS[c.lv].hit && wy < (c.ty + c.h) * TILE) return c;
   if (best) return best;
   const tall = { house: 56, tower: 64, storage: 34, fence: 12, gate: 12, farm: 0, well: 30 };
   for (const b of G.buildings) {
@@ -3690,9 +3753,11 @@ const R = {
   drawCamp(c) {
     const g = this.g, x = c.cx, y = c.cy + 6;
     g.fillStyle = 'rgba(60,40,20,.35)'; g.beginPath(); g.ellipse(x, y + 2, 30, 12, 0, 0, 7); g.fill();
-    const big = Clock.darkness() > 0.35 ? 1 : 0, fr = Math.floor(this.t * 8) % 3;
-    drawSpr(g, sprite(`fire|${fr}|${big}`, () => mk(artCampfire(fr, big), 11, 23)), x, y + 10);
-    if (chance(0.15)) G.particles.push({ x: x + rnd(-4, 4), y: y + 6 - (big ? 34 : 24), vx: rnd(-6, 6), vy: -30, life: 0.8, max: 0.8, c: '#ffb43f', s: 2, g: -5 });
+    const big = Clock.darkness() > 0.35 ? 1 : 0, fr = Math.floor(this.t * 8) % 3, lv = c.lv || 0;
+    if (lv === 0) drawSpr(g, sprite(`fire|${fr}|${big}`, () => mk(artCampfire(fr, big), 15, 26, '#23171a')), x, y + 10);
+    else drawSpr(g, sprite(`camp|${lv}|${fr}`, () => lv === 1 ? mk(artCandelabrum(fr), 16, 56, '#23171a') : mk(artLighthouse(fr), 16, 70, '#23171a')), x, y + 10);
+    if (c.upg) this.bar(c.cx, y - (lv ? CAMP_TIERS[lv].hit : 44), 54, c.upg.progress / c.upg.def.work, '#9aa3ad');
+    if (lv === 0 && chance(0.15)) G.particles.push({ x: x + rnd(-4, 4), y: y + 6 - (big ? 34 : 24), vx: rnd(-6, 6), vy: -30, life: 0.8, max: 0.8, c: '#ffb43f', s: 2, g: -5 });
   },
   drawTorch(t) {
     const g = this.g; if (t.house && t.house.ruined) return;
@@ -3781,7 +3846,7 @@ const R = {
       fg.globalAlpha = 1; fg.setTransform(1, 0, 0, 1, 0, 0); fg.globalCompositeOperation = 'destination-out';
       for (const l of lights) {
         if (!l.tower && !l.camp) continue;
-        const s = this.w2s(l.x, l.y), sx = s.x * this.dpr, sy = s.y * this.dpr, r = (l.camp ? 400 : l.r) * z, k = l.camp ? 0.45 : 1;   // clareira: névoa mais rala
+        const s = this.w2s(l.x, l.y), sx = s.x * this.dpr, sy = s.y * this.dpr, r = (l.camp ? l.fog : l.r) * z, k = l.camp ? l.k : 1;   // clareira: névoa mais rala
         const gr = fg.createRadialGradient(sx, sy, 0, sx, sy, r); gr.addColorStop(0, `rgba(0,0,0,${k})`); gr.addColorStop(0.7, `rgba(0,0,0,${0.92 * k})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
         fg.fillStyle = gr; fg.fillRect(sx - r, sy - r, r * 2, r * 2);
       }
@@ -3795,6 +3860,12 @@ const R = {
       const gr = g.createRadialGradient(sx, sy, 0, sx, sy, r); gr.addColorStop(0, `rgba(255,150,60,${0.22 * d / 0.62})`); gr.addColorStop(1, 'rgba(255,150,60,0)');
       g.fillStyle = gr; g.fillRect(sx - r, sy - r, r * 2, r * 2);
     }
+    if (G.camp && G.camp.lv === 2 && d > 0.15) {
+      const s = this.w2s(G.camp.cx, G.camp.cy + 16 - CAMP_TIERS[2].glow), sx = s.x * this.dpr, sy = s.y * this.dpr, len = 300 * z, a0 = this.t * 0.9;
+      const gr = g.createRadialGradient(sx, sy, 0, sx, sy, len); gr.addColorStop(0, `rgba(255,236,160,${0.34 * d / 0.62})`); gr.addColorStop(1, 'rgba(255,236,160,0)');
+      g.fillStyle = gr;
+      for (const a of [a0, a0 + Math.PI]) { g.beginPath(); g.moveTo(sx, sy); g.arc(sx, sy, len, a - 0.16, a + 0.16); g.closePath(); g.fill(); }
+    }
     g.globalCompositeOperation = 'source-over';
   },
   lights() {
@@ -3804,7 +3875,11 @@ const R = {
       if (b.type === 'tower' && b.complete) out.push({ x: b.cx, y: b.cy, r: towerLightR(b) * 1.15, a: 0.9, warm: true, tower: true });
       if (b.type === 'house' && b.complete && !b.ruined) out.push({ x: b.cx, y: b.bottom - 30, r: b.occupants.length ? 85 : 60, a: 0.75, warm: true });
     }
-    if (G.camp) out.push({ x: G.camp.cx, y: G.camp.cy - 4, r: 170, a: 0.95, warm: true, camp: true });
+    if (G.camp) {
+      const T = campTier();
+      out.push({ x: G.camp.cx, y: G.camp.cy - 4, r: T.light, a: 0.95, warm: true, camp: true, fog: T.fog, k: T.k });
+      if (T.glow) out.push({ x: G.camp.cx, y: G.camp.cy + 16 - T.glow, r: 70, a: 0.9, warm: true });   // a própria lâmpada
+    }
     for (const p of G.projectiles) out.push({ x: p.x, y: p.y, r: 30, a: 0.7 });
     for (const p of G.pigs) if (!p.dead && !p.inHouse && !p.onTower) out.push({ x: p.x, y: p.y - 10, r: 45, a: 0.45 });
     return out;
@@ -4184,7 +4259,12 @@ const UI = {
         <div class="muted">${s.reservedBy ? `${s.reservedBy.name} está ${tree ? 'derrubando' : 'quebrando'}.` : `Porquinhos com ${tree ? 'Coleta de madeira' : 'Coleta de pedra'} vêm aqui durante o dia.`} ${tree ? 'A árvore cai' : 'A pedra se quebra'} de uma vez e ${tree ? 'a madeira' : 'as pedras'} ficam no chão até um porquinho levar ao armazém.</div>`;
     }
     if (s.kind === 'camp') {
+      const up = upgradeOf(s);
+      const upHtml = s.upg ? `<div class="inset"><div class="kv"><span>Melhoria em andamento</span><b>→ ${s.upg.def.name}</b></div>${this.hpBar(s.upg.progress / s.upg.def.work, 'prog')}<p class="muted">Um porquinho com Construção está trabalhando nisso (só de dia).</p></div>`
+        : up ? `<div class="inset"><div class="kv"><span>Melhoria</span><b>→ ${up.name}</b></div><p class="muted">${up.desc} Custo: ${this.costHtml(up.cost)}</p><div class="btnrow"><button class="btn sm green" data-act="upgrade" ${Build.affordable(up.cost) ? '' : 'disabled'}>Melhorar</button></div></div>`
+          : '<p class="muted">Nível máximo: o farol da vila.</p>';
       return `<h2><img src="${ICON.storage}" width="26" height="26" alt="">${s.name} ${close}</h2>
+        <div class="kv"><span>Nível</span><b>${s.lv + 1}/3</b></div>${upHtml}
         <div class="inset"><div class="kv"><span>Madeira</span><b>${G.res.wood}/${capOf('wood')}</b></div><div class="kv"><span>Pedra</span><b>${G.res.stone}/${capOf('stone')}</b></div><div class="kv"><span>Comida</span><b>${G.res.food}/${capOf('food')}</b></div><div class="kv"><span>Bestas / catapultas</span><b>${G.wstock.xbow.length} / ${G.wstock.cata.length}</b></div></div>
         <p class="muted">A fogueira não guarda nada: os porquinhos entregam no <b>Armazém</b> mais perto (o de palha fica ao lado). Sem nenhum armazém de pé sobra só um cantinho de emergência (${CAMP_CAP.wood} madeira, ${CAMP_CAP.stone} pedra, ${CAMP_CAP.food} comida, ${CAMP_CAP.straw} palha). Quem não tem casa dorme ao relento perto do fogo — e fica exposto aos lobos.</p>`;
     }
