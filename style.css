@@ -497,3 +497,11 @@ html.mobile #toasts { width: 240px; max-height: 84px; }
 #menu-config h2, #menu-bye h2 { margin: 4px 0; font-size: 30px; } #menu-config h3 { margin: 8px 0 2px; font-size: 20px; }
 #menu-config .btnrow, #menu-bye .btnrow { justify-content: center; }
 #app.menu #game-version { top: auto !important; bottom: 6px; }
+
+/* ---------- v0.89: título do menu no centro, letra de quadrinhos ---------- */
+@font-face { font-family: "Bangers"; src: url("assets/fonts/Bangers-Regular.ttf"); font-display: swap; }
+#app #menu-title { left: 50%; top: 4vh; transform: translateX(-50%) rotate(-3deg); text-align: center; white-space: nowrap; pointer-events: none;
+  font-family: "Bangers", "Jersey 15", sans-serif; letter-spacing: 3px; line-height: .9; font-size: clamp(44px, min(19vh, 11vw), 190px); }
+#app #menu-title span, #app #menu-title small { display: block; letter-spacing: 3px;
+  text-shadow: -4px 0 0 #000, 4px 0 0 #000, 0 -4px 0 #000, 0 4px 0 #000, -3px -3px 0 #000, 3px -3px 0 #000, -3px 3px 0 #000, 3px 3px 0 #000, 7px 10px 0 #c0352c, 9px 13px 0 #000 !important; }
+#app #menu-title small { font-size: .52em; margin-top: .06em; }

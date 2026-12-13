@@ -23,8 +23,9 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.88 · 13/12/2026';
+const GAME_VERSION = 'v0.89 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.89', d: '13/12/2026', items: ['Título do menu no centro, com letra de quadrinhos'] },
   { v: 'v0.88', d: '13/12/2026', items: [
     'Carregar jogo: a partida é salva sozinha durante o dia, ao amanhecer e ao voltar ao menu',
   ] },
