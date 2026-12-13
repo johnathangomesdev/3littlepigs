@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.66 · 09/12/2026';
+const GAME_VERSION = 'v0.67 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.67', d: '13/12/2026', items: [
+    'Lobos novos, em pé e no estilo dos porquinhos: lobo comum, arqueiro e Alfa, com caminhada e ataque animados',
+    'O golpe e a flecha saem no quadro certo da animação (a mordida, o dano e o intervalo não mudaram)',
+  ] },
   { v: 'v0.66', d: '09/12/2026', items: [
     'Barra de recursos colada no topo da tela; no celular ela ocupa a largura toda e o medalhão, o relógio e os botões ficam logo abaixo',
     'Barra de construções: clicar na aba aberta (ex.: Casas) esconde os quadrados e deixa só as abas; a partida começa com ela fechada',
@@ -882,6 +886,32 @@ function artWolf(P, f) {
     for (let y = 6; y <= 9; y++) A.p(bx - (f.atk ? 0 : 1), y, '#efe6cc');                               // corda
   }
   return A;
+}
+// v0.67: lobos em PNG (assets/wolves). Folha: quadro 0 parado, depois o ataque, o parado de novo e 4 passos.
+// ms = duração dos quadros 1.. do ataque; hit = posição em ms do quadro do impacto; rows = altura do lobo na arte.
+const WOLF_SHEET = {
+  grey:   { w: 35, h: 28, ax: 17.5, rows: 21, hit: 3, ms: [130, 260, 60, 120, 160, 90] },
+  archer: { w: 39, h: 28, ax: 19.5, rows: 21, hit: 6, ms: [140, 120, 120, 260, 70, 70, 90, 180] },
+  alpha:  { w: 38, h: 33, ax: 19, rows: 26, hit: 3, ms: [160, 340, 60, 110, 90, 90, 110] },
+};
+for (const k in WOLF_SHEET) { const im = new Image(); im.src = 'assets/wolves/' + k + '.png'; PROP_IMG['wolf_' + k] = im; }
+// quadro do lobo: o golpe começa antes (pelo tempo que falta, atkT) para o impacto cair junto com o dano
+function wolfFrame(w, S) {
+  if (w.movingT > 0) return S.ms.length + 2 + Math.floor(w.walkT / 0.15) % 4;
+  const pre = S.ms.slice(0, S.hit).reduce((a, b) => a + b, 0) / 1000, post = S.ms.slice(S.hit).reduce((a, b) => a + b, 0) / 1000;
+  let t = w.sinceHit < post ? pre + w.sinceHit : w.state === 'ATTACKING' && w.target && w.atkT < pre ? pre - Math.max(0, w.atkT) : -1;
+  if (t < 0) return 0;
+  for (let i = 0; i < S.ms.length; i++) { t -= S.ms[i] / 1000; if (t < 0) return i + 1; }
+  return 0;
+}
+function wolfSheetSprite(look, i, flash) {
+  const S = WOLF_SHEET[look];
+  return sprite(`wolfpng|${look}|${i}|${flash}`, () => {
+    const c = document.createElement('canvas'); c.width = S.w; c.height = S.h; const g = c.getContext('2d');
+    g.drawImage(PROP_IMG['wolf_' + look], i * S.w, 0, S.w, S.h, 0, 0, S.w, S.h);
+    if (flash) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(0, 0, S.w, S.h); }
+    return { cv: c, ax: S.ax, ay: S.h - 2 };
+  });
 }
 function wolfSprite(look, f) { return sprite(`wolf|${look}|${f.leg}|${f.atk}|${f.flash}`, () => mk(artWolf(WOLF_LOOKS[look], f), 10, 13, '#1d1a24', !!f.flash)); }
 
@@ -2329,7 +2359,7 @@ class Wolf {
     this.maxHp = Math.round(d.hp * mult.hp); this.hp = this.maxHp; this.dmg = d.dmg * mult.dmg;
     this.speed = d.speed * rnd(0.9, 1.1); this.range = d.range; this.atkInterval = d.atkInterval; this.detect = d.detect;
     this.x = x; this.y = y; this.path = []; this.target = null; this.goal = null; this.repathT = 0; this.scanT = Math.random() * 0.3;
-    this.atkT = 0.6; this.dir = 1; this.walkT = 0; this.movingT = 0; this.atkAnim = 0; this.hurtT = 0; this.dead = false; this.deadT = 0; this.state = 'ADVANCING';
+    this.atkT = 0.6; this.dir = 1; this.walkT = 0; this.movingT = 0; this.atkAnim = 0; this.sinceHit = 9; this.hurtT = 0; this.dead = false; this.deadT = 0; this.state = 'ADVANCING';
   }
   tile() { return { x: clamp(Math.floor(this.x / TILE), 0, MAP_W - 1), y: clamp(Math.floor(this.y / TILE), 0, MAP_H - 1) }; }
   distTo(t) { return t instanceof Building ? t.distFrom(this.x, this.y) : dist(this.x, this.y, ...pigPos(t)); }
@@ -2368,7 +2398,7 @@ class Wolf {
   lockOn(t, why = 'range') { this.lockWhy = why; if (this.target !== t) { this.target = t; this.path = []; this.repathT = 0; } }
   update(dt) {
     if (this.dead) { this.deadT += dt; return; }
-    this.hurtT = Math.max(0, this.hurtT - dt); this.atkAnim = Math.max(0, this.atkAnim - dt); this.atkT -= dt; this.movingT -= dt;
+    this.hurtT = Math.max(0, this.hurtT - dt); this.atkAnim = Math.max(0, this.atkAnim - dt); this.sinceHit += dt; this.atkT -= dt; this.movingT -= dt;
     if (this.flee) {                                // amanheceu: foge para a floresta e some
       this.fleeT += dt; const a = Math.atan2(this.y - 22 * TILE, this.x - 32 * TILE);
       this.x += Math.cos(a) * this.speed * 1.4 * dt; this.y += Math.sin(a) * this.speed * 1.4 * dt; this.dir = Math.cos(a) < 0 ? -1 : 1;
@@ -2394,7 +2424,7 @@ class Wolf {
       if (dT <= this.range) {
         this.state = 'ATTACKING'; const tx = t instanceof Building ? clamp(this.x, t.tx * TILE, (t.tx + t.w) * TILE) : t.x; if (Math.abs(tx - this.x) > 2) this.dir = tx < this.x ? -1 : 1;
         if (this.atkT <= 0) {
-          this.atkT = this.atkInterval * (this.def.ranged ? rnd(0.9, 1.1) : 1); this.atkAnim = 0.3;
+          this.atkT = this.atkInterval * (this.def.ranged ? rnd(0.9, 1.1) : 1); this.atkAnim = 0.3; this.sinceHit = 0;
           if (this.def.ranged) { G.projectiles.push(new WolfArrow(this, t)); SFX.play('twang', this.x, this.y); }
           else { t.damage(this.dmg, this); SFX.play('bite', this.x, this.y); }
           const k = t.kind === 'pig' ? 'porco' : t.type; G.bites[k] = (G.bites[k] || 0) + 1;
@@ -2490,7 +2520,7 @@ function pigPos(p) { return p.onTower ? [p.slot ? p.slot.cx : p.onTower.cx, p.on
 class WolfArrow {
   constructor(w, t) {
     this.owner = w; this.target = t; this.dmg = w.dmg; this.wolf = true;
-    this.x = w.x + w.dir * 10; this.y = w.y - 10; this.px = this.x; this.py = this.y;
+    this.x = w.x + w.dir * 12; this.y = w.y - 8; this.px = this.x; this.py = this.y;
     const [tx, ty] = this.aim(); this.sx = this.x; this.sy = this.y; this.tx = tx; this.ty = ty;
     this.T = Math.max(0.25, dist(this.x, this.y, tx, ty) / 300); this.t = 0; this.ang = 0; this.dead = false;
   }
@@ -3304,7 +3334,7 @@ function pickAt(wx, wy) {
     if (wx > px - 14 && wx < px + 14 && wy > py - 30 && wy < py + 12) consider(p, py + 1000);
   }
   if (best) return best;
-  for (const w of G.wolves) { if (w.dead || !wolfSeen(w)) continue; if (wx > w.x - 22 && wx < w.x + 22 && wy > w.y - 24 && wy < w.y + 12) consider(w, w.y + 500); }
+  for (const w of G.wolves) { if (w.dead || !wolfSeen(w)) continue; if (wx > w.x - 22 && wx < w.x + 22 && wy > w.y - (w.def.boss ? 42 : 32) && wy < w.y + 12) consider(w, w.y + 500); }
   if (best) return best;
   const c = G.camp; if (c && wx >= c.tx * TILE && wx < (c.tx + c.w) * TILE && wy >= c.ty * TILE - 16 && wy < (c.ty + c.h) * TILE) return c;
   if (best) return best;
@@ -3617,9 +3647,11 @@ const R = {
     const f = { leg: moving ? Math.floor(w.walkT * 10) % 4 : 0, atk: w.atkAnim > 0 ? 1 : 0, flash: w.hurtT > 0 ? 1 : 0 };
     if (w.dead) g.globalAlpha = clamp(1 - w.deadT / 1.6, 0, 1);
     g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(w.x, w.y + 8, 16, 4, 0, 0, 7); g.fill();
-    const sc = ART * (w.def.scale || 1);   // Lobo Alfa é maior
-    if (w.dead) { g.save(); g.translate(w.x, w.y + 8); g.scale(1, -1); drawSpr(g, wolfSprite(w.def.look, { leg: 0, atk: 0, flash: 0 }), 0, 10, w.dir < 0, sc); g.restore(); }
-    else drawSpr(g, wolfSprite(w.def.look, f), w.x, w.y + 10, w.dir < 0, sc);
+    const look = w.def.look, S = imgReady('wolf_' + look) && WOLF_SHEET[look];
+    const sc = S ? ART : ART * (w.def.scale || 1);   // o Alfa em PNG já é maior na própria arte
+    const spr = dead => S ? wolfSheetSprite(look, dead ? 0 : wolfFrame(w, S), dead ? 0 : f.flash) : wolfSprite(look, dead ? { leg: 0, atk: 0, flash: 0 } : f);
+    if (w.dead) { g.save(); g.translate(w.x, w.y + 8); g.scale(1, -1); drawSpr(g, spr(true), 0, 10, w.dir < 0, sc); g.restore(); }
+    else drawSpr(g, spr(false), w.x, w.y + 10, w.dir < 0, sc);
     g.globalAlpha = 1;
   },
   bar(x, y, w, frac, col) {
@@ -3702,7 +3734,7 @@ const R = {
       g.strokeStyle = '#c9ced6'; g.setLineDash([4, 3]); g.lineWidth = 1.5; g.strokeRect(b.tx * TILE + 1, b.ty * TILE + 1, b.w * TILE - 2, b.h * TILE - 2); g.setLineDash([]);
       this.bar(b.cx, top, Math.min(60, Math.max(26, b.w * 26)), b.upg.progress / b.upg.def.work, '#9aa3ad');
     }
-    for (const w of G.wolves) if (!w.dead && (w.hp < w.maxHp || w === sel || w.def.boss)) { const s = w.def.scale || 1; this.bar(w.x, w.y - 26 * s - (s > 1 ? 6 : 0), 30 * s, w.hp / w.maxHp, w.def.boss ? '#b04ae0' : '#e0473a'); }
+    for (const w of G.wolves) if (!w.dead && (w.hp < w.maxHp || w === sel || w.def.boss)) { const s = w.def.scale || 1; const S = WOLF_SHEET[w.def.look]; this.bar(w.x, S ? w.y + 4 - S.rows * ART : w.y - 26 * s - (s > 1 ? 6 : 0), 30 * s, w.hp / w.maxHp, w.def.boss ? '#b04ae0' : '#e0473a'); }
     // nomes
     g.font = 'bold 11px Trebuchet MS'; g.textAlign = 'center';
     for (const p of G.pigs) {
