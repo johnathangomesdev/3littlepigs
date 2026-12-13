@@ -77,6 +77,7 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 
 ## 7. Histórico (o que mudou e como)
 
+- **v0.92:** pássaros: 2 solitários que pousam em copas e flores (`World.flowers`, `Ambient.bird/perch`), não bandos; peixes e pássaros em `assets/props/{bird,fish}.png` (agent-sprite-forge, tiras de 2 quadros). Poeira de passo tem `ground: 1` e é desenhada antes dos personagens. Fogueira redonda (32x36) centrada no 2x2; placa do dia sem o período.
 - **v0.91:** efeitos em canvas 2D (sem WebGL). `puff`/`buildDust` (partícula `puff`): passos em `moveStep`, nuvem ao começar a obra e durante `jobBuild`. `Ambient`: peixes nos lagos (`drawFish`, camada do chão), sombras de nuvens e pássaros com sombra (`drawSky`, somem à noite).
 - **v0.90:** cena do menu em ciclo (`Menu.draw`, marcos em `CINE`, 21,5 s): porquinhos constroem (`PIG_SWING`), comemoram, lobos (`assets/wolves`) entram pela esquerda e atacam, casas desmontam em pedaços 10x10, porcos fogem com os lobos atrás e voltam para reconstruir.
 - **v0.89:** título do menu centralizado (`#menu-title`: `Piglets` grande, `Must Live` embaixo) na fonte **Bangers** (OFL, `assets/fonts`).

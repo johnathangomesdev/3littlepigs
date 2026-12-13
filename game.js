@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.91 · 13/12/2026';
+const GAME_VERSION = 'v0.92 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.92', d: '13/12/2026', items: [
+    'Passarinhos solitários voam de árvore em árvore e de flor em flor; peixes com desenho novo',
+    'Fogueira redonda de novo; poeira dos passos por baixo dos porquinhos; placa mostra só o dia',
+  ] },
   { v: 'v0.91', d: '13/12/2026', items: [
     'Poeira nos passos dos porquinhos e uma nuvem de obra cobrindo a construção enquanto ela sobe',
     'Sombras de nuvens no chão, bandos de pássaros e peixes nos lagos',
@@ -700,7 +704,7 @@ function mk(A, ax, ay, outline, flash) { return { cv: A.render(outline === undef
 // Sprites prontos em PNG (assets/props, gerados com o agent-sprite-forge): âncora = centro do pé (última linha antes do contorno).
 // Enquanto a imagem não carrega, propSpr devolve null e o jogo usa o desenho procedural antigo.
 const PROP_IMG = {};
-for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
+for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf', 'bird', 'fish']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
 for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2', 'well',
   'fence_sticks', 'fence_wood', 'fence_stone', 'gate_sticks', 'gate', 'gate_stone', 'farm', 'farm_straw', 'lamp', 'lighthouse']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
 // Lagos: forma sorteada a cada partida e desenhada com o autotile de água (assets/ground/water.png: Wang de cantos,
@@ -1425,23 +1429,24 @@ function artStorageSmall(dmg = 0) {
 }
 // ---------- Acampamento: fogueira e pilhas de madeira/pedra ----------
 function artCampfire(fr, big) {
-  const A = new PixelArt(30, 40), cx = 15, base = 32, h = big ? 19 : 14, wob = [0, 1, -1][fr];
-  A.rect(5, 19, 20, 16, '#4a2217'); A.rect(7, 21, 16, 12, '#2a1a14');                              // cinza quadrada no chão
-  const stone = (x, y) => { A.rect(x, y, 5, 4, '#a1a2ab'); A.rect(x, y, 5, 1, '#d4d4d7'); A.rect(x, y + 3, 5, 1, '#575a66'); A.rect(x + 4, y + 1, 1, 2, '#787b88'); };
-  for (let x = 0; x < 30; x += 6) stone(x, 15);                                  // pedras soltas em quadrado: trás
-  for (let y = 21; y < 33; y += 6) { stone(0, y); stone(24, y); }                                   // laterais
-  A.line(7, 33, 20, 27, '#934b1e', 3); A.line(22, 33, 9, 27, '#4a2217', 3); A.line(8, 32, 19, 27, '#f9a94a'); A.line(21, 32, 12, 28, '#934b1e');   // lenha cruzada
-  A.rect(6, 32, 2, 2, '#fbc66f'); A.rect(21, 32, 2, 2, '#fbc66f');
-  const tongue = (mx, th, w, sway) => { for (let y = base - th; y <= base; y++) {                    // chama em degraus
-    const t = (y - (base - th)) / th, hw = Math.max(1, Math.round(w * Math.min(1, 0.25 + t))), x = mx + Math.round(sway * (1 - t));
-    A.rect(x - hw, y, hw * 2, 1, '#e8481c');
-    if (t > 0.2) A.rect(x - Math.max(1, hw - 1), y, Math.max(2, (hw - 1) * 2), 1, '#ff7a1a');
-    if (t > 0.45) A.rect(x - Math.max(1, hw - 2), y, Math.max(2, (hw - 2) * 2), 1, '#ffd23f');
-    if (t > 0.7) A.rect(x - 1, y, 2, 1, '#fff6c0');
+  const A = new PixelArt(32, 36), cx = 16, cy = 25, base = 28, h = big ? 22 : 17, wob = [0, 1, -1][fr];
+  A.ell(cx, cy, 13, 8.5, '#4a2217'); A.ell(cx, cy, 9, 5.5, '#2a1a14');                        // chão de cinza redondo
+  const stones = [];
+  for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * Math.PI * 2; stones.push([Math.round(cx + Math.cos(a) * 13) - 2, Math.round(cy + Math.sin(a) * 8.5) - 2, Math.sin(a)]); }
+  const stone = ([x, y]) => { A.rect(x + 1, y, 3, 1, '#d4d4d7'); A.rect(x, y + 1, 5, 2, '#a1a2ab'); A.rect(x + 1, y + 1, 2, 1, '#d4d4d7'); A.rect(x + 1, y + 3, 3, 1, '#575a66'); A.p(x + 4, y + 2, '#787b88'); };
+  for (const s of stones) if (s[2] < 0) stone(s);
+  A.line(8, 30, 20, 23, '#934b1e', 3); A.line(24, 30, 12, 23, '#4a2217', 3); A.line(9, 29, 19, 23, '#f9a94a'); A.line(22, 29, 15, 25, '#934b1e');   // lenha cruzada
+  A.rect(7, 29, 2, 2, '#fbc66f'); A.rect(23, 29, 2, 2, '#fbc66f');
+  const tongue = (mx, th, w, sway) => { for (let y = base - th; y <= base; y++) {            // chama: vermelho, laranja, amarelo e miolo
+    const t = (y - (base - th)) / th, hw = (0.5 + w * Math.pow(t, 0.7)) * (t > 0.85 ? 0.85 : 1), x = mx + sway * (1 - t);
+    A.rect(Math.round(x - hw), y, Math.max(1, Math.round(hw * 2)), 1, '#e8481c');
+    if (t > 0.2) A.rect(Math.round(x - hw * 0.72), y, Math.max(1, Math.round(hw * 1.44)), 1, '#ff7a1a');
+    if (t > 0.45) A.rect(Math.round(x - hw * 0.45), y, Math.max(1, Math.round(hw * 0.9)), 1, '#ffd23f');
+    if (t > 0.7) A.rect(Math.round(x - hw * 0.2), y, Math.max(1, Math.round(hw * 0.4)), 1, '#fff6c0');
   } };
-  tongue(cx - 5, Math.round(h * 0.55) + wob, 3, -wob - 1); tongue(cx + 5, Math.round(h * 0.6) - wob, 3, wob + 1); tongue(cx, h, 5, wob * 1.5);
-  A.p(cx + wob * 2 - 5, base - h + 4, '#ffb43f'); A.p(cx - wob * 2 + 5, base - h + 2, '#ffd23f'); A.p(cx + wob, base - h - 2, '#ff7a1a');   // fagulhas
-  for (let x = 0; x < 30; x += 6) stone(x, 35);                                                     // fileira da frente
+  tongue(cx - 5, Math.round(h * 0.55) + wob, 3, -wob - 1); tongue(cx + 5, Math.round(h * 0.6) - wob, 3, wob + 1); tongue(cx, h, 5.5, wob * 1.5);
+  A.p(cx + wob * 2 - 6, base - h + 4, '#ffb43f'); A.p(cx - wob * 2 + 6, base - h + 2, '#ffd23f'); A.p(cx + wob, base - h - 2, '#ff7a1a');   // fagulhas
+  for (const s of stones) if (s[2] >= 0) stone(s);
   return A;
 }
 // fogueira do centro: 3 níveis. light = luz; fog/k = névoa que abre; see = raio em que os lobos aparecem à noite
@@ -1817,6 +1822,7 @@ const World = {
     // (pixel art miúda feita à mão, 5-7 px, no tamanho das flores antigas: tools/tiny_deco.py)
     const R = mulberry32(77), deco = imgReady('deco') ? PROP_IMG.deco : null;
     const grassAt = (px, py) => { const t = tileAt(px >> 4, py >> 4); return t === T_GRASS && dirtField(px, py) < 0.3 && !(this.tiles[(py >> 4) * MAP_W + (px >> 4)] === T_WATER); };
+    this.flowers = [];
     if (deco) {
       for (let k = 0; k < 1500; k++) {
         const px = Math.floor(R() * AW), py = Math.floor(R() * AH), r = R();
@@ -1827,6 +1833,7 @@ const World = {
         if (meadow > 0.58 && r < 0.75) f = Math.floor(vnoise(px / 30, py / 30, 11) * 4.99);   // mesma cor perto uma da outra
         else if (r < 0.06) f = 4; else if (r < 0.1) f = 9; else f = 5 + Math.floor(R() * 4);
         if (f <= 4 && meadow <= 0.58 && R() < 0.5) continue;
+        if (f <= 4) this.flowers.push([px, py]);
         g.drawImage(deco, f * 18, 0, 18, 25, px - 9, py - 24, 18, 25);
       }
     } else {
@@ -2106,7 +2113,7 @@ class Pig {
     if (d > 0.5) this.view = Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? 'up' : 'down') : 'side';
     this.movingT = 0.08; this.walkT += dt;
     this.dustT = (this.dustT || 0) - dt;
-    if (this.dustT <= 0 && d > 0.5) { this.dustT = 0.13; const ux = dx / d, uy = dy / d; puff(this.x - ux * 9 + rnd(-3, 3), this.y + 9 - uy * 4, rnd(5, 7), rnd(0.35, 0.55), -ux * 14, -8); }
+    if (this.dustT <= 0 && d > 0.5) { this.dustT = 0.13; const ux = dx / d, uy = dy / d; puff(this.x - ux * 9 + rnd(-3, 3), this.y + 9 - uy * 4, rnd(5, 7), rnd(0.35, 0.55), -ux * 14, -8); const pf = G.particles[G.particles.length - 1]; if (pf) pf.ground = 1; }
     if (d <= sp) { this.x = wx; this.y = wy; this.path.shift(); } else { this.x += dx / d * sp; this.y += dy / d * sp; }
     return this.path.length ? 'moving' : 'arrived';
   }
@@ -2791,7 +2798,7 @@ function buildDust(b, n, big) {
 }
 // ambiente: peixes nos lagos, sombras de nuvens no chão e bandos de pássaros (só visual)
 const Ambient = {
-  ponds: null, fish: [], birds: [], next: 4, clouds: null,
+  ponds: null, fish: [], birds: [{ id: 0 }, { id: 1 }], clouds: null,
   water(x, y) { const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE); return World.inb(tx, ty) && World.tiles[World.idx(tx, ty)] === T_WATER; },
   roomy(x, y) { return this.water(x - 14, y) && this.water(x + 14, y) && this.water(x, y - 12) && this.water(x, y + 12); },
   setup() {
@@ -2814,19 +2821,12 @@ const Ambient = {
         f.j += dt / 0.7; const h = Math.sin(f.j * Math.PI) * 18, jx = x + d * (f.j - 0.5) * 22, up = f.j < 0.5 ? -2 : 2;
         g.fillStyle = 'rgba(225,245,255,.8)'; const r = Math.round(4 + f.j * 14);
         g.fillRect(x - r, y, 4, 2); g.fillRect(x + r - 4, y, 4, 2); g.fillRect(x - 2, y - Math.round(r * 0.4), 4, 2); g.fillRect(x - 2, y + Math.round(r * 0.4), 4, 2);
-        this.peixe(g, Math.round(jx), Math.round(y - h), d, up, ['#24151c', '#f07a22', '#fbc66f']);
+        this.frame(g, 'fish', f.j < 0.55 ? 1 : 0, jx, y - h + 8, d);
         if (f.j >= 1) { f.j = -1; f.jump = rnd(5, 14); }
       } else {   // nadando: silhueta escura com o rabo abanando
-        g.globalAlpha = 0.7; this.peixe(g, x, y, d, rabo, ['#0e2c46', '#123a58', '#123a58']); g.globalAlpha = 1;
+        g.globalAlpha = 0.72; this.frame(g, 'fish', 0, x, y + 7 + rabo / 2, d); g.globalAlpha = 1;
       }
     }
-  },
-  // peixe de 11x5 em blocos de 2 px, virado para d; `up` = quanto o rabo desvia
-  peixe(g, x, y, d, up, [contorno, corpo, barriga]) {
-    const b = (px, py, w, h, c) => { g.fillStyle = c; g.fillRect(d > 0 ? x + px : x - px - w, y + py, w, h); };
-    b(-4, -6, 10, 12, contorno); b(-6, -4, 14, 8, contorno); b(-12, -6 + up, 6, 12, contorno); b(-2, -8, 6, 2, contorno);
-    b(-4, -4, 10, 8, corpo); b(6, -2, 2, 4, corpo); b(-6, -2, 2, 4, corpo); b(-10, -4 + up, 4, 8, corpo); b(-2, 2, 8, 2, barriga);
-    b(4, -2, 2, 2, '#f8fdfe');
   },
   cloudSprite() {
     const c = document.createElement('canvas'); c.width = 64; c.height = 36; const g = c.getContext('2d'); g.fillStyle = '#0a1a2e';
@@ -2844,25 +2844,43 @@ const Ambient = {
       g.drawImage(c, Math.round(x), Math.round(y), 64 * s, 36 * s);
     }
     g.globalAlpha = 1;
-    this.next -= dt;
-    if (this.next <= 0 && this.birds.length < 3) {   // bando novo entrando pela borda da tela
-      this.next = rnd(6, 13); const d = chance(0.5) ? 1 : -1, n = 3 + Math.floor(Math.random() * 4);
-      this.birds.push({ x: d > 0 ? V.x0 - 40 : V.x1 + 40, y: rnd(V.y0 + 60, Math.max(V.y0 + 80, V.y1 - 220)), d, vx: rnd(75, 110) * d, vy: rnd(-12, 12), n, life: 40 });
-    }
-    for (const b of this.birds) {
-      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
-      for (let i = 0; i < b.n; i++) {
-        const lado = i % 2 ? 1 : -1, k = Math.ceil(i / 2), x = Math.round(b.x - b.d * k * 22), y = Math.round(b.y + lado * k * 13), asa = Math.floor(this.t * 7 + i * 0.7) % 2;
-        g.save(); g.translate(x, y); g.scale(1.6, 1.6); g.translate(-x, -y);
-        g.fillStyle = `rgba(10,30,20,${0.22 * dia})`; g.fillRect(x - 6, y + 92, 12, 3);                          // sombra no chão
-        g.fillStyle = '#2a1c2e'; g.fillRect(x - 2, y - 2, 6, 4); g.fillRect(x + b.d * 4, y - 3, 2, 3);
-        if (asa) { g.fillRect(x - 6, y - 6, 4, 2); g.fillRect(x - 4, y - 4, 4, 2); g.fillRect(x + 4, y - 6, 4, 2); g.fillRect(x + 2, y - 4, 4, 2); }
-        else { g.fillRect(x - 4, y, 4, 2); g.fillRect(x - 8, y + 2, 4, 2); g.fillRect(x + 2, y, 4, 2); g.fillRect(x + 6, y + 2, 4, 2); }
-        g.fillStyle = '#f9a94a'; g.fillRect(x + b.d * 6, y - 2, 2, 2);
-        g.restore();
+    for (const b of this.birds) this.bird(g, dt, b, V, dia);
+  },
+  // um quadro da tira de 2 (bird/fish), virado para d
+  frame(g, img, i, x, y, d) {
+    if (!imgReady(img)) return; const im = PROP_IMG[img], fw = im.naturalWidth / 2, fh = im.naturalHeight;
+    g.save(); g.translate(Math.round(x), Math.round(y)); if (d < 0) g.scale(-1, 1); g.drawImage(im, i * fw, 0, fw, fh, -Math.round(fw / 2), -fh, fw, fh); g.restore();   // pixel fino: o bicho é miúdo
+  },
+  // poleiros: copa de árvore ou flor (perto de onde o pássaro está)
+  perch(from, V) {
+    const list = [];
+    for (const n of G.nodes) if (n.kind === 'tree' && n.amount > 0) list.push([n.cx + (hash2(n.tx, n.ty, 3) - 0.5) * 14, n.ty * TILE + TILE - 62, n.ty * TILE + TILE - 2]);
+    for (const [x, y] of World.flowers || []) list.push([x, y - 6, y]);
+    const perto = list.filter(([x, y]) => { const d = Math.hypot(x - from.x, y - from.y); return d > 70 && d < 420 && x > V.x0 && x < V.x1 && y > V.y0 && y < V.y1; });
+    const src = perto.length ? perto : list.filter(([x, y]) => x > V.x0 && x < V.x1 && y > V.y0 && y < V.y1);
+    return src.length ? src[Math.floor(Math.random() * src.length)] : null;
+  },
+  bird(g, dt, b, V, dia) {
+    if (!b.to && b.x === undefined) { const p = this.perch({ x: (V.x0 + V.x1) / 2, y: (V.y0 + V.y1) / 2 }, V); if (!p) return; [b.x, b.y, b.gy] = p; b.wait = rnd(1, 4); b.d = 1; }
+    if (b.to) {                                        // voando: arco entre os poleiros
+      b.k += dt / b.dur;
+      const k = Math.min(1, b.k), arco = Math.sin(k * Math.PI) * Math.min(46, b.dur * 36);
+      b.x = lerp(b.from[0], b.to[0], k); b.y = lerp(b.from[1], b.to[1], k) - arco; b.gy = lerp(b.from[2], b.to[2], k);
+      if (b.k >= 1) { b.to = null; b.wait = rnd(2, 7); }
+    } else {
+      b.wait -= dt;
+      if (b.wait <= 0) {
+        const p = this.perch(b, V);
+        if (p) { b.from = [b.x, b.y, b.gy]; b.to = p; b.k = 0; b.dur = Math.max(0.7, Math.hypot(p[0] - b.x, p[1] - b.y) / 95); b.d = p[0] < b.x ? -1 : 1; }
+        else b.wait = 1;
       }
     }
-    this.birds = this.birds.filter(b => b.life > 0 && b.x > V.x0 - 300 && b.x < V.x1 + 300);
+    if (b.x < V.x0 - 700 || b.x > V.x1 + 700 || b.y < V.y0 - 600 || b.y > V.y1 + 600) { b.x = undefined; b.to = null; return; }   // ficou longe da câmera: reaparece por perto
+    g.globalAlpha = dia;
+    if (b.to) { g.fillStyle = 'rgba(10,30,20,.25)'; g.fillRect(Math.round(b.x) - 6, Math.round(b.gy) - 2, 12, 3); }
+    const hop = !b.to && Math.floor(this.t * 2 + b.id * 3) % 5 === 0 ? 2 : 0;
+    this.frame(g, 'bird', b.to ? Math.floor(this.t * 9 + b.id) % 2 : 1, b.x, b.y + 2 - hop, b.d);
+    g.globalAlpha = 1;
   },
   t: 0,
 };
@@ -3669,6 +3687,12 @@ const R = {
   w2s(x, y) { return { x: (x - Cam.x) * Cam.z + this.W / 2, y: (y - Cam.y) * Cam.z + this.H / 2 }; },
   s2w(sx, sy) { return { x: (sx - this.W / 2) / Cam.z + Cam.x, y: (sy - this.H / 2) / Cam.z + Cam.y }; },
   worldXf() { const z = Cam.z * this.dpr; this.g.setTransform(z, 0, 0, z, this.dpr * (this.W / 2 - Cam.x * Cam.z), this.dpr * (this.H / 2 - Cam.y * Cam.z)); this.g.imageSmoothingEnabled = false; },
+  drawPuff(g, p, al) {   // baforada redonda em degraus: cresce enquanto some, com sombra embaixo
+    const r = Math.max(4, Math.round(p.s * (0.55 + 0.45 * (1 - al)) / 2) * 2), x = Math.round(p.x / 2) * 2, y = Math.round(p.y / 2) * 2;
+    const bola = (dy, cor) => { g.fillStyle = cor; for (let j = -r; j < r; j += 2) { const m = Math.floor(Math.sqrt(Math.max(0, r * r - (j + 1) * (j + 1))) / 2) * 2; g.fillRect(x - m, y + j + dy, m * 2, 2); } };
+    g.globalAlpha = Math.min(1, al * 1.4) * 0.9; bola(2, '#b89a68'); bola(0, p.c);
+    g.fillStyle = '#f8efd6'; g.fillRect(x - Math.round(r / 4) * 2, y - Math.round(r / 4) * 2, Math.round(r / 4) * 2, 2); g.globalAlpha = 1;
+  },
   draw(rdt) {
     this.t += rdt;
     const g = this.g; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1f3319'; g.fillRect(0, 0, this.cv.width, this.cv.height);
@@ -3694,6 +3718,7 @@ const R = {
     if (G.camp) L.push([G.camp.bottom - 6, 6, G.camp]);
     L.sort((p, q) => p[0] - q[0]);
     this.drawCastShadows(L);
+    for (const p of G.particles) if (p.ground) this.drawPuff(g, p, clamp(p.life / p.max, 0, 1));
     for (const [, k, e] of L) {
       if (k === 0) this.drawNode(e); else if (k === 1) this.drawBuilding(e); else if (k === 2) this.drawPig(e, e.x, e.y + 10);
       else if (k === 3) this.drawWolf(e); else if (k === 4) drawSpr(g, sprite('grave', () => mk(artGrave(), 6, 13)), e.x, e.y + 8);
@@ -3719,12 +3744,7 @@ const R = {
     for (const p of G.particles) {
       if (p.fly) continue;
       const al = clamp(p.life / p.max, 0, 1);
-      if (p.puff) {   // baforada redonda em degraus: cresce enquanto some, com sombra embaixo
-        const r = Math.max(4, Math.round(p.s * (0.55 + 0.45 * (1 - al)) / 2) * 2), x = Math.round(p.x / 2) * 2, y = Math.round(p.y / 2) * 2;
-        const bola = (dy, cor) => { g.fillStyle = cor; for (let j = -r; j < r; j += 2) { const m = Math.floor(Math.sqrt(Math.max(0, r * r - (j + 1) * (j + 1))) / 2) * 2; g.fillRect(x - m, y + j + dy, m * 2, 2); } };
-        g.globalAlpha = Math.min(1, al * 1.4) * 0.9; bola(2, '#b89a68'); bola(0, p.c);
-        g.fillStyle = '#f8efd6'; g.fillRect(x - Math.round(r / 2 / 2) * 2, y - Math.round(r / 2 / 2) * 2, Math.round(r / 4) * 2, 2); continue;
-      }
+      if (p.puff) { if (!p.ground) this.drawPuff(g, p, al); continue; }
       if (p.ring) { const k = 1 - al; g.globalAlpha = al; g.strokeStyle = p.c; g.lineWidth = 3; g.beginPath(); g.ellipse(p.x, p.y, p.ring * (0.45 + 0.55 * k), p.ring * (0.45 + 0.55 * k) * 0.42, 0, 0, 7); g.stroke(); continue; }
       if (p.bolt !== undefined) { g.save(); g.globalAlpha = al; g.translate(p.x, p.y); g.rotate(p.bolt); g.fillStyle = '#6b4220'; g.fillRect(-10, -1, 10, 2); g.restore(); continue; }
       g.globalAlpha = p.smoke ? al * 0.5 : al; g.fillStyle = p.c; const s = p.smoke ? p.s + (1 - al) * 8 : p.s; g.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
@@ -3902,9 +3922,9 @@ const R = {
   // Fogueira do acampamento (não guarda nada: o estoque fica no armazém)
   drawCamp(c) {
     const g = this.g, x = c.cx, y = c.cy + 6;
-    g.fillStyle = 'rgba(60,40,20,.35)'; g.fillRect(c.tx * TILE + 2, c.bottom - 4, c.w * TILE - 4, 7);
+    g.fillStyle = 'rgba(60,40,20,.35)'; if (c.lv) g.fillRect(c.tx * TILE + 2, c.bottom - 4, c.w * TILE - 4, 7); else { g.beginPath(); g.ellipse(c.cx, c.cy + 3, 31, 20, 0, 0, 7); g.fill(); }
     const big = Clock.darkness() > 0.35 ? 1 : 0, fr = Math.floor(this.t * 8) % 3, lv = c.lv || 0;
-    if (lv === 0) drawSpr(g, sprite(`fire|${fr}|${big}`, () => mk(artCampfire(fr, big), 15, 41, '#23171a')), x, c.bottom);
+    if (lv === 0) drawSpr(g, sprite(`fire|${fr}|${big}`, () => mk(artCampfire(fr, big), 16, 25, '#23171a')), x, c.cy);
     else if (lv === 1 && imgReady('lamp')) {                     // v0.76: torre-lampião do agent-sprite-forge, com o vidro tremeluzindo
       drawSpr(g, sprite('lamp', () => ({ cv: PROP_IMG.lamp, ax: PROP_IMG.lamp.naturalWidth / 2, ay: PROP_IMG.lamp.naturalHeight - 1 })), x, c.bottom);
       g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,190,80,${0.1 + 0.08 * fr})`; g.beginPath(); g.ellipse(x, c.bottom - CAMP_TIERS[1].glow, 13, 10, 0, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';
@@ -3913,7 +3933,7 @@ const R = {
       g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,220,120,${0.1 + 0.08 * fr})`; g.beginPath(); g.ellipse(x, c.bottom - CAMP_TIERS[2].glow, 14, 12, 0, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';
     }
     if (c.upg) this.bar(c.cx, c.bottom - (lv ? CAMP_TIERS[lv].top || CAMP_TIERS[lv].hit : 52), 54, c.upg.progress / c.upg.def.work, '#9aa3ad');
-    if (lv === 0 && chance(0.15)) G.particles.push({ x: x + rnd(-4, 4), y: c.bottom - (big ? 52 : 42), vx: rnd(-6, 6), vy: -30, life: 0.8, max: 0.8, c: '#ffb43f', s: 2, g: -5 });
+    if (lv === 0 && chance(0.15)) G.particles.push({ x: x + rnd(-4, 4), y: c.cy - (big ? 34 : 24), vx: rnd(-6, 6), vy: -30, life: 0.8, max: 0.8, c: '#ffb43f', s: 2, g: -5 });
   },
   drawTorch(t) {
     const g = this.g; if (t.house && t.house.ruined) return;
@@ -4276,7 +4296,7 @@ const UI = {
     const s = (id, v) => { const e = this.el(id); if (e.textContent !== String(v)) e.textContent = v; };
     for (const k of ['wood', 'stone', 'food', 'straw']) { const c = capOf(k), v = Math.floor(G.res[k] || 0); s('r-' + k, `${v}/${c}`); this.el('r-' + k).classList.toggle('full', v >= c); }
     s('r-pigs', `${G.pigs.filter(p => !p.dead).length}/3`); s('r-xbow', G.wstock.xbow.length); s('r-cata', G.wstock.cata.length);
-    s('c-time', fmtClock(Clock.min)); s('c-period', Clock.period()); s('c-day', Clock.day);
+    s('c-time', fmtClock(Clock.min)); s('c-day', Clock.day);
     s('w-num', G.endless ? G.wave : Math.min(G.wave, TOTAL_WAVES)); s('w-total', G.endless ? '∞' : TOTAL_WAVES);
     // barra de cima: só a onda e se está em ataque ou pacífico
     const st = this.el('w-state'), ataque = Clock.phase === 'attack' && !G.quiet, lbl = ataque ? 'Ataque' : 'Pacífico';

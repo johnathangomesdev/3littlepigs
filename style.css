@@ -505,3 +505,6 @@ html.mobile #toasts { width: 240px; max-height: 84px; }
 #app #menu-title span, #app #menu-title small { display: block; letter-spacing: 3px;
   text-shadow: -4px 0 0 #000, 4px 0 0 #000, 0 -4px 0 #000, 0 4px 0 #000, -3px -3px 0 #000, 3px -3px 0 #000, -3px 3px 0 #000, 3px 3px 0 #000, 7px 10px 0 #c0352c, 9px 13px 0 #000 !important; }
 #app #menu-title small { font-size: .52em; margin-top: .06em; }
+
+/* v0.92: placa só com o dia */
+#date-sign { height: 34px; display: flex; align-items: center; justify-content: center; }
