@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.76 · 13/12/2026';
+const GAME_VERSION = 'v0.77 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.77', d: '13/12/2026', items: [
+    'Interface inteira em pixel art: janelas, cartas, botões, avisos, abas e fundos dos menus',
+  ] },
   { v: 'v0.76', d: '13/12/2026', items: [
     'Lampião da praça refeito no padrão das torres: torre de madeira com grande lanterna de ferro',
   ] },
@@ -4156,7 +4159,7 @@ const UI = {
   },
   mainHtml() {
     if (!this.panel || this.screen) return '';
-    const head = (t, ic) => `<h2><img src="${ICON[ic]}" width="26" height="26" alt="">${t}<button class="btn sm x" data-act="close-panel">X</button></h2>`;
+    const head = (t, ic) => `<h2><img src="${ICON[ic]}" width="26" height="26" alt="">${t}<button class="btn sm x" data-act="close-panel"><img src="${ICON.no}" alt=""></button></h2>`;
     if (this.panel === 'pigs') {
       return head('Porquinhos', 'pig') + G.pigs.map(p => `<div class="pig-card ${G.selected === p ? 'on' : ''}" data-act="selpig" data-id="${p.id}">
         <img class="portrait" src="${portraitOf(p.def.id)}" alt=""><div class="info"><b>${p.name}</b> <span class="state ${p.state}">${STATE_LABEL[p.state] || p.state}</span>
@@ -4197,7 +4200,7 @@ const UI = {
     if (this.screen) return '';
     const bk = this.hoverType || (Build.type ? `${Build.type}|${Build.tier || 0}` : null); if (bk && (bk === 'cart' || BTYPES[this.bkey(bk).t])) return this.buildCard(bk);
     const s = G.selected; if (!s) return '';
-    const close = `<button class="btn sm x" data-act="close-sel">X</button>`;
+    const close = `<button class="btn sm x" data-act="close-sel"><img src="${ICON.no}" alt=""></button>`;
     if (s.kind === 'pig') {
       return `<h2>${s.name} ${close}</h2><div style="display:flex;gap:10px;align-items:center"><img class="portrait big" src="${portraitOf(s.def.id)}" alt="">
         <div style="flex:1"><div><span class="state ${s.state}">${STATE_LABEL[s.state] || s.state}</span> <small class="muted">${s.state}</small></div>

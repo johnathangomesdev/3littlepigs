@@ -319,3 +319,57 @@ img[data-icon], .res img, .cost img, .dtab img, .rbtn img, .prio-row img, .matri
 .rbtn.ok { background: linear-gradient(#8fd06a 0 50%, #4f8f2f 50%); }
 .rbtn.no { background: linear-gradient(#e8806e 0 50%, #b3262a 50%); }
 #speedbox { gap: 6px; }
+
+/* ---------- v0.77: UI em pixel art (molduras em assets/ui; sem cantos redondos, degradês ou sombra borrada) ---------- */
+*, *::before, *::after { border-radius: 0 !important; }
+.parch, .pill { border: 10px solid transparent; border-image: url("assets/ui/panel.png") 10 fill / 10px repeat; background: none; box-shadow: none; }
+#topbar { border-top-width: 0; }
+.wood { border: 10px solid transparent; border-image: url("assets/ui/wood.png") 10 fill / 10px repeat; background: none; box-shadow: none; }
+.btn { border: 6px solid transparent; border-image: url("assets/ui/btn.png") 6 fill / 6px repeat; background: none; box-shadow: none; }
+html .btn { padding: 3px 8px; }
+html .btn.big { padding: 6px 22px; }
+html .btn.sm { padding: 1px 6px; }
+.btn:active { border: 6px solid transparent; border-image: url("assets/ui/btn_down.png") 6 fill / 6px repeat; background: none; box-shadow: none; }
+.btn.green { border: 6px solid transparent; border-image: url("assets/ui/btn_green.png") 6 fill / 6px repeat; background: none; box-shadow: none; }
+.btn.red { border: 6px solid transparent; border-image: url("assets/ui/btn_red.png") 6 fill / 6px repeat; background: none; box-shadow: none; }
+.btn.on { border: 6px solid transparent; border-image: url("assets/ui/btn_green_down.png") 6 fill / 6px repeat; background: none; box-shadow: none; }
+#dev-btn.on { border: 6px solid transparent; border-image: url("assets/ui/btn_red_down.png") 6 fill / 6px repeat; background: none; box-shadow: none; }
+.rbtn { border: 6px solid transparent; border-image: url("assets/ui/btn.png") 6 fill / 6px repeat; background: none; box-shadow: none; }
+.rbtn:active { border: 6px solid transparent; border-image: url("assets/ui/btn_down.png") 6 fill / 6px repeat; background: none; box-shadow: none; }
+.rbtn.on, .rbtn.ic.on { border: 6px solid transparent; border-image: url("assets/ui/btn_on.png") 6 fill / 6px repeat; background: none; box-shadow: none; }
+.rbtn.ok { border: 6px solid transparent; border-image: url("assets/ui/btn_green.png") 6 fill / 6px repeat; background: none; box-shadow: none; }
+.rbtn.no { border: 6px solid transparent; border-image: url("assets/ui/btn_red.png") 6 fill / 6px repeat; background: none; box-shadow: none; }
+.rbtn img, .rbtn.ic img { margin: -4px; }
+#buildbar .rbtn img { width: 24px; height: 24px; margin: -3px; }
+#medal { border: 6px solid transparent; border-image: url("assets/ui/slot.png") 6 fill / 6px repeat; background: none; box-shadow: none; }
+#medal.on { border: 6px solid transparent; border-image: url("assets/ui/slot_on.png") 6 fill / 6px repeat; background: none; box-shadow: none; }
+.slot, .slot.tool { border: 6px solid transparent; border-image: url("assets/ui/slot.png") 6 fill / 6px repeat; background: none; box-shadow: none; }
+.slot.on, .slot:hover, .slot.tool.on { border: 6px solid transparent; border-image: url("assets/ui/slot_on.png") 6 fill / 6px repeat; background: none; box-shadow: none; }
+.dtab, .dock-tabs.solo .dtab { border: 6px solid transparent; border-image: url("assets/ui/tab.png") 6 fill / 6px repeat; background: none; box-shadow: none; padding: 0 8px; }
+.dtab.on, .dock-tabs.solo .dtab.on { border: 6px solid transparent; border-image: url("assets/ui/tab_on.png") 6 fill / 6px repeat; background: none; box-shadow: none; padding-bottom: 2px; }
+.inset, .parch .inset, .help, #changelog, .dev-sec { border: 4px solid transparent; border-image: url("assets/ui/inset.png") 4 fill / 4px repeat; background: none; box-shadow: none; padding: 3px 6px; }
+.ch-ic, .portrait { border: 6px solid transparent; border-image: url("assets/ui/slot.png") 6 fill / 6px repeat; background: none; box-shadow: none; }
+.portrait { box-sizing: content-box; width: 52px; height: 52px; } .portrait.big { width: 72px; height: 72px; } .rc-all .portrait { width: 32px; height: 32px; }
+.build-card, .pig-card, .parch .build-card, .parch .pig-card { border: 6px solid transparent; border-image: url("assets/ui/slot.png") 6 fill / 6px repeat; background: none; box-shadow: none; }
+.build-card.on, .build-card:hover, .pig-card:hover, .pig-card.on, .parch .pig-card:hover, .parch .pig-card.on { border: 6px solid transparent; border-image: url("assets/ui/slot_on.png") 6 fill / 6px repeat; background: none; box-shadow: none; }
+.toast, .toast.wood { border: 6px solid transparent; border-image: url("assets/ui/slot.png") 6 fill / 6px repeat; background: none; box-shadow: none; padding: 0 8px; }
+.toast.bad { box-shadow: inset 6px 0 0 #b3262a; } .toast.good { box-shadow: inset 6px 0 0 #4f8f2f; }
+.rcard { border: 10px solid transparent; border-image: url("assets/ui/rc.png") 10 fill / 10px repeat; background: none; box-shadow: none; padding: 4px 2px; }
+.rcard.rara { border: 10px solid transparent; border-image: url("assets/ui/rc_rara.png") 10 fill / 10px repeat; background: none; box-shadow: none; }
+.rcard.epica { border: 10px solid transparent; border-image: url("assets/ui/rc_epica.png") 10 fill / 10px repeat; background: none; box-shadow: none; }
+.rcard:hover { transform: translateY(-6px); }
+.overlay { background: url("assets/ui/veil.png"); }
+.badge, .state, .hbuff, .pig-cards .chip, .pchip, .seg-b, #sky, #game-version { border-width: 2px; border-style: solid; }
+.seg-b, .pchip { box-shadow: inset 2px 2px 0 rgba(255,255,255,.35), inset -2px -2px 0 rgba(0,0,0,.35); border-color: #24150c; }
+.bar, .parch .bar { border: 2px solid #24150c; background: #3b2414; padding: 0; height: 12px; }
+.bar > i { box-shadow: inset 0 2px 0 rgba(255,255,255,.4), inset 0 -2px 0 rgba(0,0,0,.3); }
+.sep, .dock-sep { background: #8a6440; box-shadow: 2px 0 0 #fff8ea; }
+#game-version { border-color: #24150c; box-shadow: inset 0 0 0 2px #6b4220; background: url("assets/ui/tile_dwood.png"); }
+#dev-panel { overflow: visible; }
+.panel::-webkit-scrollbar, .card::-webkit-scrollbar { width: 14px; }
+.panel::-webkit-scrollbar-track, .card::-webkit-scrollbar-track { background: url("assets/ui/tile_parch2.png"); border: 2px solid #24150c; }
+.panel::-webkit-scrollbar-thumb, .card::-webkit-scrollbar-thumb { background: #a86c34; border: 2px solid #24150c; box-shadow: inset 2px 2px 0 #f0c58a; }
+.card-head { border-bottom: 2px solid #8a6440; box-shadow: 0 2px 0 #fff8ea; }
+html.narrow #topbar { border-width: 0 0 8px; }
+.panel .btn.x { padding: 0; line-height: 0; }
+.panel .btn.x img { width: 16px; height: 16px; margin: 0; image-rendering: pixelated; }
