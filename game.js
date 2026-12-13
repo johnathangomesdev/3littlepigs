@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.69 · 13/12/2026';
+const GAME_VERSION = 'v0.70 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.70', d: '13/12/2026', items: [
+    'Lobos: focinho um pouco mais curto; de costas, cauda pequena e em pé',
+  ] },
   { v: 'v0.69', d: '13/12/2026', items: [
     'Lobos com focinho mais comprido e as presas nos cantos',
     'Lobos subindo o mapa agora aparecem de costas, com rabo',
