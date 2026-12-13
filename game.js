@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.71 · 13/12/2026';
+const GAME_VERSION = 'v0.72 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.72', d: '13/12/2026', items: [
+    'Lobos atacam de costas quando o alvo está acima deles',
+  ] },
   { v: 'v0.71', d: '13/12/2026', items: [
     'Lobos: focinho mais alto; de costas o rabo abana e o arqueiro tem uma aljava só, na borda',
   ] },
@@ -968,7 +971,7 @@ function artWolf(P, f) {
   }
   return A;
 }
-// v0.67: lobos em PNG (assets/wolves). Folha: quadro 0 parado, depois o ataque, o parado de novo, 4 passos e 4 passos de costas.
+// v0.67: lobos em PNG (assets/wolves). Folha: quadro 0 parado, depois o ataque, o parado de novo, 4 passos, 4 passos de costas e o ataque de costas (mesmos quadros do de frente).
 // ms = duração dos quadros 1.. do ataque; hit = posição em ms do quadro do impacto; rows = altura do lobo na arte.
 const WOLF_SHEET = {
   grey:   { w: 35, h: 28, ax: 17.5, rows: 21, hit: 3, ms: [130, 260, 60, 120, 160, 90] },
@@ -981,9 +984,10 @@ function wolfFrame(w, S) {
   if (w.movingT > 0) return S.ms.length + 2 + Math.floor(w.walkT / 0.15) % 4 + (w.back ? 4 : 0);   // 4 passos de frente, 4 de costas
   const pre = S.ms.slice(0, S.hit).reduce((a, b) => a + b, 0) / 1000, post = S.ms.slice(S.hit).reduce((a, b) => a + b, 0) / 1000;
   let t = w.sinceHit < post ? pre + w.sinceHit : w.state === 'ATTACKING' && w.target && w.atkT < pre ? pre - Math.max(0, w.atkT) : -1;
-  if (t < 0) return 0;
-  for (let i = 0; i < S.ms.length; i++) { t -= S.ms[i] / 1000; if (t < 0) return i + 1; }
-  return 0;
+  const costas = w.back ? S.ms.length + 10 : 0;   // o ataque de costas fica no fim da folha
+  if (t < 0) return costas;
+  for (let i = 0; i < S.ms.length; i++) { t -= S.ms[i] / 1000; if (t < 0) return costas + i + 1; }
+  return costas;
 }
 function wolfSheetSprite(look, i, flash) {
   const S = WOLF_SHEET[look];
@@ -2504,6 +2508,7 @@ class Wolf {
       if (this.def.ranged && t instanceof Pig && dT < 60 && this.atkT > 0.25 && this.backOff(t, dt)) return;   // porquinho colado: recua e atira de longe
       if (dT <= this.range) {
         this.state = 'ATTACKING'; const tx = t instanceof Building ? clamp(this.x, t.tx * TILE, (t.tx + t.w) * TILE) : t.x; if (Math.abs(tx - this.x) > 2) this.dir = tx < this.x ? -1 : 1;
+        const ty = t instanceof Building ? clamp(this.y, t.ty * TILE, (t.ty + t.h) * TILE) : t.y; this.back = ty - this.y < -Math.abs(tx - this.x) * 0.6;
         if (this.atkT <= 0) {
           this.atkT = this.atkInterval * (this.def.ranged ? rnd(0.9, 1.1) : 1); this.atkAnim = 0.3; this.sinceHit = 0;
           if (this.def.ranged) { G.projectiles.push(new WolfArrow(this, t)); SFX.play('twang', this.x, this.y); }
@@ -2602,7 +2607,7 @@ function pigPos(p) { return p.onTower ? [p.slot ? p.slot.cx : p.onTower.cx, p.on
 class WolfArrow {
   constructor(w, t) {
     this.owner = w; this.target = t; this.dmg = w.dmg; this.wolf = true;
-    this.x = w.x + w.dir * 12; this.y = w.y - 8; this.px = this.x; this.py = this.y;
+    this.x = w.x + w.dir * (w.back ? -12 : 12); this.y = w.y - 8;   // de costas o arco está do outro lado this.px = this.x; this.py = this.y;
     const [tx, ty] = this.aim(); this.sx = this.x; this.sy = this.y; this.tx = tx; this.ty = ty;
     this.T = Math.max(0.25, dist(this.x, this.y, tx, ty) / 300); this.t = 0; this.ang = 0; this.dead = false;
   }
