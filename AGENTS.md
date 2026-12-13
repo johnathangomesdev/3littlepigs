@@ -77,6 +77,7 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 
 ## 7. Histórico (o que mudou e como)
 
+- **v0.81:** todo texto da UI e do mapa branco com contorno preto (regra global no fim do `style.css`; só `.cost .bad` segue vermelho). `#toasts` virou caixa fixa 300x108 com rolagem (guarda 40 avisos, não somem). `.dock-tabs` dentro de um card `parch`.
 - **v0.80:** canto superior esquerdo refeito (referência do usuário): `#clock-plank` (hora), `#sky` 52x52 redondo desenhado em `UI.drawSky` (aro de madeira, céu por período, sol/lua, nuvens, estrelas), `#date-sign` (dia e período) e o avatar do jogador no `#medal` (`AVATARS`/`avatarHtml`, `localStorage['tlp_avatar']`, escolha na tela inicial ou clicando no avatar). O medalhão não abre mais o menu Porquinhos (use a aba da doca).
 - **v0.79:** menu Porquinhos mostra por porquinho: vida, selo da casa, barras por área (`UI.pigStats`: construção, reparo, coleta, agricultura, combate, velocidade, vida, carga; meio = 100%, cheia = 200%) e as cartas com o efeito. Saíram estado, tarefa atual e velocidade em número (continuam no painel do porquinho selecionado).
 - **v0.78:** `#wavebox` só mostra `Onda n/total` e o selo `Pacífico`/`Ataque` (`UI.updateTop`); `#w-info` (cronômetro, lobos, PAUSADO) removido a pedido do usuário.

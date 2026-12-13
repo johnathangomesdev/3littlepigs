@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.80 · 13/12/2026';
+const GAME_VERSION = 'v0.81 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.81', d: '13/12/2026', items: [
+    'Textos brancos com contorno preto em todo o jogo',
+    'Avisos numa caixa de tamanho fixo, com rolagem; abas de baixo dentro de um card de madeira',
+  ] },
   { v: 'v0.80', d: '13/12/2026', items: [
     'Relógio novo: janela redonda com o céu da manhã, tarde e noite, placa com a hora e placa com o dia',
     'Escolha o seu avatar (porquinhos ou lobos) na tela inicial ou clicando nele ao lado do relógio',
@@ -3719,7 +3723,7 @@ const R = {
   },
   bubble(x, y, txt, col) {
     const g = this.g, bob = Math.sin(this.t * 4) * 2; g.fillStyle = '#24151c'; g.fillRect(x - 8, y - 16 + bob, 16, 14); g.fillStyle = col; g.fillRect(x - 6, y - 14 + bob, 12, 10);
-    g.fillStyle = '#24151c'; g.font = '12px "Jersey 15"'; g.textAlign = 'center'; g.fillText(txt === '💧' ? '~' : txt, x, y - 6 + bob); g.textAlign = 'start';
+    g.font = '14px "Jersey 15"'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(txt === '💧' ? '~' : txt, x, y - 6 + bob); g.fillStyle = '#fff'; g.fillText(txt === '💧' ? '~' : txt, x, y - 6 + bob); g.textAlign = 'start';
   },
   houseSprite(b) { const dl = b.complete ? b.dmgLvl : 0; return b.ruined ? sprite('ruins' + b.style, () => mk(artRuins(b.style), 24, 30)) : (bldSpr('house_' + b.style, dl) || sprite(`house|${b.style}|${dl}`, () => mk(artHouse(b.style, dl), 24, 60))); },
   buildingSprite(b) {
@@ -3750,7 +3754,7 @@ const R = {
         if (imgReady('house_' + b.style)) for (const [wx, wy, ww, wh] of HOUSE_PNG[b.style].win) g.fillRect(sx + (wx - s.ax) * ART, sy + (wy - s.ay) * ART, ww * ART, wh * ART);
         else for (const wx of [7, 32]) { const p = houseArtXY(b, wx + 1, 36); g.fillRect(p.x, p.y, 14, 12); }
       }
-      if (b.occupants.length && Clock.isNight()) { g.fillStyle = '#e8f0ff'; g.font = '15px "Jersey 15"'; const k = (this.t * 0.8) % 1; g.globalAlpha = 1 - k; g.fillText('z', b.cx + 30 + k * 10, b.ty * TILE - 40 - k * 20); g.globalAlpha = 1; }
+      if (b.occupants.length && Clock.isNight()) { g.fillStyle = '#ffffff'; g.font = '15px "Jersey 15"'; const k = (this.t * 0.8) % 1; g.globalAlpha = 1 - k; g.fillText('z', b.cx + 30 + k * 10, b.ty * TILE - 40 - k * 20); g.globalAlpha = 1; }
     }
     if (b.type === 'tower') this.drawTowerTop(b);
     if (b.type === 'storage') (G.carts || []).filter(c => !c.holder && c.storage === b).forEach((c, i) => this.drawCart(b.tx * TILE - 30 - i * 6, b.bottom - 2 - i * 14, 1, null, 0));   // estacionado à esquerda (à direita fica a fogueira)
@@ -3846,7 +3850,7 @@ const R = {
       else drawSpr(g, iconSpr(t), x, y - 40, false, 1.2);
       g.restore();
     }
-    if (p.job && p.job.type === 'camp' && p.state === 'SLEEPING') { g.fillStyle = '#e8f0ff'; g.font = '12px "Jersey 15"'; const k = (this.t * 0.8 + p.id * 0.3) % 1; g.globalAlpha = 1 - k; g.fillText('z', x + 8 + k * 6, y - 30 - k * 14); g.globalAlpha = 1; }
+    if (p.job && p.job.type === 'camp' && p.state === 'SLEEPING') { g.fillStyle = '#ffffff'; g.font = '12px "Jersey 15"'; const k = (this.t * 0.8 + p.id * 0.3) % 1; g.globalAlpha = 1 - k; g.fillText('z', x + 8 + k * 6, y - 30 - k * 14); g.globalAlpha = 1; }
   },
   drawWolf(w) {
     const g = this.g, moving = w.movingT > 0;
@@ -3957,11 +3961,11 @@ const R = {
       if (p.dead || p.inHouse) continue;
       const x = p.onTower ? (p.slot ? p.slot.cx : p.onTower.cx) : p.x, y = p.onTower ? p.onTower.bottom - platH(p.onTower) - 40 : p.y - 38;
       if (p.hp < p.maxHp || p === sel) this.bar(x, y + 4, 28, p.hp / p.maxHp);
-      g.lineWidth = 3; g.strokeStyle = '#24151c'; g.strokeText(p.name, x, y); g.fillStyle = p === sel ? '#ffd55a' : '#ffffff'; g.fillText(p.name, x, y);
+      g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(p.name, x, y); g.fillStyle = '#ffffff'; g.fillText(p.name, x, y);
     }
-    for (const gr of G.graves) { g.lineWidth = 3; g.strokeStyle = '#24151c'; g.strokeText(gr.name, gr.x, gr.y - 26); g.fillStyle = '#c9ccd6'; g.fillText(gr.name, gr.x, gr.y - 26); }
+    for (const gr of G.graves) { g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(gr.name, gr.x, gr.y - 26); g.fillStyle = '#ffffff'; g.fillText(gr.name, gr.x, gr.y - 26); }
     // textos flutuantes
-    for (const t of G.texts) { g.globalAlpha = clamp(t.life / 0.5, 0, 1); g.font = `${Math.round(t.size * 1.25)}px "Jersey 15"`; g.lineWidth = 3; g.strokeStyle = '#24151c'; g.strokeText(t.text, t.x, t.y); g.fillStyle = t.color; g.fillText(t.text, t.x, t.y); }
+    for (const t of G.texts) { g.globalAlpha = clamp(t.life / 0.5, 0, 1); g.font = `${Math.round(t.size * 1.25)}px "Jersey 15"`; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(t.text, t.x, t.y); g.fillStyle = '#ffffff'; g.fillText(t.text, t.x, t.y); }
     g.globalAlpha = 1; g.textAlign = 'start';
     // fantasma de construção
     if (Build.type) this.drawGhost();
@@ -4123,9 +4127,9 @@ const UI = {
   },
   toast(msg, kind) {
     if (!this.ready) return;
-    const box = this.el('toasts'), d = document.createElement('div'); d.className = 'toast wood ' + (kind || ''); d.textContent = msg; box.appendChild(d);
-    while (box.children.length > 4) box.firstChild.remove();
-    setTimeout(() => d.remove(), 3800);
+    const box = this.el('toasts'), d = document.createElement('div'); d.className = 'toast ' + (kind || ''); d.textContent = msg; box.appendChild(d);
+    while (box.children.length > 40) box.firstChild.remove();
+    box.scrollTop = box.scrollHeight;
   },
   banner(text, color) {
     if (!this.ready) return; const b = this.el('banner'); b.textContent = text; b.className = 'show ' + (color || '');
@@ -4369,7 +4373,7 @@ const UI = {
     const pigSlot = p => `<button class="slot pig ${G.selected === p ? 'on' : ''} ${p.dead ? 'off' : ''}" data-act="selpig" data-id="${p.id}" title="${p.name}"><img src="${portraitOf(p.def.id)}" alt=""></button>`;
     const shut = this.dockShut && !pTab;   // clicar de novo na aba aberta esconde os quadrados (só ficam as abas)
     return `${shut ? '' : `<div class="dock-main parch"><div class="dock-slots">${pTab ? G.pigs.map(pigSlot).join('') : T.items.map(slot).join('')}</div></div>`}
-      <div class="dock-tabs ${shut ? 'solo' : ''}">${DOCK_TABS.map((d, i) => `<button class="dtab ${i === this.tab && !pTab && !shut ? 'on' : ''}" data-act="tab" data-i="${i}"><img src="${ICON[d.icon]}" alt="">${d.name}</button>`).join('')}${
+      <div class="dock-tabs parch ${shut ? 'solo' : ''}">${DOCK_TABS.map((d, i) => `<button class="dtab ${i === this.tab && !pTab && !shut ? 'on' : ''}" data-act="tab" data-i="${i}"><img src="${ICON[d.icon]}" alt="">${d.name}</button>`).join('')}${
         PT.map(([p, ic, n]) => `<button class="dtab ${this.panel === p ? 'on' : ''}" data-act="panel" data-p="${p}"><img src="${ICON[ic]}" alt="">${n}</button>`).join('')}</div>`;
   },
   buildCard(key) {

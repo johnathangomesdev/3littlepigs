@@ -408,3 +408,22 @@ html.narrow #topbar { border-width: 0 0 8px; }
 #avatar-pick { left: 0; top: 168px; z-index: 30; width: 226px; padding: 4px 6px; text-align: center; color: #3b2414; }
 .avatar-grid { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 4px 0; }
 .av-slot { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; }
+
+/* ---------- v0.81: texto branco com contorno preto; caixa de eventos fixa; abas num card ---------- */
+#app, #app *, #app *::before, #app *::after { color: #fff !important; letter-spacing: 1px;
+  text-shadow: -1px 0 0 #000, 1px 0 0 #000, 0 -1px 0 #000, 0 1px 0 #000, 1px 2px 0 #000 !important; }
+#app .cost .bad, #app .cost .bad * { color: #ff8a7a !important; }   /* falta recurso: continua avisando em vermelho */
+#testlog { text-shadow: none !important; }
+.dev-sec select { background: #4a2c14; }
+#toasts { width: 300px; height: 108px; overflow-y: auto; flex-direction: column; align-items: stretch; gap: 0; pointer-events: auto; padding: 0 4px;
+  border: 10px solid transparent; border-image: url("assets/ui/panel.png") 10 fill / 10px repeat; }
+#toasts:empty { display: none; }
+#toasts .toast, html.mobile #toasts .toast:not(:nth-last-child(-n+2)) { display: block; flex: none; max-width: none; border: 0; border-image: none; background: none; box-shadow: none; animation: none;
+  padding: 1px 0 1px 8px; font-size: 16px; line-height: 1.05; }
+#toasts .toast.bad { box-shadow: inset 4px 0 0 #b3262a; } #toasts .toast.good { box-shadow: inset 4px 0 0 #4f8f2f; }
+#toasts::-webkit-scrollbar { width: 10px; } #toasts::-webkit-scrollbar-thumb { background: #a86c34; border: 2px solid #24150c; }
+html.mobile #toasts { width: 240px; height: 84px; }
+#dock .dock-tabs { margin-top: 4px; padding: 0 2px; gap: 3px; }
+/* v0.81: fundo escuro nos cards para o texto branco */
+.res span.full { color: #ffd34a !important; } #clock-plank b { letter-spacing: 2px; }
+.sbar::after { background: #000; }
