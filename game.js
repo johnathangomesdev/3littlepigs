@@ -23,8 +23,9 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.84 · 13/12/2026';
+const GAME_VERSION = 'v0.85 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.85', d: '13/12/2026', items: ['Republicação: o endereço do jogo estava abrindo em branco'] },
   { v: 'v0.84', d: '13/12/2026', items: [
     'Hora e avatar pendurados por correntes em hastes de ferro que saem do relógio',
     'Ícones alinhados dentro das barras de cima e de baixo',
