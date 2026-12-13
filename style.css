@@ -373,3 +373,6 @@ html .btn.sm { padding: 1px 6px; }
 html.narrow #topbar { border-width: 0 0 8px; }
 .panel .btn.x { padding: 0; line-height: 0; }
 .panel .btn.x img { width: 16px; height: 16px; margin: 0; image-rendering: pixelated; }
+
+#wavebox .wave-n { font-size: 18px; }
+#w-state { font-size: 16px; margin-left: 6px; }

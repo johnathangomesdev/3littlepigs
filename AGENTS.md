@@ -77,6 +77,7 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 
 ## 7. Histórico (o que mudou e como)
 
+- **v0.78:** `#wavebox` só mostra `Onda n/total` e o selo `Pacífico`/`Ataque` (`UI.updateTop`); `#w-info` (cronômetro, lobos, PAUSADO) removido a pedido do usuário.
 - **v0.77:** UI em pixel art. Molduras 9 partes e texturas em `assets/ui/*.png` (geradas em 2x; fatia = largura da borda), aplicadas com `border-image` no bloco final do `style.css`; `border-radius: 0 !important` global; sem degradê nem sombra borrada. Para mudar uma moldura, gere o PNG de novo com o mesmo tamanho (2b+16 px de arte).
 - **v0.76:** o nível 2 da fogueira virou `assets/buildings/lamp.png` (34x64), feito no agent-sprite-forge (`pixel_look` ask-cast com `tower1.png` de régua → cast 16 cores), a pedido do usuário: construções com linhas retas e quadradas, iguais às torres. Saíram `artCandelabrum`/`artLantern`; `CAMP_TIERS[1]` ganhou `top` (barra de obra). O farol ainda é por código (cota do Forge acabou).
 - **v0.75:** carrinho de mão 16x16 por código (`CART_ART`, `CART_WHEEL`, `CART_LOAD`, `artCart`): vistas `side`/`up`/`down`, 2 quadros de roda e quique de 1 px. `Pig.view` (definido em `moveStep`) escolhe a vista; para cima o carrinho é desenhado antes do porquinho. `assets/props/cart.png` e `tools/arte/carrinho_forge.py` ficaram sem uso.

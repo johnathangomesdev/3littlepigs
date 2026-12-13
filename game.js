@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.77 · 13/12/2026';
+const GAME_VERSION = 'v0.78 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.78', d: '13/12/2026', items: [
+    'Barra de cima: só o contador de ondas e o aviso Pacífico ou Ataque (saíram o cronômetro e a contagem de lobos)',
+  ] },
   { v: 'v0.77', d: '13/12/2026', items: [
     'Interface inteira em pixel art: janelas, cartas, botões, avisos, abas e fundos dos menus',
   ] },
@@ -4129,14 +4132,9 @@ const UI = {
     s('r-pigs', `${G.pigs.filter(p => !p.dead).length}/3`); s('r-xbow', G.wstock.xbow.length); s('r-cata', G.wstock.cata.length);
     s('c-time', fmtClock(Clock.min)); s('c-period', Clock.period()); s('c-day', Clock.day);
     s('w-num', G.endless ? G.wave : Math.min(G.wave, TOTAL_WAVES)); s('w-total', G.endless ? '∞' : TOTAL_WAVES);
-    const st = this.el('w-state'), ph = Clock.phase, lbl = ph === 'day' ? 'Dia' : ph === 'prep' ? 'Preparação' : G.quiet ? 'Noite' : 'Ataque';
-    if (st.textContent !== lbl) { st.textContent = lbl; st.className = 'badge ' + ph; }
-    let info;
-    const calm = G.quiet;
-    if (ph === 'attack') info = Waves.active ? `Lobos restantes: ${Waves.remaining()}` : (calm ? 'Noite tranquila…' : (Clock.ff ? 'Onda vencida! Amanhecendo…' : '—'));
-    else if (calm) info = `Lobos só a partir da noite ${FIRST_WAVE_NIGHT}`;
-    else info = `Ataque em ${fmtSecs(Clock.untilAttack())} · ${Waves.sizeOf(G.wave)} lobos`;
-    s('w-info', G.paused && G.started && !this.screen ? 'PAUSADO' : info);
+    // barra de cima: só a onda e se está em ataque ou pacífico
+    const st = this.el('w-state'), ataque = Clock.phase === 'attack' && !G.quiet, lbl = ataque ? 'Ataque' : 'Pacífico';
+    if (st.textContent !== lbl) { st.textContent = lbl; st.className = 'badge ' + (ataque ? 'attack' : 'day'); }
   },
   drawSky() {
     const c = this.el('sky'), g = c.getContext('2d'), m = Clock.min, h = m / 60, d = Clock.darkness() / 0.62;
