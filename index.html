@@ -12,13 +12,12 @@
 
   <!-- HUD: canto superior esquerdo (medalhão do porquinho + exército) -->
   <div id="hud-tl">
-    <button id="medal" data-act="panel" data-p="pigs" title="Porquinhos"><img id="medal-img" alt=""></button>
-    <!-- relógio: sol/lua no céu, hora e dia -->
-    <div id="tl-stats" class="pill" title="Relógio da vila">
-      <canvas id="sky" width="64" height="28"></canvas>
-      <div class="clock-txt"><b id="c-time">07:00</b><small>Dia <span id="c-day">1</span> · <span id="c-period">Manhã</span></small></div>
-    </div>
+    <div id="clock-plank" class="parch"><b id="c-time">07:00</b></div>
+    <button id="medal" data-act="avatar" title="Seu avatar (clique para trocar)"><span id="medal-img"></span></button>
+    <canvas id="sky" width="52" height="52" title="Relógio da vila"></canvas>
+    <div id="date-sign" class="parch"><b>Dia <span id="c-day">1</span></b><small id="c-period">Manhã</small></div>
     <button id="btn-village" class="rbtn ic" data-act="panel" data-p="village" title="Vila"><img data-icon="house" alt=""></button>
+    <div id="avatar-pick" class="parch hidden"><b>Seu avatar</b><div class="avatar-grid"></div></div>
   </div>
 
   <!-- HUD: faixa central (vila, recursos, porquinhos/armas e onda) -->
@@ -63,6 +62,8 @@
       <div class="title">The Three Little Pigs</div>
       <div class="subtitle">Os Três Porquinhos · Demo</div>
       <div id="start-pigs"></div>
+      <div class="subtitle">Escolha seu avatar</div>
+      <div class="avatar-grid" id="start-avatars"></div>
       <p class="lead">Prático, Valente e Esperto começam com uma fogueira e um armazém de palha numa clareira da floresta (o mapa muda a cada partida). Dê tarefas e prioridades, corte árvores e quebre pedras (elas acabam!), construa casas, cercas e torres (de gravetos → madeira → pedra), arme as torres com bestas ou catapultas e sobreviva a <b>11 noites</b> de ataques dos lobos, que chegam pelas <b>4 trilhas</b> e só aparecem na névoa quando entram na luz das torres (já na primeira noite! a partir da 6ª chegam os lobos arqueiros e na 11ª o Lobo Alfa). A cada onda vencida, escolha uma carta de melhoria. No <b>Modo Infinito</b> as noites não acabam: cada onda traz mais lobos e mais fortes.</p>
       <div class="row">
         <button class="btn big" data-act="play">Jogar</button>

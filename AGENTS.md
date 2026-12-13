@@ -77,6 +77,7 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 
 ## 7. Histórico (o que mudou e como)
 
+- **v0.80:** canto superior esquerdo refeito (referência do usuário): `#clock-plank` (hora), `#sky` 52x52 redondo desenhado em `UI.drawSky` (aro de madeira, céu por período, sol/lua, nuvens, estrelas), `#date-sign` (dia e período) e o avatar do jogador no `#medal` (`AVATARS`/`avatarHtml`, `localStorage['tlp_avatar']`, escolha na tela inicial ou clicando no avatar). O medalhão não abre mais o menu Porquinhos (use a aba da doca).
 - **v0.79:** menu Porquinhos mostra por porquinho: vida, selo da casa, barras por área (`UI.pigStats`: construção, reparo, coleta, agricultura, combate, velocidade, vida, carga; meio = 100%, cheia = 200%) e as cartas com o efeito. Saíram estado, tarefa atual e velocidade em número (continuam no painel do porquinho selecionado).
 - **v0.78:** `#wavebox` só mostra `Onda n/total` e o selo `Pacífico`/`Ataque` (`UI.updateTop`); `#w-info` (cronômetro, lobos, PAUSADO) removido a pedido do usuário.
 - **v0.77:** UI em pixel art. Molduras 9 partes e texturas em `assets/ui/*.png` (geradas em 2x; fatia = largura da borda), aplicadas com `border-image` no bloco final do `style.css`; `border-radius: 0 !important` global; sem degradê nem sombra borrada. Para mudar uma moldura, gere o PNG de novo com o mesmo tamanho (2b+16 px de arte).

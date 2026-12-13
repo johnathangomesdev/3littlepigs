@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.79 · 13/12/2026';
+const GAME_VERSION = 'v0.80 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.80', d: '13/12/2026', items: [
+    'Relógio novo: janela redonda com o céu da manhã, tarde e noite, placa com a hora e placa com o dia',
+    'Escolha o seu avatar (porquinhos ou lobos) na tela inicial ou clicando nele ao lado do relógio',
+  ] },
   { v: 'v0.79', d: '13/12/2026', items: [
     'Menu Porquinhos: barras de quanto cada um é forte em cada área e as cartas que ele já tem (saiu o que está fazendo)',
   ] },
@@ -1586,6 +1590,19 @@ function artIcon(name) {
 const ICON = {};
 function iconSpr(name) { return sprite('icon|' + name, () => mk(artIcon(name), 7, 7)); }
 function buildIcons() { for (const n in ICON_ART) ICON[n] = iconSpr(n).cv.toDataURL(); }
+// v0.80: avatar do jogador (porquinhos ou lobos), guardado no navegador. Recorte [x, y, w, h] em px da arte
+const AVATARS = [
+  { id: 'pratico' }, { id: 'valente' }, { id: 'esperto' },
+  { id: 'grey', sheet: 28, crop: [8, 3, 19, 19] }, { id: 'archer', sheet: 28, crop: [10, 3, 19, 19] }, { id: 'alpha', sheet: 33, crop: [9, 4, 20, 20] },
+];
+let AVATAR = 'pratico';
+try { const a = localStorage.getItem('tlp_avatar'); if (AVATARS.some(v => v.id === a)) AVATAR = a; } catch (e) { /* sem armazenamento */ }
+function avatarHtml(id, k = 3) {
+  const a = AVATARS.find(v => v.id === id) || AVATARS[0];
+  if (!a.sheet) return `<span class="av" style="width:${20 * k}px;height:${20 * k}px;background:url(${portraitOf(a.id)}) 0 0 / ${20 * k}px ${20 * k}px no-repeat"></span>`;
+  const [x, y, w, h] = a.crop;
+  return `<span class="av" style="width:${w * k}px;height:${h * k}px;background:url(assets/wolves/${a.id}.png) ${-x * k}px ${-y * k}px / auto ${a.sheet * k}px no-repeat"></span>`;
+}
 const PORTRAIT = {};
 function portraitOf(id) {
   if (PORTRAIT[id]) return PORTRAIT[id];
@@ -3982,7 +3999,7 @@ const UI = {
       const b = e.target.closest('[data-act]'); if (!b) return;
       e.preventDefault(); SFX.init(); this.act(b.dataset.act, b.dataset); SFX.play('click');
     });
-    this.ready = true; this.layout();
+    this.ready = true; this.showAvatar(); this.layout();
   },
   layout() {
     // topo: medalhão (esquerda), faixa (centro), velocidade (direita); embaixo: doca de construção
@@ -4003,9 +4020,9 @@ const UI = {
     tl.style.top = below; this.el('speedbox').style.top = below;
     this.el('game-version').style.top = mob ? px(this.el('speedbox').getBoundingClientRect().bottom + 4 * s) : '';   // celular: embaixo dos botões de velocidade
     const rTl = tl.getBoundingClientRect(), dock = this.el('dock'), rD = dock.getBoundingClientRect();
-    const top = Math.max(rTl.bottom, rTb.bottom) + 8 * s, bot = (rD.height ? H - rD.top : 0) + 8 * s;
+    const top = Math.max(rTl.bottom, rTb.bottom) + 8 * s, topR = Math.max(this.el('speedbox').getBoundingClientRect().bottom, rTb.bottom) + 8 * s, bot = (rD.height ? H - rD.top : 0) + 8 * s;
     this.el('toasts').style.top = px(rTl.bottom + 16 * s);   // abaixo do botão da Vila (e da faixa, quando ela desce)
-    this.el('panel-main').style.top = px(top); this.el('panel-main').style.maxHeight = px(Math.max(80, H - top - bot));
+    this.el('panel-main').style.top = px(topR); this.el('panel-main').style.maxHeight = px(Math.max(80, H - topR - bot));
     const sel = this.el('panel-select'), sb = (rD.height ? rD.left : 1e9) > 340 * s ? 8 * s : bot;   // cartões: canto de baixo à esquerda
     sel.style.bottom = px(sb); sel.style.maxHeight = px(Math.max(80, H - top - sb));
     this.el('buildbar').style.bottom = px(bot);
@@ -4016,6 +4033,8 @@ const UI = {
     switch (a) {
       case 'panel': this.openPanel(this.panel === d.p ? null : d.p); break;
       case 'close-panel': this.openPanel(null); break;
+      case 'avatar': this.el('avatar-pick').classList.toggle('hidden'); break;
+      case 'setavatar': AVATAR = d.id; try { localStorage.setItem('tlp_avatar', d.id); } catch (e) { /* sem armazenamento */ } this.showAvatar(); this.el('avatar-pick').classList.add('hidden'); break;
       case 'close-sel': Actions.deselect(); break;
       case 'tab': {
         const pTab = this.panel === 'pigs' || this.panel === 'prio';
@@ -4121,8 +4140,7 @@ const UI = {
     this.render('panel-select', this.selHtml(), 'lastSel');
     this.render('buildbar', this.barHtml(), 'lastBar');
     this.render('dock', this.dockHtml(), 'lastDock');
-    const mp = (G.selected && G.selected.kind === 'pig' ? G.selected : null) || G.pigs.find(p => !p.dead) || G.pigs[0];
-    if (mp && mp.def.id !== this.lastMedal) { this.lastMedal = mp.def.id; this.el('medal-img').src = portraitOf(mp.def.id); }
+    if (AVATAR !== this.lastMedal) this.showAvatar();
     document.querySelectorAll('[data-act=panel]').forEach(b => b.classList.toggle('on', b.dataset.p === this.panel));
     if (this.el('dock').offsetHeight !== this._dockH) { this._dockH = this.el('dock').offsetHeight; this.layout(); }
     document.querySelectorAll('#speedbox [data-act=speed]').forEach(b => b.classList.toggle('on', +b.dataset.v === 0 ? G.paused : (!G.paused && +b.dataset.v === G.speed)));
@@ -4139,17 +4157,39 @@ const UI = {
     const st = this.el('w-state'), ataque = Clock.phase === 'attack' && !G.quiet, lbl = ataque ? 'Ataque' : 'Pacífico';
     if (st.textContent !== lbl) { st.textContent = lbl; st.className = 'badge ' + (ataque ? 'attack' : 'day'); }
   },
+  showAvatar() {
+    this.lastMedal = AVATAR; this.el('medal-img').innerHTML = avatarHtml(AVATAR);
+    document.querySelectorAll('.avatar-grid').forEach(g => { g.innerHTML = AVATARS.map(a => `<button class="slot av-slot ${a.id === AVATAR ? 'on' : ''}" data-act="setavatar" data-id="${a.id}">${avatarHtml(a.id, 2)}</button>`).join(''); });
+  },
+  // janela redonda do céu (52x52 px de arte): aro de madeira, sol/lua no arco, nuvens, estrelas e o mato embaixo
   drawSky() {
     const c = this.el('sky'), g = c.getContext('2d'), m = Clock.min, h = m / 60, d = Clock.darkness() / 0.62;
-    const day = [126, 200, 255], dusk = [240, 140, 90], night = [18, 22, 60];
-    let col; if (h >= 17 && h < 20) col = d < 0.5 ? day.map((v, i) => lerp(v, dusk[i], d * 2)) : dusk.map((v, i) => lerp(v, night[i], (d - 0.5) * 2)); else col = day.map((v, i) => lerp(v, night[i], d));
-    g.fillStyle = `rgb(${col.map(Math.round).join(',')})`; g.fillRect(0, 0, 64, 28);
-    if (d > 0.3) { g.fillStyle = `rgba(255,255,240,${d})`; for (let i = 0; i < 14; i++) { const x = (i * 37) % 64, y = (i * 23) % 20; if ((Math.floor(R.t * 2) + i) % 5) g.fillRect(x, y, 1, 1); } }
+    const mix = (a, b, t) => a.map((v, i) => Math.round(lerp(v, b[i], clamp(t, 0, 1))));
+    const tom = (day, dusk, night) => (h >= 17 && h < 20 ? (d < 0.5 ? mix(day, dusk, d * 2) : mix(dusk, night, (d - 0.5) * 2)) : mix(day, night, d));
+    const bands = [tom([92, 160, 226], [122, 90, 160], [14, 18, 52]), tom([134, 196, 244], [224, 120, 110], [24, 30, 70]), tom([184, 224, 250], [250, 172, 90], [40, 48, 92])];
+    const cloud = tom([255, 255, 255], [255, 214, 170], [86, 96, 140]), css = v => `rgb(${v.join(',')})`;
     const isDay = m >= DAY_START && m < PREP_START, frac = isDay ? (m - DAY_START) / 720 : ((m - PREP_START + 1440) % 1440) / 720;
-    const x = 4 + frac * 56, y = 24 - Math.sin(frac * Math.PI) * 18;
-    if (isDay) { g.fillStyle = '#ffd23f'; g.fillRect(x - 3, y - 3, 6, 6); g.fillStyle = '#fff2a0'; g.fillRect(x - 1, y - 2, 2, 2); }
-    else { g.fillStyle = '#f3efc8'; g.fillRect(x - 3, y - 3, 6, 6); g.fillStyle = `rgb(${col.map(Math.round).join(',')})`; g.fillRect(x, y - 3, 3, 4); }
-    g.fillStyle = '#3f7f33'; g.fillRect(0, 25, 64, 3);
+    const sx = Math.round(10 + frac * 32), sy = Math.round(34 - Math.sin(frac * Math.PI) * 20), drift = Math.floor(R.t * 1.5);
+    const clouds = [[6, 30, 9], [30, 24, 7], [18, 37, 12], [44, 33, 8]];
+    g.clearRect(0, 0, 52, 52);
+    for (let y = 0; y < 52; y++) for (let x = 0; x < 52; x++) {
+      const dx = x - 25.5, dy = y - 25.5, r = Math.hypot(dx, dy);
+      if (r > 26) continue;
+      let col;
+      if (r > 24.6 || (r > 20 && r <= 21.3)) col = '#24151c';
+      else if (r > 21.3) col = dx + dy < -14 ? '#f9a94a' : dx + dy > 14 ? '#7a4a22' : '#b46529';
+      else {
+        col = css(bands[y < 20 ? 0 : y < 31 ? 1 : 2]);
+        if (d > 0.45 && (x * 37 + y * 101) % 89 === 0 && (drift + x) % 7) col = '#fff6c0';
+        const ds = Math.hypot(x - sx, y - sy);
+        if (isDay) { if (ds <= 4.5) col = ds <= 2.5 ? '#fff6c0' : '#ffd23f'; else if (ds <= 5.8) col = css(mix(bands[1], [255, 236, 150], 0.55)); }
+        else if (ds <= 4.5 && Math.hypot(x - sx - 2.5, y - sy + 1.5) > 3.6) col = '#f3efc8';
+        for (const [cx, cy, w] of clouds) { const px = ((cx + drift) % 66) - 8, ex = (x - px) / w, ey = (y - cy) / (w * 0.42); if (ex * ex + ey * ey <= 1 && y <= cy + 1) col = css(y === cy + 1 ? mix(cloud, bands[2], 0.4) : cloud); }
+        const hill = 41 + Math.round(Math.sin(x * 0.35) * 2);
+        if (y >= hill) col = css(tom(y === hill ? [116, 190, 84] : [63, 127, 51], [90, 96, 60], [22, 44, 48]));
+      }
+      g.fillStyle = col; g.fillRect(x, y, 1, 1);
+    }
   },
   costHtml(cost, mult = 1) { return `<span class="cost">${Object.entries(cost).map(([k, v]) => `<span class="${G.res[k] < v * mult ? 'bad' : ''}"><img src="${ICON[k]}" alt="">${v * mult}</span>`).join('')}</span>`; },
   hpBar(frac, cls = '') { const c = cls || (frac > 0.6 ? '' : frac > 0.3 ? 'mid' : 'low'); return `<div class="bar ${c}"><i style="width:${Math.round(clamp(frac, 0, 1) * 100)}%"></i></div>`; },

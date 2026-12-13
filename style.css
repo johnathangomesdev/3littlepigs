@@ -390,3 +390,21 @@ html.narrow #topbar { border-width: 0 0 8px; }
 .sbar::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #fff8ea; }   /* normal = 100% */
 .pig-card .pig-cards { flex-direction: column; align-items: stretch; margin: 0; }
 .pig-card .pig-cards .chip { color: #fff4dc; padding: 0 5px; border-width: 2px; }
+
+/* ---------- v0.80: relógio redondo + avatar ---------- */
+#hud-tl { display: block; width: 224px; height: 172px; pointer-events: none; }
+#hud-tl > * { position: absolute; pointer-events: auto; }
+#clock-plank { left: 0; top: 10px; width: 138px; height: 40px; display: flex; align-items: center; padding-left: 8px; }
+#clock-plank b { font-size: 30px; line-height: 1; color: #7a2a1e; letter-spacing: 1px; }
+#sky { left: 104px; top: 0; width: 104px; height: 104px; z-index: 3; border: 0; image-rendering: pixelated; }
+#medal { left: 26px; top: 56px; width: 74px; height: 74px; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; z-index: 2; }
+.av { display: block; flex: none; image-rendering: pixelated; }
+#date-sign { left: 118px; top: 112px; width: 76px; text-align: center; line-height: 1; color: #7a2a1e; z-index: 2; }
+#date-sign b { display: block; font-size: 20px; }
+#date-sign small { font-size: 15px; color: #8a6440; }
+#date-sign::before, #date-sign::after { content: ''; position: absolute; top: -20px; width: 4px; height: 14px; background: #7a8a9c; border: 1px solid #24150c; }
+#date-sign::before { left: 8px; } #date-sign::after { right: 8px; }
+#btn-village { left: 78px; top: 122px; z-index: 4; }
+#avatar-pick { left: 0; top: 168px; z-index: 30; width: 226px; padding: 4px 6px; text-align: center; color: #3b2414; }
+.avatar-grid { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 4px 0; }
+.av-slot { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; }
