@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.67 · 13/12/2026';
+const GAME_VERSION = 'v0.68 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.68', d: '13/12/2026', items: [
+    'Porquinhos com animação nova: agacham, esticam e piscam de força no golpe das ferramentas; orelhas balançam',
+    'Na caminhada a mão da frente fica maior e a de trás menor; carregando, o peso afunda o corpo e a carga balança',
+  ] },
   { v: 'v0.67', d: '13/12/2026', items: [
     'Lobos novos, em pé e no estilo dos porquinhos: lobo comum, arqueiro e Alfa, com caminhada e ataque animados',
     'O golpe e a flecha saem no quadro certo da animação (a mordida, o dano e o intervalo não mudaram)',
@@ -817,20 +821,87 @@ function pigLayer(id, name) {
   const L = name === 'carry' ? gridDiff(pigFrameGrid(id, 7), pigFrameGrid(id, 0)) : gridDiff(pigFrameGrid(id, 8), pigFrameGrid(id, 5));
   return (PIG_CACHE[k] = L);
 }
+// v0.68: poses montadas em cima da folha, com os 12 princípios: f.sq (1 achata, -1 estica), f.ears (1 caídas, -1 empinadas),
+// f.shut (olhos fechados no esforço). As mãos são peças soltas; no passo, a de trás fica menor e mais alta.
 function pigRows(id, f) {
-  const back = !!f.back, leg = f.leg || 0, b = f.bob || 0;
+  const back = !!f.back, leg = f.leg || 0, b = f.bob || 0, sq = f.sq || 0, carry = f.pose === 'carry', tool = f.tool && !back ? f.tool : null;
   const fi = back ? [4, 5, 4, 6][leg] : leg;
-  const R = pigFrameGrid(id, fi).map(r => r.slice());
+  let R = pigFrameGrid(id, fi).map(r => r.slice());
   const set = (x, y, c) => { if (x >= 0 && x < PIG_FW && y >= 0 && y < PIG_FH) R[y][x] = c; };
-  const put = (L, dy) => { for (const [x, y, c] of L) set(x, y + dy, c); };
-  if (f.pose === 'carry') put(pigLayer(id, back ? 'carryBack' : 'carry'), back ? b + 1 : b);
-  if (f.tool && !back) put(pigToolLayer(id, f.tool, f.tp || 0), b);
+  if (carry) for (const [x, y, c] of pigLayer(id, back ? 'carryBack' : 'carry')) set(x, y + (back ? b + 1 : b), c);
+  else pigStripHands(R, b);
+  if (f.ears) for (const x0 of [0, 14]) {                                   // orelhas com atraso
+    const cut = [];
+    for (let y = 4 + b; y <= 8 + b; y++) cut.push(R[y].slice(x0, x0 + 4));
+    for (let y = 4 + b; y <= 8 + b; y++) for (let x = x0; x < x0 + 4; x++) R[y][x] = '.';
+    cut.forEach((row, j) => row.forEach((c, i) => { if (c !== '.') set(x0 + i, 4 + b + j + f.ears, c); }));
+  }
+  if (sq > 0) { R.splice(14 + b, 1); R.unshift(Array(PIG_FW).fill('.')); }   // achata: tira uma linha do corpo
+  if (sq < 0) { R.splice(14 + b, 0, R[14 + b].slice()); R.shift(); }         // estica: repete uma linha
+  const dy = b + sq;
   if (!back) {
-    if (f.blink) { set(6, 9 + b, 'g'); set(11, 9 + b, 'g'); }
-    if (f.hurt) { set(8, 12 + b, 'X'); set(9, 12 + b, 'X'); }
-    if (f.inj) { set(12, 8 + b, 'W'); set(13, 8 + b, 'Y'); set(13, 9 + b, 'W'); }      // curativo na testa
-  } else if (f.inj) for (let x = 4; x <= 13; x++) set(x, 9 + b, 'W');                 // atadura em volta da cabeça
+    if (f.shut) for (const x of [5, 6, 11, 12]) set(x, 9 + dy, 'g');
+    else if (f.blink) { set(6, 9 + dy, 'g'); set(11, 9 + dy, 'g'); }
+    if (f.hurt) { set(8, 12 + dy, 'X'); set(9, 12 + dy, 'X'); }
+    if (f.inj) { set(12, 8 + dy, 'W'); set(13, 8 + dy, 'Y'); set(13, 9 + dy, 'W'); }      // curativo na testa
+  } else if (f.inj) for (let x = 4; x <= 13; x++) set(x, 9 + dy, 'W');                 // atadura em volta da cabeça
+  if (!carry) {
+    // passo: o pé levantado fica atrás, então a mão do mesmo lado vem à frente (inteira) e a outra recua (menor e mais alta)
+    const lh = f.lh || 0;
+    pigHand(R, 3, 14 + dy + lh, leg === 3 && !tool);
+    if (tool) for (const [x, y, c] of pigToolStamp(id, tool, f.tp || 0)) set(x, y + dy, c);
+    else pigHand(R, 13, 14 + dy, leg === 1, true);
+  }
+  pigClose(R, dy);
+  if (f.streak) for (const [x, y] of [[19, 9], [20, 10], [21, 11], [21, 13]]) if (R[y + dy] && R[y + dy][x] === '.') R[y + dy][x] = 'r';
   return R;
+}
+// tira as mãos da folha e fecha o contorno do tronco no lugar
+function pigStripHands(R, b) {
+  for (const [hx, edge, side] of [[[2, 3], 4, 3], [[14, 15], 13, 14]]) {
+    for (const y of [14, 15]) { for (const x of hx) R[y + b][x] = '.'; R[y + b][edge] = 'a'; }
+    R[13 + b][side] = '.'; R[16 + b][side] = '.'; R[16 + b][edge] = '.';
+  }
+}
+// mão: 2x2 (4 pixels); `far` = mão de trás, só 2 pixels e uma linha mais alta
+function pigHand(R, x, y, far, right) {
+  const cells = far ? [[0, -1, 'f'], [1, -1, 'f']] : [[0, 0, 'f'], [1, 0, 'f'], [0, 1, right ? 'h' : 'f'], [1, 1, right ? 'f' : 'h']];
+  for (const [i, j, c] of cells) R[y + j][x + i] = c;
+  for (const [i, j] of cells) for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const row = R[y + j + v]; if (row && row[x + i + u] === '.') row[x + i + u] = 'a';
+  }
+}
+// mão direita + ferramenta no tempo tp, como estão na folha
+function pigToolStamp(id, tool, tp) {
+  const k = `stamp|${id}|${tool}|${tp}`; if (PIG_CACHE[k]) return PIG_CACHE[k];
+  const full = pigFrameGrid(id, 0).map(r => r.slice()), bare = pigFrameGrid(id, 0).map(r => r.slice());
+  for (const [x, y, c] of pigToolLayer(id, tool, tp)) full[y][x] = c;
+  pigStripHands(bare, 0);
+  return (PIG_CACHE[k] = gridDiff(full, bare).filter(([x, , c]) => x >= 13 && c !== '.'));
+}
+// contorno sempre fechado: nenhum pixel colorido encosta no vazio
+function pigClose(R, dy) {
+  const edge = [];
+  for (let y = 0; y < PIG_FH; y++) for (let x = 0; x < PIG_FW; x++) {
+    if (R[y][x] !== '.' || (y <= 3 + dy && x >= 4 && x <= 13)) continue;   // o topo do chapéu fica como foi desenhado
+    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) => { const c = R[y + v] && R[y + v][x + u]; return c && c !== '.' && c !== 'a' && c !== 'J'; })) edge.push([x, y]);
+  }
+  for (const [x, y] of edge) R[y][x] = 'a';
+}
+// golpe de ferramenta: antecipa agachando, estica no alto, desce rápido, achata no impacto (olhos fechados) e volta
+const PIG_SWING = [
+  { ms: 90,  tp: 1, sq: 1,  ears: 1 },
+  { ms: 200, tp: 0, sq: -1, ears: -1, lh: -1 },
+  { ms: 50,  tp: 1, streak: 1 },
+  { ms: 130, tp: 2, sq: 1,  ears: -1, shut: 1 },
+  { ms: 100, tp: 2, sq: 1,  ears: 1,  shut: 1 },
+  { ms: 130, tp: 1 },
+];
+const PIG_WATER = [{ ms: 260, tp: 1 }, { ms: 110, tp: 1, sq: 1, ears: 1 }, { ms: 420, tp: 2, ears: 1, shut: 1 }, { ms: 130, tp: 1, sq: -1, ears: -1 }];
+function pigStep(seq, t) {
+  let ms = (t * 1000) % seq.reduce((a, s) => a + s.ms, 0);
+  for (const s of seq) { ms -= s.ms; if (ms < 0) return s; }
+  return seq[0];
 }
 function artPig(id, f) {
   const A = new PixelArt(PIG_FW, PIG_FH), R = pigRows(id, f), fl = !!f.flash;
@@ -841,7 +912,7 @@ function artPig(id, f) {
   return A;
 }
 function pigSprite(id, f) {
-  return sprite(`pig|${id}|${f.leg}|${f.bob}|${f.pose}|${f.tool}|${f.tp}|${f.blink}|${f.inj}|${f.flash}|${f.hurt}|${f.back ? 1 : 0}`,
+  return sprite(`pig|${id}|${f.sq}|${f.ears}|${f.shut}|${f.lh}|${f.streak}|${f.leg}|${f.bob}|${f.pose}|${f.tool}|${f.tp}|${f.blink}|${f.inj}|${f.flash}|${f.hurt}|${f.back ? 1 : 0}`,
     () => mk(artPig(id, f), 9, 17, null, false));
 }
 
@@ -3614,18 +3685,26 @@ const R = {
     g.fillStyle = '#ff7a1a'; g.fillRect(t.x - 4, t.y - 38 + f * 0.5, 8, 10); g.fillStyle = '#ffd23f'; g.fillRect(t.x - 2, t.y - 35 + f * 0.5, 4, 6); g.fillStyle = '#fff6c0'; g.fillRect(t.x - 1, t.y - 32, 2, 3);
   },
   pigFrame(p) {
-    const moving = p.movingT > 0, f = { leg: 0, bob: 0, pose: 'stand', tool: null, tp: 0, blink: p.blinkT < 0 ? 1 : 0, inj: p.hp < p.maxHp * 0.5 ? 1 : 0, flash: p.hurtT > 0.18 ? 1 : 0, hurt: p.hurtT > 0 ? 1 : 0 };
-    if (moving) { f.leg = Math.floor(p.walkT * 9) % 4; f.bob = (f.leg % 2) ? -1 : 0; if (p.carry.amount > 0 && !p.cart) f.pose = 'carry'; if (p.back) f.back = 1; }
-    const SW = [0, 0, 1, 2, 2, 1], swing = SW[Math.floor(p.animT * 8) % 6];
-    const j = p.job;
+    const moving = p.movingT > 0, f = { leg: 0, bob: 0, sq: 0, ears: 0, shut: 0, lh: 0, streak: 0, load: 0, pose: 'stand', tool: null, tp: 0, blink: p.blinkT < 0 ? 1 : 0, inj: p.hp < p.maxHp * 0.5 ? 1 : 0, flash: p.hurtT > 0.18 ? 1 : 0, hurt: p.hurtT > 0 ? 1 : 0 };
+    if (moving) {
+      f.leg = Math.floor(p.walkT * 9) % 4; f.bob = (f.leg % 2) ? -1 : 0; if (p.back) f.back = 1;
+      f.sq = f.leg === 2 ? 1 : 0; f.ears = f.leg === 1 ? 1 : f.leg === 3 ? -1 : 0;
+      if (p.carry.amount > 0 && !p.cart) {   // peso: orelhas caídas, careta no afundar e a carga chega um quadro atrasada
+        f.pose = 'carry'; f.ears = 1; f.shut = f.leg === 2 ? 1 : 0; f.load = [-1, 0, -1, 1][f.leg] * ART;
+      }
+    }
+    const j = p.job, act = seq => { const s = pigStep(seq, p.animT); for (const k in s) if (k !== 'ms') f[k] = s[k]; };
     if (!moving) {
-      if (p.state === 'BUILDING' || p.state === 'REPAIRING') { f.tool = 'hammer'; f.tp = swing; }
+      if (p.state === 'BUILDING' || p.state === 'REPAIRING') { f.tool = 'hammer'; act(PIG_SWING); }
       else if (p.state === 'GATHERING' && j) {
-        if (j.type === 'wood') { f.tool = 'axe'; f.tp = swing; } else if (j.type === 'stone') { f.tool = 'pick'; f.tp = swing; }
-        else if (j.type === 'farm') { if (j.action === 'water') { f.tool = 'can'; f.tp = 1; } else { f.tool = 'hoe'; f.tp = swing; } }
+        if (j.type === 'wood') { f.tool = 'axe'; act(PIG_SWING); } else if (j.type === 'stone') { f.tool = 'pick'; act(PIG_SWING); }
+        else if (j.type === 'farm') { if (j.action === 'water') { f.tool = 'can'; act(PIG_WATER); } else { f.tool = 'hoe'; act(PIG_SWING); } }
       }
       else if (p.onTower) { f.tool = null; }
-      else if (p.state === 'ATTACKING' || p.state === 'DEFENDING') { f.tool = 'club'; f.tp = p.attackFx > 0.18 ? 0 : (p.attackFx > 0 ? 2 : 1); }
+      else if (p.state === 'ATTACKING' || p.state === 'DEFENDING') {   // porrete: levanta, desce, achata no golpe
+        f.tool = 'club'; const s = PIG_SWING[p.attackFx > 0.2 ? 1 : p.attackFx > 0.16 ? 2 : p.attackFx > 0.04 ? 3 : p.attackFx > 0 ? 4 : 5];
+        for (const k in s) if (k !== 'ms') f[k] = s[k];
+      }
     } else if (j && j.type === 'guard') { f.tool = 'club'; f.tp = 1; }
     return f;
   },
@@ -3635,10 +3714,12 @@ const R = {
     drawSpr(g, pigSprite(p.def.id, f), x, y, p.dir < 0);
     if (p.cart) this.drawCart(x + (p.dir < 0 ? -32 : 32), y, p.dir < 0 ? -1 : 1, p.carry.amount > 0 ? p.carry.type : null, p.movingT > 0 ? p.walkT : 0);
     if (p.carry.amount > 0 && p.carry.type && !p.cart) {   // com carrinho de mão a carga vai na caçamba, não na cabeça
+      g.save(); g.translate(0, f.load);
       const t = p.carry.type;
       if (t === 'wood' || t === 'stone') drawSpr(g, sprite(`pile|${t}|1|0`, () => t === 'wood' ? mk(artGroundLogs(1, 0), 9, 11) : mk(artGroundStones(1, 0), 8, 9)), x, y - 32, p.dir < 0);
       else if (t === 'straw' && imgReady('sheaf')) drawSpr(g, sprite('sheaf', () => ({ cv: PROP_IMG.sheaf, ax: PROP_IMG.sheaf.naturalWidth / 2, ay: PROP_IMG.sheaf.naturalHeight - 1 })), x, y - 30, p.dir < 0);   // colheita do trigo: feixe de palha
       else drawSpr(g, iconSpr(t), x, y - 40, false, 1.2);
+      g.restore();
     }
     if (p.job && p.job.type === 'camp' && p.state === 'SLEEPING') { g.fillStyle = '#e8f0ff'; g.font = 'bold 10px Trebuchet MS'; const k = (this.t * 0.8 + p.id * 0.3) % 1; g.globalAlpha = 1 - k; g.fillText('z', x + 8 + k * 6, y - 30 - k * 14); g.globalAlpha = 1; }
   },
