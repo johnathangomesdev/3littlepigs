@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.85 · 13/12/2026';
+const GAME_VERSION = 'v0.86 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.86', d: '13/12/2026', items: [
+    'Fogueira quadrada, no mesmo grid das outras construções (também o lampião e o farol assentam na base do terreno)',
+  ] },
   { v: 'v0.85', d: '13/12/2026', items: ['Republicação: o endereço do jogo estava abrindo em branco'] },
   { v: 'v0.84', d: '13/12/2026', items: [
     'Hora e avatar pendurados por correntes em hastes de ferro que saem do relógio',
@@ -1409,24 +1412,23 @@ function artStorageSmall(dmg = 0) {
 }
 // ---------- Acampamento: fogueira e pilhas de madeira/pedra ----------
 function artCampfire(fr, big) {
-  const A = new PixelArt(30, 28), cx = 15, base = 20, h = big ? 18 : 13, wob = [0, 1, -1][fr];
-  A.ell(cx, 22, 11, 4.5, '#2a1a14'); A.ell(cx, 22, 7, 2.6, '#4a2217');                       // cinza no chão
-  const stones = [];
-  for (let i = 0; i < 10; i++) { const a = (i + 0.5) / 10 * Math.PI * 2; stones.push([Math.round(cx + Math.cos(a) * 11.5) - 2, Math.round(22 + Math.sin(a) * 4) - 2, Math.sin(a)]); }
-  const stone = ([x, y]) => { A.rect(x + 1, y, 3, 1, '#d4d4d7'); A.rect(x, y + 1, 5, 2, '#a1a2ab'); A.rect(x + 1, y + 1, 2, 1, '#d4d4d7'); A.rect(x, y + 3, 5, 1, '#575a66'); A.p(x + 4, y + 2, '#787b88'); };
-  for (const s of stones) if (s[2] < 0) stone(s);
-  A.line(7, 23, 17, 17, '#934b1e', 3); A.line(23, 23, 13, 17, '#4a2217', 3); A.line(8, 22, 16, 17, '#f9a94a'); A.line(21, 22, 14, 18, '#934b1e');   // lenha cruzada
-  A.rect(6, 22, 2, 2, '#fbc66f'); A.rect(22, 22, 2, 2, '#fbc66f');
-  const tongue = (mx, th, w, sway) => { for (let y = base - th; y <= base; y++) {            // chama: vermelho, laranja, amarelo e miolo
-    const t = (y - (base - th)) / th, hw = (0.5 + w * Math.pow(t, 0.7)) * (t > 0.85 ? 0.85 : 1), x = mx + sway * (1 - t);
-    A.rect(Math.round(x - hw), y, Math.max(1, Math.round(hw * 2)), 1, '#e8481c');
-    if (t > 0.2) A.rect(Math.round(x - hw * 0.72), y, Math.max(1, Math.round(hw * 1.44)), 1, '#ff7a1a');
-    if (t > 0.45) A.rect(Math.round(x - hw * 0.45), y, Math.max(1, Math.round(hw * 0.9)), 1, '#ffd23f');
-    if (t > 0.7) A.rect(Math.round(x - hw * 0.2), y, Math.max(1, Math.round(hw * 0.4)), 1, '#fff6c0');
+  const A = new PixelArt(30, 40), cx = 15, base = 32, h = big ? 19 : 14, wob = [0, 1, -1][fr];
+  A.rect(5, 19, 20, 16, '#4a2217'); A.rect(7, 21, 16, 12, '#2a1a14');                              // cinza quadrada no chão
+  const stone = (x, y) => { A.rect(x, y, 5, 4, '#a1a2ab'); A.rect(x, y, 5, 1, '#d4d4d7'); A.rect(x, y + 3, 5, 1, '#575a66'); A.rect(x + 4, y + 1, 1, 2, '#787b88'); };
+  for (let x = 0; x < 30; x += 6) stone(x, 15);                                  // pedras soltas em quadrado: trás
+  for (let y = 21; y < 33; y += 6) { stone(0, y); stone(24, y); }                                   // laterais
+  A.line(7, 33, 20, 27, '#934b1e', 3); A.line(22, 33, 9, 27, '#4a2217', 3); A.line(8, 32, 19, 27, '#f9a94a'); A.line(21, 32, 12, 28, '#934b1e');   // lenha cruzada
+  A.rect(6, 32, 2, 2, '#fbc66f'); A.rect(21, 32, 2, 2, '#fbc66f');
+  const tongue = (mx, th, w, sway) => { for (let y = base - th; y <= base; y++) {                    // chama em degraus
+    const t = (y - (base - th)) / th, hw = Math.max(1, Math.round(w * Math.min(1, 0.25 + t))), x = mx + Math.round(sway * (1 - t));
+    A.rect(x - hw, y, hw * 2, 1, '#e8481c');
+    if (t > 0.2) A.rect(x - Math.max(1, hw - 1), y, Math.max(2, (hw - 1) * 2), 1, '#ff7a1a');
+    if (t > 0.45) A.rect(x - Math.max(1, hw - 2), y, Math.max(2, (hw - 2) * 2), 1, '#ffd23f');
+    if (t > 0.7) A.rect(x - 1, y, 2, 1, '#fff6c0');
   } };
-  tongue(cx - 4, Math.round(h * 0.55) + wob, 2.6, -wob - 1); tongue(cx + 4, Math.round(h * 0.6) - wob, 2.6, wob + 1); tongue(cx, h, 5, wob * 1.5);
+  tongue(cx - 5, Math.round(h * 0.55) + wob, 3, -wob - 1); tongue(cx + 5, Math.round(h * 0.6) - wob, 3, wob + 1); tongue(cx, h, 5, wob * 1.5);
   A.p(cx + wob * 2 - 5, base - h + 4, '#ffb43f'); A.p(cx - wob * 2 + 5, base - h + 2, '#ffd23f'); A.p(cx + wob, base - h - 2, '#ff7a1a');   // fagulhas
-  for (const s of stones) if (s[2] >= 0) stone(s);
+  for (let x = 0; x < 30; x += 6) stone(x, 35);                                                     // fileira da frente
   return A;
 }
 // fogueira do centro: 3 níveis. light = luz; fog/k = névoa que abre; see = raio em que os lobos aparecem à noite
@@ -3583,7 +3585,7 @@ const R = {
     for (const w of G.wolves) if (wolfSeen(w)) L.push([w.y + 8, 3, w]);
     for (const gr of G.graves) L.push([gr.y + 6, 4, gr]);
     for (const t of G.torches) L.push([t.y, 5, t]);
-    if (G.camp) L.push([G.camp.cy + 10, 6, G.camp]);
+    if (G.camp) L.push([G.camp.bottom - 6, 6, G.camp]);
     L.sort((p, q) => p[0] - q[0]);
     this.drawCastShadows(L);
     for (const [, k, e] of L) {
@@ -3787,18 +3789,18 @@ const R = {
   // Fogueira do acampamento (não guarda nada: o estoque fica no armazém)
   drawCamp(c) {
     const g = this.g, x = c.cx, y = c.cy + 6;
-    g.fillStyle = 'rgba(60,40,20,.35)'; g.beginPath(); g.ellipse(x, y + 2, 30, 12, 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(60,40,20,.35)'; g.fillRect(c.tx * TILE + 2, c.bottom - 4, c.w * TILE - 4, 7);
     const big = Clock.darkness() > 0.35 ? 1 : 0, fr = Math.floor(this.t * 8) % 3, lv = c.lv || 0;
-    if (lv === 0) drawSpr(g, sprite(`fire|${fr}|${big}`, () => mk(artCampfire(fr, big), 15, 26, '#23171a')), x, y + 10);
+    if (lv === 0) drawSpr(g, sprite(`fire|${fr}|${big}`, () => mk(artCampfire(fr, big), 15, 41, '#23171a')), x, c.bottom);
     else if (lv === 1 && imgReady('lamp')) {                     // v0.76: torre-lampião do agent-sprite-forge, com o vidro tremeluzindo
-      drawSpr(g, sprite('lamp', () => ({ cv: PROP_IMG.lamp, ax: PROP_IMG.lamp.naturalWidth / 2, ay: PROP_IMG.lamp.naturalHeight - 1 })), x, y + 10);
-      g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,190,80,${0.1 + 0.08 * fr})`; g.beginPath(); g.ellipse(x, y + 10 - CAMP_TIERS[1].glow, 13, 10, 0, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';
+      drawSpr(g, sprite('lamp', () => ({ cv: PROP_IMG.lamp, ax: PROP_IMG.lamp.naturalWidth / 2, ay: PROP_IMG.lamp.naturalHeight - 1 })), x, c.bottom);
+      g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,190,80,${0.1 + 0.08 * fr})`; g.beginPath(); g.ellipse(x, c.bottom - CAMP_TIERS[1].glow, 13, 10, 0, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';
     } else if (lv === 2 && imgReady('lighthouse')) {             // v0.82: farol do agent-sprite-forge, lâmpada pulsando
-      drawSpr(g, sprite('lighthouse', () => ({ cv: PROP_IMG.lighthouse, ax: PROP_IMG.lighthouse.naturalWidth / 2, ay: PROP_IMG.lighthouse.naturalHeight - 1 })), x, y + 10);
-      g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,220,120,${0.1 + 0.08 * fr})`; g.beginPath(); g.ellipse(x, y + 10 - CAMP_TIERS[2].glow, 14, 12, 0, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';
+      drawSpr(g, sprite('lighthouse', () => ({ cv: PROP_IMG.lighthouse, ax: PROP_IMG.lighthouse.naturalWidth / 2, ay: PROP_IMG.lighthouse.naturalHeight - 1 })), x, c.bottom);
+      g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,220,120,${0.1 + 0.08 * fr})`; g.beginPath(); g.ellipse(x, c.bottom - CAMP_TIERS[2].glow, 14, 12, 0, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';
     }
-    if (c.upg) this.bar(c.cx, y - (lv ? CAMP_TIERS[lv].top || CAMP_TIERS[lv].hit : 44), 54, c.upg.progress / c.upg.def.work, '#9aa3ad');
-    if (lv === 0 && chance(0.15)) G.particles.push({ x: x + rnd(-4, 4), y: y + 6 - (big ? 34 : 24), vx: rnd(-6, 6), vy: -30, life: 0.8, max: 0.8, c: '#ffb43f', s: 2, g: -5 });
+    if (c.upg) this.bar(c.cx, c.bottom - (lv ? CAMP_TIERS[lv].top || CAMP_TIERS[lv].hit : 52), 54, c.upg.progress / c.upg.def.work, '#9aa3ad');
+    if (lv === 0 && chance(0.15)) G.particles.push({ x: x + rnd(-4, 4), y: c.bottom - (big ? 52 : 42), vx: rnd(-6, 6), vy: -30, life: 0.8, max: 0.8, c: '#ffb43f', s: 2, g: -5 });
   },
   drawTorch(t) {
     const g = this.g; if (t.house && t.house.ruined) return;
@@ -3905,7 +3907,7 @@ const R = {
       g.fillStyle = gr; g.fillRect(sx - r, sy - r, r * 2, r * 2);
     }
     if (G.camp && G.camp.lv === 2 && d > 0.15) {
-      const s = this.w2s(G.camp.cx, G.camp.cy + 16 - CAMP_TIERS[2].glow), sx = s.x * this.dpr, sy = s.y * this.dpr, len = 300 * z, a0 = this.t * 0.9;
+      const s = this.w2s(G.camp.cx, G.camp.bottom - CAMP_TIERS[2].glow), sx = s.x * this.dpr, sy = s.y * this.dpr, len = 300 * z, a0 = this.t * 0.9;
       const gr = g.createRadialGradient(sx, sy, 0, sx, sy, len); gr.addColorStop(0, `rgba(255,236,160,${0.34 * d / 0.62})`); gr.addColorStop(1, 'rgba(255,236,160,0)');
       g.fillStyle = gr;
       for (const a of [a0, a0 + Math.PI]) { g.beginPath(); g.moveTo(sx, sy); g.arc(sx, sy, len, a - 0.16, a + 0.16); g.closePath(); g.fill(); }
@@ -3922,7 +3924,7 @@ const R = {
     if (G.camp) {
       const T = campTier();
       out.push({ x: G.camp.cx, y: G.camp.cy - 4, r: T.light, a: 0.95, warm: true, camp: true, fog: T.fog, k: T.k });
-      if (T.glow) out.push({ x: G.camp.cx, y: G.camp.cy + 16 - T.glow, r: 70, a: 0.9, warm: true });   // a própria lâmpada
+      if (T.glow) out.push({ x: G.camp.cx, y: G.camp.bottom - T.glow, r: 70, a: 0.9, warm: true });   // a própria lâmpada
     }
     for (const p of G.projectiles) out.push({ x: p.x, y: p.y, r: 30, a: 0.7 });
     for (const p of G.pigs) if (!p.dead && !p.inHouse && !p.onTower) out.push({ x: p.x, y: p.y - 10, r: 45, a: 0.45 });
@@ -3939,7 +3941,7 @@ const R = {
       g.strokeStyle = '#ffd55a'; g.lineWidth = 2; g.strokeRect(sel.tx * TILE + 1, sel.ty * TILE + 1, sel.w * TILE - 2, sel.h * TILE - 2);
       if (sel.type === 'tower') { g.strokeStyle = 'rgba(255,213,90,.5)'; g.setLineDash([6, 6]); g.beginPath(); g.arc(sel.cx, sel.cy, towerRange(sel), 0, 7); g.stroke(); g.setLineDash([]); }
     } else if (sel && sel.kind === 'wolf' && !sel.dead) { g.strokeStyle = '#ff6b6b'; g.lineWidth = 2; g.beginPath(); g.ellipse(sel.x, sel.y + 9, 22, 7, 0, 0, 7); g.stroke(); }
-    else if (sel && sel.kind === 'camp') { g.strokeStyle = '#ffd55a'; g.lineWidth = 2; g.beginPath(); g.ellipse(sel.cx, sel.cy + 8, 34, 14, 0, 0, 7); g.stroke(); }
+    else if (sel && sel.kind === 'camp') { g.strokeStyle = '#ffd55a'; g.lineWidth = 2; g.strokeRect(sel.tx * TILE - 1, sel.ty * TILE - 1, sel.w * TILE + 2, sel.h * TILE + 2); }
     else if (sel && (sel.kind === 'tree' || sel.kind === 'rock')) { g.strokeStyle = '#ffd55a'; g.lineWidth = 2; g.strokeRect(sel.tx * TILE + 1, sel.ty * TILE + 1, TILE - 2, TILE - 2); }
     for (const n of G.nodes) if (n.cut && n.amount > 0) drawSpr(g, iconSpr(n.kind === 'tree' ? 'axe' : 'pick'), n.cx, n.ty * TILE - (n.kind === 'tree' ? 30 : 2), false, 1.1);   // marcada para cortar/quebrar
     // barras de vida
