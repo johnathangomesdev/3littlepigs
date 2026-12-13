@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.68 · 13/12/2026';
+const GAME_VERSION = 'v0.69 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.69', d: '13/12/2026', items: [
+    'Lobos com focinho mais comprido e as presas nos cantos',
+    'Lobos subindo o mapa agora aparecem de costas, com rabo',
+  ] },
   { v: 'v0.68', d: '13/12/2026', items: [
     'Porquinhos com animação nova: agacham, esticam e piscam de força no golpe das ferramentas; orelhas balançam',
     'Na caminhada a mão da frente fica maior e a de trás menor; carregando, o peso afunda o corpo e a carga balança',
@@ -958,7 +962,7 @@ function artWolf(P, f) {
   }
   return A;
 }
-// v0.67: lobos em PNG (assets/wolves). Folha: quadro 0 parado, depois o ataque, o parado de novo e 4 passos.
+// v0.67: lobos em PNG (assets/wolves). Folha: quadro 0 parado, depois o ataque, o parado de novo, 4 passos e 4 passos de costas.
 // ms = duração dos quadros 1.. do ataque; hit = posição em ms do quadro do impacto; rows = altura do lobo na arte.
 const WOLF_SHEET = {
   grey:   { w: 35, h: 28, ax: 17.5, rows: 21, hit: 3, ms: [130, 260, 60, 120, 160, 90] },
@@ -968,7 +972,7 @@ const WOLF_SHEET = {
 for (const k in WOLF_SHEET) { const im = new Image(); im.src = 'assets/wolves/' + k + '.png'; PROP_IMG['wolf_' + k] = im; }
 // quadro do lobo: o golpe começa antes (pelo tempo que falta, atkT) para o impacto cair junto com o dano
 function wolfFrame(w, S) {
-  if (w.movingT > 0) return S.ms.length + 2 + Math.floor(w.walkT / 0.15) % 4;
+  if (w.movingT > 0) return S.ms.length + 2 + Math.floor(w.walkT / 0.15) % 4 + (w.back ? 4 : 0);   // 4 passos de frente, 4 de costas
   const pre = S.ms.slice(0, S.hit).reduce((a, b) => a + b, 0) / 1000, post = S.ms.slice(S.hit).reduce((a, b) => a + b, 0) / 1000;
   let t = w.sinceHit < post ? pre + w.sinceHit : w.state === 'ATTACKING' && w.target && w.atkT < pre ? pre - Math.max(0, w.atkT) : -1;
   if (t < 0) return 0;
@@ -2472,7 +2476,7 @@ class Wolf {
     this.hurtT = Math.max(0, this.hurtT - dt); this.atkAnim = Math.max(0, this.atkAnim - dt); this.sinceHit += dt; this.atkT -= dt; this.movingT -= dt;
     if (this.flee) {                                // amanheceu: foge para a floresta e some
       this.fleeT += dt; const a = Math.atan2(this.y - 22 * TILE, this.x - 32 * TILE);
-      this.x += Math.cos(a) * this.speed * 1.4 * dt; this.y += Math.sin(a) * this.speed * 1.4 * dt; this.dir = Math.cos(a) < 0 ? -1 : 1;
+      this.x += Math.cos(a) * this.speed * 1.4 * dt; this.y += Math.sin(a) * this.speed * 1.4 * dt; this.dir = Math.cos(a) < 0 ? -1 : 1; this.back = Math.sin(a) < -Math.abs(Math.cos(a)) * 0.6;
       this.movingT = 0.08; this.walkT += dt; if (this.fleeT > 2.2) { this.dead = true; this.deadT = 99; }
       return;
     }
@@ -2529,7 +2533,7 @@ class Wolf {
     for (const da of [0, 0.6, -0.6, 1.2, -1.2]) {
       const nx = this.x + Math.cos(a + da) * sp, ny = this.y + Math.sin(a + da) * sp, tx = Math.floor(nx / TILE), ty = Math.floor(ny / TILE);
       if (tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H || wolfCost(tx, ty) !== 1) continue;
-      this.x = nx; this.y = ny; this.dir = px < this.x ? -1 : 1; this.movingT = 0.08; this.walkT += dt; this.path = []; this.state = 'HUNTING'; return true;
+      this.back = ny - this.y < -Math.abs(nx - this.x) * 0.6; this.x = nx; this.y = ny; this.dir = px < this.x ? -1 : 1; this.movingT = 0.08; this.walkT += dt; this.path = []; this.state = 'HUNTING'; return true;
     }
     return false;
   }
@@ -2548,6 +2552,7 @@ class Wolf {
     }
     const wx = tc(tx), wy = tc(ty), dx = wx - this.x, dy = wy - this.y, d = Math.hypot(dx, dy), sp = this.speed * dt;
     if (Math.abs(dx) > 0.5) this.dir = dx > 0 ? 1 : -1;
+    if (d > 0.5) this.back = dy < -Math.abs(dx) * 0.6;
     this.movingT = 0.08; this.walkT += dt;
     if (d <= sp) { this.x = wx; this.y = wy; this.path.shift(); } else { this.x += dx / d * sp; this.y += dy / d * sp; }
   }
