@@ -376,3 +376,17 @@ html.narrow #topbar { border-width: 0 0 8px; }
 
 #wavebox .wave-n { font-size: 18px; }
 #w-state { font-size: 16px; margin-left: 6px; }
+
+/* menu Porquinhos: áreas em barras + cartas */
+.pig-card.stats { flex-direction: column; align-items: stretch; gap: 4px; }
+.pig-top { display: flex; gap: 8px; align-items: center; }
+.pig-top .info { flex: 1; min-width: 0; }
+.pig-stats { display: grid; grid-template-columns: max-content 1fr 46px; gap: 2px 8px; align-items: center; font-size: 15px; line-height: 1; }
+.pig-stats em { font-style: normal; text-align: right; color: #8a6440; }
+.pig-stats em.up { color: #3f7a26; } .pig-stats em.down { color: #b3262a; }
+.sbar { position: relative; height: 10px; background: #3b2414; border: 2px solid #24150c; }
+.sbar i { display: block; height: 100%; background: #c9a679; box-shadow: inset 0 2px 0 rgba(255,255,255,.4); }
+.sbar.up i { background: #6fcf4a; } .sbar.down i { background: #e0473a; }
+.sbar::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #fff8ea; }   /* normal = 100% */
+.pig-card .pig-cards { flex-direction: column; align-items: stretch; margin: 0; }
+.pig-card .pig-cards .chip { color: #fff4dc; padding: 0 5px; border-width: 2px; }

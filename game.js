@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.78 · 13/12/2026';
+const GAME_VERSION = 'v0.79 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.79', d: '13/12/2026', items: [
+    'Menu Porquinhos: barras de quanto cada um é forte em cada área e as cartas que ele já tem (saiu o que está fazendo)',
+  ] },
   { v: 'v0.78', d: '13/12/2026', items: [
     'Barra de cima: só o contador de ondas e o aviso Pacífico ou Ataque (saíram o cronômetro e a contagem de lobos)',
   ] },
@@ -4155,14 +4158,22 @@ const UI = {
     return `<div class="prio-row"><img src="${ICON[TASKS[task].icon]}" alt=""><span>${TASKS[task].label}${TASKS[task].night ? ' <small class="muted">(noite também)</small>' : ''}</span><div class="seg">${
       [0, 1, 2, 3].map(k => `<button class="seg-b p${k} ${v === k ? 'on' : ''}" data-act="prio" data-id="${p.id}" data-task="${task}" data-v="${k}" title="${PRIO[k].label}">${PRIO[k].short}</button>`).join('')}</div></div>`;
   },
+  // barra de cada área: a marca do meio é o porquinho normal (100%); cheia = o dobro
+  pigStats(p) {
+    const areas = [['Construção', p.tr('build')], ['Reparo', p.tr('repair')], ['Coleta', p.tr('gather')], ['Agricultura', p.tr('farm')], ['Combate', p.tr('combat')],
+      ['Velocidade', p.speed * (p.bon.speed || 1) * homeMult(p) / 74], ['Vida', p.maxHp / 100], ['Carga', p.carryCap / CARRY_CAP]];
+    return `<div class="pig-stats">${areas.map(([n, v]) => { const pc = Math.round((v - 1) * 100), cls = pc > 0 ? 'up' : pc < 0 ? 'down' : '';
+      return `<span>${n}</span><div class="sbar ${cls}"><i style="width:${clamp(v / 2, 0, 1) * 100}%"></i></div><em class="${cls}">${pc > 0 ? '+' : ''}${pc}%</em>`; }).join('')}</div>`;
+  },
   mainHtml() {
     if (!this.panel || this.screen) return '';
     const head = (t, ic) => `<h2><img src="${ICON[ic]}" width="26" height="26" alt="">${t}<button class="btn sm x" data-act="close-panel"><img src="${ICON.no}" alt=""></button></h2>`;
     if (this.panel === 'pigs') {
-      return head('Porquinhos', 'pig') + G.pigs.map(p => `<div class="pig-card ${G.selected === p ? 'on' : ''}" data-act="selpig" data-id="${p.id}">
-        <img class="portrait" src="${portraitOf(p.def.id)}" alt=""><div class="info"><b>${p.name}</b> <span class="state ${p.state}">${STATE_LABEL[p.state] || p.state}</span>
-        ${this.hpBar(p.hp / p.maxHp)}<div class="muted">${esc(p.taskText())}</div><div class="muted">${homeText(p)} · vel. ${Math.round(p.speed * (p.bon.speed || 1) * homeMult(p))} ${homeBuffHtml(p)}</div></div></div>`).join('')
-        + `<p class="muted">Clique num porquinho para ver detalhes e mudar tarefas.</p>`;
+      // só quem é cada um: força em cada área (casa, jeito próprio e cartas) e as cartas que já tem
+      return head('Porquinhos', 'pig') + G.pigs.map(p => `<div class="pig-card stats ${G.selected === p ? 'on' : ''}" data-act="selpig" data-id="${p.id}">
+        <div class="pig-top"><img class="portrait" src="${portraitOf(p.def.id)}" alt=""><div class="info"><b>${p.name}${p.dead ? ' †' : ''}</b> ${homeBuffHtml(p)}${this.hpBar(p.hp / p.maxHp)}</div></div>
+        ${this.pigStats(p)}
+        <div class="pig-cards">${p.cards.length ? p.cards.map(c => `<div class="chip ${c.r}"><b>${esc(c.t)}</b> ${esc(c.tip || '')}</div>`).join('') : '<span class="muted">Sem cartas ainda</span>'}</div></div>`).join('');
     }
     if (this.panel === 'prio') {
       return head('Prioridades', 'list') + `<table class="matrix"><tr><th></th>${TASK_ORDER.map(t => `<th title="${TASKS[t].label}"><img src="${ICON[TASKS[t].icon]}" alt=""></th>`).join('')}</tr>
