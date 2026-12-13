@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.87 · 13/12/2026';
+const GAME_VERSION = 'v0.88 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.88', d: '13/12/2026', items: [
+    'Carregar jogo: a partida é salva sozinha durante o dia, ao amanhecer e ao voltar ao menu',
+  ] },
   { v: 'v0.87', d: '13/12/2026', items: [
     'O jogo agora se chama Piglets Must Live e tem menu principal: porquinhos construindo ao fundo e placas penduradas numa haste de ferro',
     'Caixa de eventos no canto inferior esquerdo, transparente; os avisos antigos vão sumindo',
@@ -3283,6 +3286,7 @@ const Game = {
       else { G.res.food = 0; for (const p of G.pigs) if (!p.dead) p.hp = Math.max(10, p.hp - 25); UI.toast('Faltou comida! Os porquinhos acordaram fracos.', 'bad'); }
       UI.banner(`Amanheceu — Dia ${Clock.day}${attackDay(Clock.day) ? ' · ataque hoje à noite!' : ' · noite tranquila'}`, 'gold'); SFX.play('bell');
       const sem = G.pigs.filter(p => !p.dead && homeKind(p) === 'none'); if (sem.length) UI.toast('Sem teto: ' + sem.map(p => p.name).join(', ') + ' (−10% em tudo). Construa uma casa!', 'bad');
+      Save.write();
     }
   },
   onWaveCleared(n) {
@@ -4001,7 +4005,7 @@ const UI = {
     // passar o mouse num quadrado da doca mostra o cartão da construção (canto de baixo à direita)
     document.addEventListener('pointerover', e => { const h = e.target.closest && e.target.closest('[data-hover]'), v = h ? h.dataset.hover : null; if (v !== this.hoverType) { this.hoverType = v; this.dirty(); } });
     document.addEventListener('pointerdown', e => {
-      const b = e.target.closest('[data-act]'); if (!b) return;
+      const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
       e.preventDefault(); SFX.init(); this.act(b.dataset.act, b.dataset); SFX.play('click');
     });
     this.ready = true; this.showAvatar(); this.layout();
@@ -4043,7 +4047,7 @@ const UI = {
       case 'menu-config': this.menuView('menu-config'); break;
       case 'menu-back': this.menuView('menu-main'); break;
       case 'menu-exit': window.close(); this.menuView('menu-bye'); break;   // o navegador só fecha abas abertas por script
-      case 'menu-load': break;
+      case 'menu-load': SFX.init(); if (Save.load()) { this.showScreen(null); G.running = true; G.paused = false; this.toast('Jogo carregado.', 'good'); } break;
       case 'fullscreen': if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); break;
       case 'avatar': this.el('avatar-pick').classList.toggle('hidden'); break;
       case 'setavatar': AVATAR = d.id; try { localStorage.setItem('tlp_avatar', d.id); } catch (e) { /* sem armazenamento */ } this.showAvatar(); this.el('avatar-pick').classList.add('hidden'); break;
@@ -4078,7 +4082,7 @@ const UI = {
       case 'restart': SFX.init(); Game.newGame(G.endless); this.showScreen(null); G.running = true; G.paused = false; this.introBanner(); break;
       case 'resume': this.showScreen(null); G.paused = false; break;
       case 'card': Cards.pick(+d.i); break;
-      case 'tomenu': this.showScreen('start'); G.paused = true; break;
+      case 'tomenu': Save.write(); this.showScreen('start'); G.paused = true; break;
       default: if (a.startsWith('dev')) DEV.act(a);
     }
     this.dirty();
@@ -4102,7 +4106,7 @@ const UI = {
   showScreen(s) {
     this.screen = s;
     document.getElementById('app').classList.toggle('menu', s === 'start');
-    if (s === 'start') { this.menuView('menu-main'); this.el('menu-normal').textContent = G.started && G.running && !G.over ? 'Continuar' : 'Novo jogo'; }
+    if (s === 'start') { this.menuView('menu-main'); this.el('menu-normal').textContent = G.started && G.running && !G.over ? 'Continuar' : 'Novo jogo'; const l = this.el('menu-load'); l.disabled = !Save.has(); l.title = l.disabled ? 'Ainda não há jogo salvo' : 'Carregar o jogo salvo'; }
     for (const k of ['start', 'pause', 'end', 'cards']) this.el('screen-' + k).classList.toggle('hidden', s !== k);
     if (s === 'pause') G.paused = true;
     if (!s && this.ready) this.layout();
@@ -4875,6 +4879,72 @@ function showVersion() {
   const c = document.getElementById('changelog'); if (!c) return;
   c.innerHTML = `<b>Novidades da ${CHANGELOG[0].v}</b><ul>${CHANGELOG[0].items.map(t => `<li>${t}</li>`).join('')}</ul>`;
 }
+// v0.88: salvar e carregar (um espaço, no navegador). Só salva de dia e sem lobos: os lobos não são guardados.
+// Referências entre objetos viram id; trabalhos e caminhos são refeitos pelos porquinhos ao carregar.
+const Save = {
+  KEY: 'pml_save_v1', t: 0,
+  // só dados simples (instâncias de classe, Map etc. ficam de fora e são remontados)
+  data(v) {
+    if (v === null || typeof v !== 'object') return typeof v === 'function' ? undefined : v;
+    if (Array.isArray(v)) return v.map(x => this.data(x));
+    if (v.constructor !== Object) return undefined;
+    const o = {}; for (const k of Object.keys(v)) { const d = this.data(v[k]); if (d !== undefined) o[k] = d; } return o;
+  },
+  pick(obj, skip = []) { const o = {}; for (const k of Object.keys(obj)) { if (skip.includes(k) || k[0] === '_') continue; const d = this.data(obj[k]); if (d !== undefined) o[k] = d; } return o; },
+  can() { return G.started && G.running && !G.over && Clock.phase === 'day' && !G.wolves.some(w => !w.dead && !w.flee); },
+  has() { try { return !!localStorage.getItem(this.KEY); } catch (e) { return false; } },
+  snapshot() {
+    return {
+      v: 1, seed: G.seed, endless: !!G.endless,
+      clock: { abs: Clock.abs, day: Clock.day, phase: Clock.phase },
+      g: this.data({ res: G.res, wstock: G.wstock, maxTier: G.maxTier, wave: G.wave, waveCleared: G.waveCleared, quiet: G.quiet, kills: G.kills, time: G.time, bites: G.bites || {}, graves: G.graves }),
+      camp: { lv: G.camp.lv, name: G.camp.name, upg: this.data(G.camp.upg) },
+      buildings: G.buildings.map(b => ({ ...this.pick(b, ['bt', 'occupants', 'owner', 'reservedBy']), posts: b.type === 'tower' ? b.posts.map(s => ({ crossbow: s.crossbow, weapon: s.weapon, wlv: s.wlv })) : undefined })),
+      pigs: G.pigs.map(p => {
+        const inside = p.inHouse || p.onTower;   // quem está dentro de casa ou na torre volta ao lado dela
+        return { ...this.pick(p, ['def', 'job', 'path', 'goal', 'home', 'inHouse', 'onTower', 'slot', 'cart', 'forcedTower']), defId: p.def.id, homeId: p.home ? p.home.id : 0, state: p.dead ? p.state : 'IDLE',
+          x: inside ? inside.cx : p.x, y: inside ? inside.bottom + 8 : p.y };
+      }),
+      nodes: G.nodes.map(n => this.pick(n, ['reservedBy'])),
+      piles: G.piles.filter(p => !p.removed).map(p => this.pick(p, ['reservedBy'])),
+      carts: (G.carts || []).map(c => ({ id: c.id, storageId: c.storage ? c.storage.id : 0 })),
+    };
+  },
+  write() {
+    if (!this.can() || G.time < 60) return false;   // partida recém-começada não apaga a salva
+    try { localStorage.setItem(this.KEY, JSON.stringify(this.snapshot())); return true; } catch (e) { return false; }
+  },
+  tick(dt) { this.t += dt; if (this.t > 30) { this.t = 0; this.write(); } },
+  load() {
+    let d; try { d = JSON.parse(localStorage.getItem(this.KEY)); } catch (e) { d = null; }
+    if (!d || d.v !== 1) return false;
+    const fixed = Game.fixedSeed; Game.fixedSeed = d.seed; Game.newGame(d.endless); Game.fixedSeed = fixed;
+    for (const b of [...G.buildings]) removeBuilding(b);
+    Object.assign(Clock, d.clock); Object.assign(G, d.g);
+    const byId = new Map();
+    for (const s of d.buildings) {
+      const b = new Building(s.type, s.tx, s.ty, { style: s.style, crop: s.crop, complete: s.complete }), { posts, ...rest } = s;
+      Object.assign(b, rest); byId.set(b.id, b); placeBuilding(b);
+      if (s.type === 'house' && s.complete) World.noBuild[World.idx(b.door.x, b.door.y)] = 1;
+      if (posts) posts.forEach((q, i) => { if (b.posts[i]) Object.assign(b.posts[i], q); });
+    }
+    reindexNodes(d.nodes.map(s => Object.assign(new ResNode(s.kind, s.tx, s.ty), s)));
+    G.piles = d.piles.map(s => Object.assign(new Pile(s.type, s.tx, s.ty, s.amount), s));
+    G.pigs = d.pigs.map(s => {
+      const def = PIG_DEFS.find(q => q.id === s.defId) || PIG_DEFS[0], p = new Pig(def, 0, 0), { defId, homeId, ...rest } = s;
+      Object.assign(p, rest); p.home = byId.get(homeId) || null; if (p.home) p.home.owner = p;
+      return p;
+    });
+    G.carts = d.carts.map(c => ({ id: c.id, storage: byId.get(c.storageId) || null, holder: null, res: null }));
+    Object.assign(G.camp, { lv: d.camp.lv, name: d.camp.name, upg: d.camp.upg });
+    let max = 0; for (const o of [...G.buildings, ...G.buildings.flatMap(b => b.posts), ...G.pigs, ...G.nodes, ...G.piles, ...G.carts]) max = Math.max(max, o.id);
+    NEXT_ID = max + 1;
+    for (const b of G.buildings) if (b.blocksNow()) pushEntitiesOff(b);
+    this.t = 0; UI.onNewGame();
+    return true;
+  },
+};
+
 // v0.87: fundo do menu — os três porquinhos construindo as casas (desenhado em px de arte, ampliado por inteiro)
 const Menu = {
   t: 0,
@@ -4935,12 +5005,13 @@ function boot() {
   function frame(now) {
     const rdt = Math.min(0.1, (now - last) / 1000); last = now;
     Input.updateCamera(rdt);
-    if (G.running && !G.paused && !G.over && !UI.screen) for (let i = 0; i < G.speed; i++) Game.update(Math.min(rdt, 0.05));
+    if (G.running && !G.paused && !G.over && !UI.screen) { for (let i = 0; i < G.speed; i++) Game.update(Math.min(rdt, 0.05)); Save.tick(rdt); }
     R.draw(rdt); UI.tick(rdt);
     if (UI.screen === 'start') Menu.draw(rdt);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+  window.addEventListener('pagehide', () => Save.write());
 }
 
 // Teste do robô (sem timers): ?bottest=1,2,3 — uma partida inteira por semente com o Robô ligado; resultado na página.
