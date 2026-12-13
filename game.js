@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.90 · 13/12/2026';
+const GAME_VERSION = 'v0.91 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.91', d: '13/12/2026', items: [
+    'Poeira nos passos dos porquinhos e uma nuvem de obra cobrindo a construção enquanto ela sobe',
+    'Sombras de nuvens no chão, bandos de pássaros e peixes nos lagos',
+  ] },
   { v: 'v0.90', d: '13/12/2026', items: ['Menu com historinha: os porquinhos constroem, os lobos derrubam, há perseguição e tudo recomeça'] },
   { v: 'v0.89', d: '13/12/2026', items: ['Título do menu no centro, com letra de quadrinhos'] },
   { v: 'v0.88', d: '13/12/2026', items: [
@@ -2101,6 +2105,8 @@ class Pig {
     if (d > 0.5) this.back = dy < -Math.abs(dx) * 0.6;        // indo para cima → de costas
     if (d > 0.5) this.view = Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? 'up' : 'down') : 'side';
     this.movingT = 0.08; this.walkT += dt;
+    this.dustT = (this.dustT || 0) - dt;
+    if (this.dustT <= 0 && d > 0.5) { this.dustT = 0.13; const ux = dx / d, uy = dy / d; puff(this.x - ux * 9 + rnd(-3, 3), this.y + 9 - uy * 4, rnd(5, 7), rnd(0.35, 0.55), -ux * 14, -8); }
     if (d <= sp) { this.x = wx; this.y = wy; this.path.shift(); } else { this.x += dx / d * sp; this.y += dy / d * sp; }
     return this.path.length ? 'moving' : 'arrived';
   }
@@ -2178,6 +2184,10 @@ class Pig {
     const b = j.target; if (b.removed || (b.complete && !b.upg && !b.cartJob) || b.ruined) return this.finishJob();
     if (!this.walk(dt, j)) return;
     this.state = 'BUILDING'; this.face(b.cx);
+    if (!b.cartJob) {
+      if (!j.dusted) { j.dusted = true; buildDust(b, 34, true); }
+      this.puffT = (this.puffT || 0) - dt; if (this.puffT <= 0) { this.puffT = 0.14; buildDust(b, 4, false); }
+    }
     if (b.upg) {                                              // melhoria madeira → pedra
       b.upg.progress += dt * this.tr('build');
       if (this.tick(dt, 0.45)) { SFX.play('pick', b.cx, b.cy); spark(this.x + this.dir * 14, this.y - 4, '#b9bdc6'); }
@@ -2771,6 +2781,91 @@ class CataStone {
 // ---------- efeitos ----------
 function spark(x, y, c) { if (G.particles.length > 500) return; G.particles.push({ x, y, vx: rnd(-60, 60), vy: rnd(-110, -30), life: rnd(0.35, 0.7), max: 0.7, c, s: rnd(2, 4), g: 320 }); }
 function dust(x, y) { for (let i = 0; i < 3; i++) G.particles.push({ x: x + rnd(-4, 4), y, vx: rnd(-20, 20), vy: rnd(-25, -8), life: 0.5, max: 0.5, c: '#d8c08a', s: 3, g: 30 }); }
+// v0.91: poeira em pixel (passos e obras). Partícula `puff`: cresce, sobe devagar e some
+function puff(x, y, s, life, vx = 0, vy = -10) { if (G.particles.length > 650) return; G.particles.push({ x, y, vx, vy, life, max: life, s, g: -4, puff: 1, c: chance(0.5) ? '#e9d8ae' : '#d8c08a' }); }
+// nuvem de obra: baforadas por toda a construção, até a altura dela
+function buildDust(b, n, big) {
+  const H = b.type === 'house' ? { straw: 76, wood: 110, brick: 148 }[b.style] || 90 : b.type === 'tower' ? [96, 128, 136][b.lv || 0] : b.kind === 'camp' ? 90 : b.type === 'storage' ? 60 : 30;
+  const W = b.w * TILE;
+  for (let i = 0; i < n; i++) puff(b.cx + rnd(-W / 2 - 6, W / 2 + 6), b.bottom - rnd(0, H) * (big ? 1 : rnd(0.2, 1)), rnd(big ? 12 : 8, big ? 20 : 13), rnd(0.6, big ? 1.3 : 1), rnd(-22, 22), rnd(-22, 2));
+}
+// ambiente: peixes nos lagos, sombras de nuvens no chão e bandos de pássaros (só visual)
+const Ambient = {
+  ponds: null, fish: [], birds: [], next: 4, clouds: null,
+  water(x, y) { const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE); return World.inb(tx, ty) && World.tiles[World.idx(tx, ty)] === T_WATER; },
+  roomy(x, y) { return this.water(x - 14, y) && this.water(x + 14, y) && this.water(x, y - 12) && this.water(x, y + 12); },
+  setup() {
+    this.ponds = World.ponds; this.fish = [];
+    for (const p of World.ponds) {
+      const spots = [];
+      p.rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const x = tc(p.tx + i), y = tc(p.ty + j); if (this.roomy(x, y)) spots.push([x, y]); } });
+      for (let i = 0; i < Math.min(5, Math.ceil(spots.length / 5)); i++) { const [x, y] = spots[Math.floor(Math.random() * spots.length)]; this.fish.push({ x, y, a: rnd(0, 6.28), v: rnd(10, 18), jump: rnd(3, 12), j: -1 }); }
+    }
+  },
+  // peixes (camada do chão, por cima da água)
+  drawFish(g, dt) {
+    if (this.ponds !== World.ponds) this.setup();
+    for (const f of this.fish) {
+      f.a += rnd(-1.6, 1.6) * dt; const nx = f.x + Math.cos(f.a) * f.v * dt, ny = f.y + Math.sin(f.a) * f.v * 0.6 * dt;
+      if (this.roomy(nx, ny)) { f.x = nx; f.y = ny; } else f.a += Math.PI * 0.6;
+      const d = Math.cos(f.a) < 0 ? -1 : 1, x = Math.round(f.x), y = Math.round(f.y), rabo = Math.sin(this.t * 9 + f.v) > 0 ? 2 : -2;
+      f.jump -= dt; if (f.jump < 0 && f.j < 0) f.j = 0;
+      if (f.j >= 0) {   // pulo: corpo prateado em arco e anéis na água
+        f.j += dt / 0.7; const h = Math.sin(f.j * Math.PI) * 18, jx = x + d * (f.j - 0.5) * 22, up = f.j < 0.5 ? -2 : 2;
+        g.fillStyle = 'rgba(225,245,255,.8)'; const r = Math.round(4 + f.j * 14);
+        g.fillRect(x - r, y, 4, 2); g.fillRect(x + r - 4, y, 4, 2); g.fillRect(x - 2, y - Math.round(r * 0.4), 4, 2); g.fillRect(x - 2, y + Math.round(r * 0.4), 4, 2);
+        this.peixe(g, Math.round(jx), Math.round(y - h), d, up, ['#24151c', '#f07a22', '#fbc66f']);
+        if (f.j >= 1) { f.j = -1; f.jump = rnd(5, 14); }
+      } else {   // nadando: silhueta escura com o rabo abanando
+        g.globalAlpha = 0.7; this.peixe(g, x, y, d, rabo, ['#0e2c46', '#123a58', '#123a58']); g.globalAlpha = 1;
+      }
+    }
+  },
+  // peixe de 11x5 em blocos de 2 px, virado para d; `up` = quanto o rabo desvia
+  peixe(g, x, y, d, up, [contorno, corpo, barriga]) {
+    const b = (px, py, w, h, c) => { g.fillStyle = c; g.fillRect(d > 0 ? x + px : x - px - w, y + py, w, h); };
+    b(-4, -6, 10, 12, contorno); b(-6, -4, 14, 8, contorno); b(-12, -6 + up, 6, 12, contorno); b(-2, -8, 6, 2, contorno);
+    b(-4, -4, 10, 8, corpo); b(6, -2, 2, 4, corpo); b(-6, -2, 2, 4, corpo); b(-10, -4 + up, 4, 8, corpo); b(-2, 2, 8, 2, barriga);
+    b(4, -2, 2, 2, '#f8fdfe');
+  },
+  cloudSprite() {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 36; const g = c.getContext('2d'); g.fillStyle = '#0a1a2e';
+    for (const [x, y, r] of [[18, 20, 14], [32, 15, 15], [46, 21, 13], [26, 24, 11], [40, 25, 10]]) for (let j = -r; j <= r; j++) { const w = Math.floor(Math.sqrt(r * r - j * j)); if (y + Math.round(j * 0.7) < 36) g.fillRect(x - w, y + Math.round(j * 0.7), w * 2, 1); }
+    return c;
+  },
+  drawSky(g, dt, V, dia) {
+    if (dia <= 0) return;
+    const c = this.clouds || (this.clouds = this.cloudSprite()), passo = 500, vento = this.t * 17;
+    g.globalAlpha = 0.24 * dia;
+    for (let j = -1; j <= Math.ceil(WORLD_H / passo); j++) for (let i = -1; i <= Math.ceil(WORLD_W / passo) + 1; i++) {
+      const h1 = hash2(i + 9, j + 9, 41), h2 = hash2(i + 9, j + 9, 57), s = 4 + Math.floor(h2 * 4);
+      const span = WORLD_W + passo * 2, x = ((i * passo + h1 * 260 + vento) % span + span) % span - passo, y = j * passo + h2 * 300 + Math.sin(this.t * 0.05 + h1 * 6) * 20;
+      if (x + 64 * s < V.x0 || x > V.x1 || y + 36 * s < V.y0 || y > V.y1) continue;
+      g.drawImage(c, Math.round(x), Math.round(y), 64 * s, 36 * s);
+    }
+    g.globalAlpha = 1;
+    this.next -= dt;
+    if (this.next <= 0 && this.birds.length < 3) {   // bando novo entrando pela borda da tela
+      this.next = rnd(6, 13); const d = chance(0.5) ? 1 : -1, n = 3 + Math.floor(Math.random() * 4);
+      this.birds.push({ x: d > 0 ? V.x0 - 40 : V.x1 + 40, y: rnd(V.y0 + 60, Math.max(V.y0 + 80, V.y1 - 220)), d, vx: rnd(75, 110) * d, vy: rnd(-12, 12), n, life: 40 });
+    }
+    for (const b of this.birds) {
+      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      for (let i = 0; i < b.n; i++) {
+        const lado = i % 2 ? 1 : -1, k = Math.ceil(i / 2), x = Math.round(b.x - b.d * k * 22), y = Math.round(b.y + lado * k * 13), asa = Math.floor(this.t * 7 + i * 0.7) % 2;
+        g.save(); g.translate(x, y); g.scale(1.6, 1.6); g.translate(-x, -y);
+        g.fillStyle = `rgba(10,30,20,${0.22 * dia})`; g.fillRect(x - 6, y + 92, 12, 3);                          // sombra no chão
+        g.fillStyle = '#2a1c2e'; g.fillRect(x - 2, y - 2, 6, 4); g.fillRect(x + b.d * 4, y - 3, 2, 3);
+        if (asa) { g.fillRect(x - 6, y - 6, 4, 2); g.fillRect(x - 4, y - 4, 4, 2); g.fillRect(x + 4, y - 6, 4, 2); g.fillRect(x + 2, y - 4, 4, 2); }
+        else { g.fillRect(x - 4, y, 4, 2); g.fillRect(x - 8, y + 2, 4, 2); g.fillRect(x + 2, y, 4, 2); g.fillRect(x + 6, y + 2, 4, 2); }
+        g.fillStyle = '#f9a94a'; g.fillRect(x + b.d * 6, y - 2, 2, 2);
+        g.restore();
+      }
+    }
+    this.birds = this.birds.filter(b => b.life > 0 && b.x > V.x0 - 300 && b.x < V.x1 + 300);
+  },
+  t: 0,
+};
 function floatText(x, y, text, color, size = 12) { if (G.texts.length > 60) G.texts.shift(); G.texts.push({ x, y, text, color, size, life: 1.1 }); }
 
 // ---------- regras de construções ----------
@@ -3582,6 +3677,7 @@ const R = {
     const a = this.s2w(0, 0), b = this.s2w(this.W, this.H), V = { x0: a.x - 80, y0: a.y - 60, x1: b.x + 80, y1: b.y + 160 };
     const inV = (x, y) => x > V.x0 && x < V.x1 && y > V.y0 && y < V.y1;
     g.drawImage(World.ground, 0, 0, WORLD_W, WORLD_H);
+    Ambient.t = this.t; Ambient.drawFish(g, rdt);
     // camada plana
     for (const bd of G.buildings) if (bd.type === 'road' && inV(bd.cx, bd.cy)) this.drawRoad(bd);
     for (const bd of G.buildings) if (bd.type === 'farm') this.drawFarm(bd);
@@ -3623,6 +3719,12 @@ const R = {
     for (const p of G.particles) {
       if (p.fly) continue;
       const al = clamp(p.life / p.max, 0, 1);
+      if (p.puff) {   // baforada redonda em degraus: cresce enquanto some, com sombra embaixo
+        const r = Math.max(4, Math.round(p.s * (0.55 + 0.45 * (1 - al)) / 2) * 2), x = Math.round(p.x / 2) * 2, y = Math.round(p.y / 2) * 2;
+        const bola = (dy, cor) => { g.fillStyle = cor; for (let j = -r; j < r; j += 2) { const m = Math.floor(Math.sqrt(Math.max(0, r * r - (j + 1) * (j + 1))) / 2) * 2; g.fillRect(x - m, y + j + dy, m * 2, 2); } };
+        g.globalAlpha = Math.min(1, al * 1.4) * 0.9; bola(2, '#b89a68'); bola(0, p.c);
+        g.fillStyle = '#f8efd6'; g.fillRect(x - Math.round(r / 2 / 2) * 2, y - Math.round(r / 2 / 2) * 2, Math.round(r / 4) * 2, 2); continue;
+      }
       if (p.ring) { const k = 1 - al; g.globalAlpha = al; g.strokeStyle = p.c; g.lineWidth = 3; g.beginPath(); g.ellipse(p.x, p.y, p.ring * (0.45 + 0.55 * k), p.ring * (0.45 + 0.55 * k) * 0.42, 0, 0, 7); g.stroke(); continue; }
       if (p.bolt !== undefined) { g.save(); g.globalAlpha = al; g.translate(p.x, p.y); g.rotate(p.bolt); g.fillStyle = '#6b4220'; g.fillRect(-10, -1, 10, 2); g.restore(); continue; }
       g.globalAlpha = p.smoke ? al * 0.5 : al; g.fillStyle = p.c; const s = p.smoke ? p.s + (1 - al) * 8 : p.s; g.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
@@ -3630,6 +3732,7 @@ const R = {
     g.globalAlpha = 1;
     // iluminação noturna
     const d = Clock.darkness();
+    Ambient.drawSky(g, rdt, V, clamp(1 - d / 0.3, 0, 1));
     if (d > 0.01) this.drawLighting(d);
     this.worldXf();
     if (d > 0.2) for (const p of G.particles) if (p.fly) { const al = Math.sin(clamp(p.life / p.max, 0, 1) * Math.PI) * (d / 0.62); g.globalAlpha = al * 0.35; g.fillStyle = '#dfff7a'; g.fillRect(p.x - 3, p.y - 3, 6, 6); g.globalAlpha = al; g.fillRect(p.x - 1, p.y - 1, 2, 2); }

@@ -77,6 +77,7 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 
 ## 7. Histórico (o que mudou e como)
 
+- **v0.91:** efeitos em canvas 2D (sem WebGL). `puff`/`buildDust` (partícula `puff`): passos em `moveStep`, nuvem ao começar a obra e durante `jobBuild`. `Ambient`: peixes nos lagos (`drawFish`, camada do chão), sombras de nuvens e pássaros com sombra (`drawSky`, somem à noite).
 - **v0.90:** cena do menu em ciclo (`Menu.draw`, marcos em `CINE`, 21,5 s): porquinhos constroem (`PIG_SWING`), comemoram, lobos (`assets/wolves`) entram pela esquerda e atacam, casas desmontam em pedaços 10x10, porcos fogem com os lobos atrás e voltam para reconstruir.
 - **v0.89:** título do menu centralizado (`#menu-title`: `Piglets` grande, `Must Live` embaixo) na fonte **Bangers** (OFL, `assets/fonts`).
 - **v0.88:** salvamento (`Save`, `localStorage['pml_save_v1']`, um espaço). Só de dia e sem lobos; dados simples por `Save.pick` (referências viram id; trabalhos/caminhos são refeitos). **Campo novo em `Building`/`Pig`/`ResNode`/`Pile` é salvo sozinho se for dado simples; referência a objeto precisa ser tratada em `snapshot`/`load`** (e listada no `skip`).
