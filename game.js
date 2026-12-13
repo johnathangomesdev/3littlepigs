@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.75 · 13/12/2026';
+const GAME_VERSION = 'v0.76 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.76', d: '13/12/2026', items: [
+    'Lampião da praça refeito no padrão das torres: torre de madeira com grande lanterna de ferro',
+  ] },
   { v: 'v0.75', d: '13/12/2026', items: [
     'Carrinho de mão novo, do tamanho do porquinho, com a roda girando: de lado, para cima e para baixo',
   ] },
@@ -654,7 +657,7 @@ function mk(A, ax, ay, outline, flash) { return { cv: A.render(outline === undef
 const PROP_IMG = {};
 for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
 for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2', 'well',
-  'fence_sticks', 'fence_wood', 'fence_stone', 'gate_sticks', 'gate', 'gate_stone', 'farm', 'farm_straw']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
+  'fence_sticks', 'fence_wood', 'fence_stone', 'gate_sticks', 'gate', 'gate_stone', 'farm', 'farm_straw', 'lamp']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
 // Lagos: forma sorteada a cada partida e desenhada com o autotile de água (assets/ground/water.png: Wang de cantos,
 // 16 combinações × 4 variações; feito no codeart2d autotile_build, com a grama do atlas apagada para aparecer a do chão).
 // Índice da coluna = 8·TL + 4·TR + 2·BL + BR (1 = grama), linha = variação. Um canto é água se os 4 ladrilhos em volta são água.
@@ -1397,27 +1400,6 @@ function artCampfire(fr, big) {
   for (const s of stones) if (s[2] >= 0) stone(s);
   return A;
 }
-// lanterna de ferro com vidro e vela (chama mexe com o quadro)
-function artLantern(A, x, y, w, h, fr) {
-  const m = x + Math.floor(w / 2);
-  A.tri(x - 1, y + 3, m, y - 1, x + w + 1, y + 3, '#526070'); A.rect(x - 1, y + 2, w + 2, 1, '#313941'); A.p(m - 1, y, '#bec7cf');
-  A.rect(x, y + 3, w, h, '#ffd23f'); A.rect(x + 1, y + 3, w - 2, h, '#ffe27a');
-  A.rect(m - 1, y + h - 1, 2, 4, '#fff6c0'); A.p(m - 1 + (fr === 1 ? 1 : 0), y + h - 2 - (fr === 2 ? 1 : 0), '#ff7a1a');
-  A.rect(x, y + 3, 1, h, '#313941'); A.rect(x + w - 1, y + 3, 1, h, '#313941'); A.rect(x - 1, y + 3 + h, w + 2, 2, '#313941'); A.rect(x, y + 3 + h, w, 1, '#7a8a9c');
-}
-// nível 2: candelabro de rua, poste de madeira com aros de ferro e três lanternas
-function artCandelabrum(fr) {
-  const A = new PixelArt(32, 58);
-  A.rect(8, 52, 16, 5, '#787b88'); A.rect(8, 52, 16, 1, '#d4d4d7'); A.rect(8, 56, 16, 1, '#575a66'); A.rect(11, 48, 10, 4, '#a1a2ab'); A.rect(11, 48, 10, 1, '#d4d4d7'); A.rect(16, 49, 1, 3, '#575a66'); A.rect(13, 53, 1, 3, '#575a66'); A.rect(19, 53, 1, 3, '#575a66');
-  A.rect(14, 18, 4, 30, '#934b1e'); A.rect(14, 18, 1, 30, '#f9a94a'); A.rect(17, 18, 1, 30, '#4a2217');
-  for (const y of [22, 34, 45]) { A.rect(13, y, 6, 2, '#526070'); A.rect(13, y, 6, 1, '#bec7cf'); }
-  A.rect(4, 20, 24, 2, '#526070'); A.rect(4, 20, 24, 1, '#7a8a9c');                                        // travessa
-  A.line(14, 29, 7, 22, '#526070'); A.line(17, 29, 24, 22, '#526070'); A.p(3, 19, '#526070'); A.p(28, 19, '#526070');   // mãos-francesas e pontas
-  A.rect(5, 22, 1, 3, '#313941'); A.rect(26, 22, 1, 3, '#313941');
-  artLantern(A, 2, 25, 7, 7, fr); artLantern(A, 23, 25, 7, 7, (fr + 1) % 3);
-  artLantern(A, 11, 5, 10, 9, (fr + 2) % 3); A.rect(15, 1, 2, 3, '#7a8a9c');
-  return A;
-}
 // nível 3: farol de pedra com sacada, sala de vidro e telhado vermelho
 function artLighthouse(fr) {
   const A = new PixelArt(32, 72);
@@ -1440,7 +1422,7 @@ function artLighthouse(fr) {
 // fogueira do centro: 3 níveis. light = luz; fog/k = névoa que abre; see = raio em que os lobos aparecem à noite
 const CAMP_TIERS = [
   { name: 'Fogueira do acampamento', light: 170, fog: 400, k: 0.45, see: 0, hit: 16, glow: 0 },
-  { name: 'Lampião da praça', light: 250, fog: 480, k: 0.75, see: 220, hit: 90, glow: 90, cost: { wood: 30, stone: 10 }, work: 10, desc: 'Candelabro alto com três lanternas: ilumina mais longe, abre a névoa e mostra os lobos por perto.' },
+  { name: 'Lampião da praça', light: 250, fog: 480, k: 0.75, see: 220, hit: 84, top: 124, glow: 90, cost: { wood: 30, stone: 10 }, work: 10, desc: 'Torre de madeira com um grande lampião: ilumina mais longe, abre a névoa e mostra os lobos por perto.' },
   { name: 'Farol da vila', light: 340, fog: 620, k: 1, see: 340, hit: 118, glow: 102, cost: { stone: 50, wood: 15 }, work: 18, desc: 'Farol de pedra com luz giratória: clareia o meio da vila inteiro.' },
 ];
 const campTier = () => CAMP_TIERS[(G.camp && G.camp.lv) || 0];
@@ -3785,8 +3767,11 @@ const R = {
     g.fillStyle = 'rgba(60,40,20,.35)'; g.beginPath(); g.ellipse(x, y + 2, 30, 12, 0, 0, 7); g.fill();
     const big = Clock.darkness() > 0.35 ? 1 : 0, fr = Math.floor(this.t * 8) % 3, lv = c.lv || 0;
     if (lv === 0) drawSpr(g, sprite(`fire|${fr}|${big}`, () => mk(artCampfire(fr, big), 15, 26, '#23171a')), x, y + 10);
-    else drawSpr(g, sprite(`camp|${lv}|${fr}`, () => lv === 1 ? mk(artCandelabrum(fr), 16, 56, '#23171a') : mk(artLighthouse(fr), 16, 70, '#23171a')), x, y + 10);
-    if (c.upg) this.bar(c.cx, y - (lv ? CAMP_TIERS[lv].hit : 44), 54, c.upg.progress / c.upg.def.work, '#9aa3ad');
+    else if (lv === 1 && imgReady('lamp')) {                     // v0.76: torre-lampião do agent-sprite-forge, com o vidro tremeluzindo
+      drawSpr(g, sprite('lamp', () => ({ cv: PROP_IMG.lamp, ax: PROP_IMG.lamp.naturalWidth / 2, ay: PROP_IMG.lamp.naturalHeight - 1 })), x, y + 10);
+      g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,190,80,${0.1 + 0.08 * fr})`; g.beginPath(); g.ellipse(x, y + 10 - CAMP_TIERS[1].glow, 13, 10, 0, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';
+    } else if (lv === 2) drawSpr(g, sprite(`camp|2|${fr}`, () => mk(artLighthouse(fr), 16, 70, '#23171a')), x, y + 10);
+    if (c.upg) this.bar(c.cx, y - (lv ? CAMP_TIERS[lv].top || CAMP_TIERS[lv].hit : 44), 54, c.upg.progress / c.upg.def.work, '#9aa3ad');
     if (lv === 0 && chance(0.15)) G.particles.push({ x: x + rnd(-4, 4), y: y + 6 - (big ? 34 : 24), vx: rnd(-6, 6), vy: -30, life: 0.8, max: 0.8, c: '#ffb43f', s: 2, g: -5 });
   },
   drawTorch(t) {
