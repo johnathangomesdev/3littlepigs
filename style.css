@@ -444,3 +444,28 @@ html.mobile #toasts { width: 240px; height: 84px; }
 #topbar span#r-xbow, #topbar span#r-cata { width: 24px; }
 #wavebox .wave-n { display: inline-block; min-width: 190px; }
 #w-state { display: inline-block; width: 84px; text-align: center; }
+
+/* ---------- v0.84: hora e avatar pendurados em hastes de ferro que saem de trás do círculo ---------- */
+#hud-tl { width: 228px; height: 164px; }
+#hud-tl .rod, #hud-tl .chain { display: block; pointer-events: none; image-rendering: pixelated; background: no-repeat; }
+#hud-tl .rod { left: 52px; width: 172px; height: 16px; background-image: url("assets/ui/rod.png"); z-index: 1; }
+#hud-tl .r1 { top: 5px; } #hud-tl .r2 { top: 66px; }
+#hud-tl .chain { width: 12px; height: 16px; background-image: url("assets/ui/chain.png"); z-index: 2; }
+#hud-tl .c1, #hud-tl .c2 { top: 15px; } #hud-tl .c1 { left: 116px; } #hud-tl .c2 { left: 186px; }
+#hud-tl .c3, #hud-tl .c4 { top: 76px; } #hud-tl .c3 { left: 134px; } #hud-tl .c4 { left: 170px; }
+#clock-plank { left: 102px; top: 28px; width: 110px; height: 36px; padding: 0; justify-content: center; z-index: 2; }
+#medal { left: 123px; top: 89px; width: 70px; height: 70px; }
+#medal .av { margin: -7px; }
+#avatar-pick { top: 166px; }
+/* barra de cima: ícones dentro da moldura, tudo na mesma linha de centro */
+#topbar, html.narrow #topbar { border-width: 10px; padding: 0 8px; align-items: center; }
+#topbar { border-top-width: 0; padding-top: 6px; }
+#topbar .res { height: 36px; align-items: center; }
+#topbar .res img { width: 32px; height: 32px; margin: 0; }
+#topbar .res span { line-height: 32px; height: 32px; }
+#topbar #wavebox { height: 36px; justify-content: center; }
+#topbar .sep { align-self: center; height: 28px; margin: 0; }
+/* abas de baixo: o ícone cabe na aba e a aba cabe no card */
+#dock .dock-tabs { align-items: stretch; padding: 0; }
+#dock .dtab, #dock .dock-tabs.solo .dtab, #dock .dtab.on { padding: 0 8px; height: 46px; align-items: center; }
+#dock .dtab img { width: 32px; height: 32px; margin: 0; }

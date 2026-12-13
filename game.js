@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.83 · 13/12/2026';
+const GAME_VERSION = 'v0.84 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.84', d: '13/12/2026', items: [
+    'Hora e avatar pendurados por correntes em hastes de ferro que saem do relógio',
+    'Ícones alinhados dentro das barras de cima e de baixo',
+  ] },
   { v: 'v0.83', d: '13/12/2026', items: [
     'Relógio: hora e avatar encostados à direita do círculo, moldura de madeira no avatar e corrente em pixels na placa do dia',
     'Barra de recursos sem o nome da vila e com largura fixa; botão da Vila removido',

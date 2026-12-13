@@ -77,6 +77,7 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 
 ## 7. Histórico (o que mudou e como)
 
+- **v0.84:** no canto do relógio, `.rod` (`assets/ui/rod.png`) sai de trás do `#sky` e segura `#clock-plank` e `#medal` por `.chain`. Barra de cima e abas: ícones de 32 px sem margem negativa, alturas fixas (36/46).
 - **v0.83:** `#village` e `#btn-village` removidos (o painel `village` ficou sem botão); números da barra de cima com largura fixa; `#sky` à esquerda com `#clock-plank` e `#medal` (moldura `wood.png`) colados à direita; correntes do `#date-sign` em `assets/ui/chain.png`.
 - **v0.82:** nível 3 da fogueira virou `assets/buildings/lighthouse.png` (34x67), do agent-sprite-forge (`ask-cast` com `tower2.png` de régua → cast 16). Saiu `artLighthouse`; facho e brilho continuam por código (`CAMP_TIERS[2].glow`).
 - **v0.81:** todo texto da UI e do mapa branco com contorno preto (regra global no fim do `style.css`; só `.cost .bad` segue vermelho). `#toasts` virou caixa fixa 300x108 com rolagem (guarda 40 avisos, não somem). `.dock-tabs` dentro de um card `parch`.
