@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.81 · 13/12/2026';
+const GAME_VERSION = 'v0.82 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.82', d: '13/12/2026', items: [
+    'Farol da vila refeito no padrão da torre de pedra: blocos quadrados, sala de vidro e telhado vermelho',
+  ] },
   { v: 'v0.81', d: '13/12/2026', items: [
     'Textos brancos com contorno preto em todo o jogo',
     'Avisos numa caixa de tamanho fixo, com rolagem; abas de baixo dentro de um card de madeira',
@@ -674,7 +677,7 @@ function mk(A, ax, ay, outline, flash) { return { cv: A.render(outline === undef
 const PROP_IMG = {};
 for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
 for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2', 'well',
-  'fence_sticks', 'fence_wood', 'fence_stone', 'gate_sticks', 'gate', 'gate_stone', 'farm', 'farm_straw', 'lamp']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
+  'fence_sticks', 'fence_wood', 'fence_stone', 'gate_sticks', 'gate', 'gate_stone', 'farm', 'farm_straw', 'lamp', 'lighthouse']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
 // Lagos: forma sorteada a cada partida e desenhada com o autotile de água (assets/ground/water.png: Wang de cantos,
 // 16 combinações × 4 variações; feito no codeart2d autotile_build, com a grama do atlas apagada para aparecer a do chão).
 // Índice da coluna = 8·TL + 4·TR + 2·BL + BR (1 = grama), linha = variação. Um canto é água se os 4 ladrilhos em volta são água.
@@ -1417,30 +1420,11 @@ function artCampfire(fr, big) {
   for (const s of stones) if (s[2] >= 0) stone(s);
   return A;
 }
-// nível 3: farol de pedra com sacada, sala de vidro e telhado vermelho
-function artLighthouse(fr) {
-  const A = new PixelArt(32, 72);
-  for (let y = 30; y <= 70; y++) {                                              // torre que afina para cima
-    const hw = 7 + Math.round((y - 30) / 40 * 5), x = 16 - hw, w = hw * 2, row = (y - 30) % 6;
-    A.rect(x, y, w, 1, row === 5 ? '#575a66' : '#a1a2ab');
-    if (row < 5) { for (let i = x + ((Math.floor((y - 30) / 6) % 2) ? 3 : 7); i < x + w - 1; i += 8) A.p(i, y, '#787b88'); if (row === 0) A.rect(x + 1, y, Math.floor(w / 2), 1, '#d4d4d7'); }
-    A.rect(x, y, 2, 1, row === 5 ? '#787b88' : '#d4d4d7'); A.rect(x + w - 3, y, 3, 1, row === 5 ? '#363a44' : '#787b88');
-  }
-  A.rect(12, 59, 8, 12, '#23171a'); A.rect(13, 60, 6, 11, '#934b1e'); A.rect(14, 60, 1, 11, '#b46529'); A.rect(17, 60, 1, 11, '#4a2217'); A.p(17, 65, '#fbc66f');   // porta
-  A.rect(13, 40, 6, 7, '#23171a'); A.rect(14, 41, 4, 5, '#ffd23f'); A.rect(15, 41, 1, 5, '#313941');        // janela acesa
-  A.rect(5, 27, 22, 3, '#934b1e'); A.rect(5, 27, 22, 1, '#f9a94a'); A.rect(5, 29, 22, 1, '#4a2217');        // sacada
-  A.rect(9, 15, 14, 12, '#ffe27a'); A.rect(11, 17, 10, 10, '#fff6c0'); A.ell(16 + [0, 1, -1][fr], 21, 3, 3.5, '#ffffff');   // sala da lâmpada
-  for (const x of [9, 13, 18, 22]) A.rect(x, 15, 1, 12, '#313941');
-  A.rect(8, 14, 16, 2, '#526070'); A.rect(8, 14, 16, 1, '#bec7cf');
-  for (let x = 5; x <= 26; x += 4) A.rect(x, 22, 1, 5, '#313941'); A.rect(5, 22, 4, 1, '#7a8a9c'); A.rect(23, 22, 4, 1, '#7a8a9c');   // guarda-corpo
-  A.tri(6, 14, 16, 3, 26, 14, '#c3352c'); A.tri(6, 14, 16, 3, 13, 14, '#e0553f'); A.rect(6, 13, 20, 1, '#801c1f'); A.rect(15, 0, 2, 3, '#bec7cf');   // telhado
-  return A;
-}
 // fogueira do centro: 3 níveis. light = luz; fog/k = névoa que abre; see = raio em que os lobos aparecem à noite
 const CAMP_TIERS = [
   { name: 'Fogueira do acampamento', light: 170, fog: 400, k: 0.45, see: 0, hit: 16, glow: 0 },
   { name: 'Lampião da praça', light: 250, fog: 480, k: 0.75, see: 220, hit: 84, top: 124, glow: 90, cost: { wood: 30, stone: 10 }, work: 10, desc: 'Torre de madeira com um grande lampião: ilumina mais longe, abre a névoa e mostra os lobos por perto.' },
-  { name: 'Farol da vila', light: 340, fog: 620, k: 1, see: 340, hit: 118, glow: 102, cost: { stone: 50, wood: 15 }, work: 18, desc: 'Farol de pedra com luz giratória: clareia o meio da vila inteiro.' },
+  { name: 'Farol da vila', light: 340, fog: 620, k: 1, see: 340, hit: 90, top: 130, glow: 96, cost: { stone: 50, wood: 15 }, work: 18, desc: 'Farol de pedra com luz giratória: clareia o meio da vila inteiro.' },
 ];
 const campTier = () => CAMP_TIERS[(G.camp && G.camp.lv) || 0];
 // v0.75: carrinho de mão 16x16 (14x14 + contorno). Vistas: 'side' (para a direita; esquerda = espelhado),
@@ -3800,7 +3784,10 @@ const R = {
     else if (lv === 1 && imgReady('lamp')) {                     // v0.76: torre-lampião do agent-sprite-forge, com o vidro tremeluzindo
       drawSpr(g, sprite('lamp', () => ({ cv: PROP_IMG.lamp, ax: PROP_IMG.lamp.naturalWidth / 2, ay: PROP_IMG.lamp.naturalHeight - 1 })), x, y + 10);
       g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,190,80,${0.1 + 0.08 * fr})`; g.beginPath(); g.ellipse(x, y + 10 - CAMP_TIERS[1].glow, 13, 10, 0, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';
-    } else if (lv === 2) drawSpr(g, sprite(`camp|2|${fr}`, () => mk(artLighthouse(fr), 16, 70, '#23171a')), x, y + 10);
+    } else if (lv === 2 && imgReady('lighthouse')) {             // v0.82: farol do agent-sprite-forge, lâmpada pulsando
+      drawSpr(g, sprite('lighthouse', () => ({ cv: PROP_IMG.lighthouse, ax: PROP_IMG.lighthouse.naturalWidth / 2, ay: PROP_IMG.lighthouse.naturalHeight - 1 })), x, y + 10);
+      g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,220,120,${0.1 + 0.08 * fr})`; g.beginPath(); g.ellipse(x, y + 10 - CAMP_TIERS[2].glow, 14, 12, 0, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';
+    }
     if (c.upg) this.bar(c.cx, y - (lv ? CAMP_TIERS[lv].top || CAMP_TIERS[lv].hit : 44), 54, c.upg.progress / c.upg.def.work, '#9aa3ad');
     if (lv === 0 && chance(0.15)) G.particles.push({ x: x + rnd(-4, 4), y: y + 6 - (big ? 34 : 24), vx: rnd(-6, 6), vy: -30, life: 0.8, max: 0.8, c: '#ffb43f', s: 2, g: -5 });
   },
