@@ -23,8 +23,9 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.89 · 13/12/2026';
+const GAME_VERSION = 'v0.90 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.90', d: '13/12/2026', items: ['Menu com historinha: os porquinhos constroem, os lobos derrubam, há perseguição e tudo recomeça'] },
   { v: 'v0.89', d: '13/12/2026', items: ['Título do menu no centro, com letra de quadrinhos'] },
   { v: 'v0.88', d: '13/12/2026', items: [
     'Carregar jogo: a partida é salva sozinha durante o dia, ao amanhecer e ao voltar ao menu',
@@ -4946,12 +4947,15 @@ const Save = {
   },
 };
 
+// marcos da historinha do menu (s)
+const CINE = { pronto: 8, susto: 9.6, lobos: 9.6, golpe: 12.4, fuga: 13.6, volta: 17.6, fim: 21.5 };
 // v0.87: fundo do menu — os três porquinhos construindo as casas (desenhado em px de arte, ampliado por inteiro)
 const Menu = {
   t: 0,
   draw(dt) {
     const cv = document.getElementById('menu-bg'); if (!cv) return;
     this.t += dt;
+    cv.style.transform = this.t % CINE.fim > CINE.golpe && this.t % CINE.fim < CINE.golpe + 1.6 ? `translate(${Math.floor(this.t * 30) % 2 ? 3 : -3}px, 0)` : '';   // tremor nos golpes
     const W = window.innerWidth, H = window.innerHeight, k = Math.max(2, Math.round(H / 250));
     const w = Math.ceil(W / k), h = Math.ceil(H / k);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = w * k + 'px'; cv.style.height = h * k + 'px'; }
@@ -4971,23 +4975,61 @@ const Menu = {
     g.fillStyle = '#7cb848'; g.fillRect(0, hor + 24, w, h);
     g.fillStyle = '#6fa83e'; for (let i = 0; i < 260; i++) g.fillRect((i * 97) % w, hor + 28 + (i * 53) % Math.max(1, h - hor - 28), 3, 1);
     g.fillStyle = '#d2a064'; g.fillRect(0, base + 8, w, 12); g.fillStyle = '#b8854c'; g.fillRect(0, base + 19, w, 1);
-    // casas subindo, cada uma no seu tempo, com andaime enquanto não fica pronta
-    const free = Math.max(200, w - Math.ceil(300 * (UI.uiScale || 1) / k));
-    [['house_straw', 'pratico', 0.17, 0.15], ['house_wood', 'esperto', 0.47, 0.55], ['house_brick', 'valente', 0.8, 0.95]].forEach(([n, pig, fx, off], i) => {
+    // v0.90: a historinha, em ciclo. Tempos em segundos: construir, admirar, lobos chegam, derrubam, fuga, volta
+    const T = this.t % CINE.fim, free = Math.max(200, w - Math.ceil(300 * (UI.uiScale || 1) / k));
+    const lerpT = (a, b) => clamp((T - a) / (b - a), 0, 1);
+    const casas = [['house_straw', 'pratico', 'grey', 0.17], ['house_wood', 'esperto', 'archer', 0.47], ['house_brick', 'valente', 'alpha', 0.8]];
+    const frame = o => Object.assign({ leg: 0, bob: 0, pose: 'stand', tool: null, tp: 0, sq: 0, ears: 0, shut: 0, lh: 0, streak: 0, blink: 0, inj: 0, flash: 0, hurt: 0 }, o);
+    const passo = (tt, vel) => { const leg = Math.floor(tt * vel) % 4; return { leg, bob: leg % 2 ? -1 : 0, sq: leg === 2 ? 1 : 0, ears: leg === 1 ? 1 : leg === 3 ? -1 : 0 }; };
+    const actors = [];
+    casas.forEach(([n, pig, look, fx], i) => {
       if (!imgReady(n)) return;
-      const im = PROP_IMG[n], hw = im.naturalWidth, hh = im.naturalHeight, x = Math.round(free * fx - hw / 2);
-      const p = Math.min(1, ((t * 0.07 + off) % 1.45) / 1.1 + 0.08), rows = Math.round(hh * p);
-      g.fillStyle = 'rgba(40,24,10,.3)'; g.fillRect(x - 2, base - 3, hw + 4, 5);
-      if (rows > 0) g.drawImage(im, 0, hh - rows, hw, rows, x, base - rows, hw, rows);
-      if (p < 1) {
-        g.fillStyle = '#4a2217'; g.fillRect(x - 3, base - hh, 3, hh); g.fillRect(x + hw, base - hh, 3, hh); g.fillRect(x - 3, base - rows - 3, hw + 6, 3);
-        g.fillStyle = '#b46529'; g.fillRect(x - 2, base - hh, 1, hh); g.fillRect(x + hw + 1, base - hh, 1, hh); g.fillRect(x - 2, base - rows - 2, hw + 4, 1);
+      const im = PROP_IMG[n], hw = im.naturalWidth, hh = im.naturalHeight, x = Math.round(free * fx - hw / 2), meio = x + hw / 2;
+      const cai = CINE.golpe + 0.5 + i * 0.25, q = T < cai ? 0 : clamp((T - cai) / 0.9, 0, 1), some = lerpT(CINE.volta + 1.2, CINE.fim - 0.2);
+      // ---- casa: sobe com andaime, treme com os golpes, desmonta em pedaços e vira entulho ----
+      if (q === 0) {
+        const p = Math.min(1, 0.06 + lerpT(0.4 + i * 0.3, CINE.pronto - 0.6 + i * 0.2)), rows = Math.round(hh * p);
+        const treme = T > CINE.golpe && T < cai ? (Math.floor(T * 30) % 2 ? 2 : -2) : 0;
+        g.fillStyle = 'rgba(40,24,10,.3)'; g.fillRect(x - 2, base - 3, hw + 4, 5);
+        if (rows > 0) g.drawImage(im, 0, hh - rows, hw, rows, x + treme, base - rows, hw, rows);
+        if (p < 1) {
+          g.fillStyle = '#4a2217'; g.fillRect(x - 3, base - hh, 3, hh); g.fillRect(x + hw, base - hh, 3, hh); g.fillRect(x - 3, base - rows - 3, hw + 6, 3);
+          g.fillStyle = '#b46529'; g.fillRect(x - 2, base - hh, 1, hh); g.fillRect(x + hw + 1, base - hh, 1, hh); g.fillRect(x - 2, base - rows - 2, hw + 4, 1);
+        }
+      } else {
+        g.globalAlpha = 1 - some;
+        for (let py = 0, a = 0; py < hh; py += 10) for (let px = 0; px < hw; px += 10, a++) {
+          const r1 = hash2(a, i, 11), r2 = hash2(a, i, 23), pw = Math.min(10, hw - px), ph = Math.min(10, hh - py);
+          const dx = (px + pw / 2 - hw / 2) * 0.9 * q + (r1 - 0.5) * 30 * q, chao = base - 2 - r2 * 9;
+          const y = Math.min(chao, base - hh + py - 40 * r2 * q + (hh - py + 30) * q * q);
+          g.drawImage(im, px, py, pw, ph, Math.round(x + px + dx), Math.round(y), pw, ph);
+        }
+        g.globalAlpha = 1;
+        if (q < 1) { g.fillStyle = `rgba(220,200,170,${0.8 * (1 - q)})`; for (let j = 0; j < 14; j++) { const s = 4 + 8 * hash2(j, i, 5) * (1 - q * 0.5); g.fillRect(Math.round(meio + (hash2(j, i, 7) - 0.5) * (hw + 40 * q) - s / 2), Math.round(base - 6 - hash2(j, i, 9) * 30 * q - s / 2), Math.round(s), Math.round(s)); } }
       }
-      const s = pigStep(PIG_SWING, t + i * 0.23), f = { leg: 0, bob: 0, pose: 'stand', tool: 'hammer', tp: 0, sq: 0, ears: 0, shut: 0, lh: 0, streak: 0, blink: 0, inj: 0, flash: 0, hurt: 0 };
-      for (const key in s) if (key !== 'ms') f[key] = s[key];
-      drawSpr(g, pigSprite(pig, f), x + hw + 13, base + 6, true, 1);
-      if (f.shut) { g.fillStyle = '#fff6c0'; for (let j = 0; j < 4; j++) g.fillRect(x + hw - 2 + ((j * 7 + Math.floor(t * 30)) % 9) - 4, base - 4 - j * 3, 2, 2); }
+      // ---- porquinho: martela, comemora, foge para a direita e depois volta ----
+      const casa = x + hw + 13, fora = w + 30 + i * 8;
+      let px = casa, flip = true, f;
+      if (T < CINE.pronto) {
+        const s = pigStep(PIG_SWING, T + i * 0.23); f = frame({ tool: 'hammer' });
+        for (const key in s) if (key !== 'ms') f[key] = s[key];
+      } else if (T < CINE.susto) f = frame(Math.floor(T * 4 + i) % 2 ? { sq: -1, ears: -1, bob: -1 } : { sq: 1, ears: 1, shut: 1 });   // pulinhos de alegria
+      else if (T < CINE.fuga + i * 0.1) f = frame({ sq: -1, ears: -1 });                                                             // susto
+      else if (T < CINE.volta) { px = casa + (fora - casa) * lerpT(CINE.fuga + i * 0.1, CINE.fuga + 2.4 + i * 0.1); flip = false; f = frame(passo(T + i, 16)); }
+      else { const v = lerpT(CINE.volta + i * 0.2, CINE.fim - 0.4); px = fora + (casa - fora) * v; f = frame(v < 1 ? passo(T + i, 9) : {}); }
+      actors.push({ y: base + 6, draw: () => { drawSpr(g, pigSprite(pig, f), px, base + 6, flip, 1); if (T >= CINE.susto && T < CINE.fuga + 0.4) { g.fillStyle = '#000'; g.fillRect(Math.round(px) - 2, base - 27, 5, 9); g.fillRect(Math.round(px) - 2, base - 16, 5, 5); g.fillStyle = '#fff'; g.fillRect(Math.round(px) - 1, base - 26, 3, 7); g.fillRect(Math.round(px) - 1, base - 15, 3, 3); } if (f.shut && f.tool) { g.fillStyle = '#fff6c0'; for (let j = 0; j < 4; j++) g.fillRect(x + hw - 2 + ((j * 7 + Math.floor(T * 30)) % 9) - 4, base - 4 - j * 3, 2, 2); } } });
+      // ---- lobo: entra pela esquerda, derruba a casa e persegue ----
+      const S = WOLF_SHEET[look];
+      if (!imgReady('wolf_' + look) || T < CINE.lobos + i * 0.2 || T >= CINE.volta) return;
+      const alvo = x - 7, ini = -30 - (2 - i) * 26, chega = lerpT(CINE.lobos + i * 0.2, CINE.golpe), sai = lerpT(CINE.fuga + 0.9 + i * 0.1, CINE.volta - 0.2);
+      let wx = ini + (alvo - ini) * chega, fr = S.ms.length + 2 + Math.floor((T + i * 0.3) * 8) % 4;
+      if (T >= CINE.golpe && T < CINE.fuga + 0.9 + i * 0.1) {                       // golpes repetidos na parede
+        let ms = ((T - CINE.golpe) * 1000) % S.ms.reduce((a, b) => a + b, 0); fr = 1;
+        for (let j = 0; j < S.ms.length; j++) { ms -= S.ms[j]; if (ms < 0) { fr = j + 1; break; } }
+      } else if (sai > 0) wx = alvo + (w + 40 - alvo) * sai;
+      actors.push({ y: base + 8, draw: () => { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(Math.round(wx) - 7, base + 6, 15, 3); drawSpr(g, wolfSheetSprite(look, fr, 0), wx, base + 8, false, 1); } });
     });
+    actors.sort((a, b) => a.y - b.y).forEach(a => a.draw());
   },
 };
 
