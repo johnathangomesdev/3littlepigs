@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.74 · 13/12/2026';
+const GAME_VERSION = 'v0.75 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.75', d: '13/12/2026', items: [
+    'Carrinho de mão novo, do tamanho do porquinho, com a roda girando: de lado, para cima e para baixo',
+  ] },
   { v: 'v0.74', d: '13/12/2026', items: [
     'HUD em pixel art: todos os ícones redesenhados, botões novos de pausa, velocidades, som e configurações',
     'Fonte pixelada em todo o jogo',
@@ -649,7 +652,7 @@ function mk(A, ax, ay, outline, flash) { return { cv: A.render(outline === undef
 // Sprites prontos em PNG (assets/props, gerados com o agent-sprite-forge): âncora = centro do pé (última linha antes do contorno).
 // Enquanto a imagem não carrega, propSpr devolve null e o jogo usa o desenho procedural antigo.
 const PROP_IMG = {};
-for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf', 'cart']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
+for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
 for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2', 'well',
   'fence_sticks', 'fence_wood', 'fence_stone', 'gate_sticks', 'gate', 'gate_stone', 'farm', 'farm_straw']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
 // Lagos: forma sorteada a cada partida e desenhada com o autotile de água (assets/ground/water.png: Wang de cantos,
@@ -1441,6 +1444,32 @@ const CAMP_TIERS = [
   { name: 'Farol da vila', light: 340, fog: 620, k: 1, see: 340, hit: 118, glow: 102, cost: { stone: 50, wood: 15 }, work: 18, desc: 'Farol de pedra com luz giratória: clareia o meio da vila inteiro.' },
 ];
 const campTier = () => CAMP_TIERS[(G.camp && G.camp.lv) || 0];
+// v0.75: carrinho de mão 16x16 (14x14 + contorno). Vistas: 'side' (para a direita; esquerda = espelhado),
+// 'up' (indo para cima: roda em cima) e 'down' (indo para baixo: roda embaixo). 2 quadros de roda.
+const CART_PAL = { o: '#f9a94a', B: '#b46529', b: '#934b1e', D: '#4a2217', S: '#3b3f4a', a: '#7a8a9c', A: '#bec7cf', y: '#ffd23f', h: '#c98a1a', r: '#f07a22', g: '#6aae3c', m: '#8f949f', M: '#c9ced6' };
+const CART_ART = {
+  side: ['..............', '..............', '..............', '..............', '..............', '.oooooooooo...', 'bbBBBBBBBBB...', 'DDbBBBBBBBb...', '...bbbbbbb....', '...bD.........', '...bD.........', '..DD..........', '..............', '..............'],
+  up:   ['..............', '..............', '..............', '...oooooooo...', '...obbbbbbo...', '..oBBBBBBBBo..', '..oBBBBBBBBo..', '..oBBBBBBBBo..', '..obbbbbbbbo..', '...DDDDDDDD...', '..b........b..', '..b........b..', '..D........D..', '..............'],
+  down: ['..D........D..', '..b........b..', '..b........b..', '...oooooooo...', '..obbbbbbbbo..', '..oBBBBBBBBo..', '..oBBBBBBBBo..', '..oBBBBBBBBo..', '..obbbbbbbbo..', '...DDDDDDDD...', '..............', '..............', '..............', '..............'],
+};
+const CART_WHEEL = {
+  side: [['.SSS.', 'SAaAS', 'SaAaS', 'SAaAS', '.SSS.'], ['.SSS.', 'SaAaS', 'SAAAS', 'SaAaS', '.SSS.']],   // raios girando
+  end: [['SSSS', 'SaaS', 'SAAS', 'SaaS'], ['SSSS', 'SAAS', 'SaaS', 'SAAS']],                               // pneu de frente: sulcos rolando
+};
+const CART_LOAD = {
+  wood:  ['.oooooBo', 'bBBBBByB', '.oooooBo', 'bBBBBByB'],
+  stone: ['..MM....', '.MmmmMM.', 'MmmmMmmm', 'mmmmmmmm'],
+  food:  ['.g..g.g.', 'ggrggrgg', 'rrrrrrrr', 'brrbrrbr'],
+  straw: ['..yy.y..', '.yyyyyy.', 'yyhyyyhy', 'hyyyhyyy'],
+};
+function artCart(view, load, fr) {
+  const A = new PixelArt(14, 14), put = (rows, x0, y0) => rows.forEach((r, y) => [...r].forEach((c, x) => { if (c !== '.') A.p(x0 + x, y0 + y, CART_PAL[c]); }));
+  put(CART_ART[view], 0, 0);
+  if (view === 'side') put(CART_WHEEL.side[fr], 9, 8);
+  else put(CART_WHEEL.end[fr], 5, view === 'up' ? 0 : 10);
+  if (CART_LOAD[load]) put(CART_LOAD[load], view === 'side' ? 2 : 3, (view === 'side' ? 2 : 3) - (fr && load === 'straw' ? 1 : 0));
+  return A;
+}
 const PILE_POS = [[0, 9], [8, 9], [16, 9], [4, 5], [12, 5], [8, 1]];
 function artLogPile(n) {
   const A = new PixelArt(26, 14);
@@ -2054,6 +2083,7 @@ class Pig {
     const sp = this.speed * (this.bon.speed || 1) * homeMult(this) * dt * (this.hp < this.maxHp * 0.35 ? 0.7 : 1) * (this.carry.amount && !this.cart ? 0.9 : 1) * (rd ? ROAD_SPEED[rd.lv || 0] : 1) * (this.cart ? CART.speed : 1);
     if (Math.abs(dx) > 0.5) this.dir = dx > 0 ? 1 : -1;
     if (d > 0.5) this.back = dy < -Math.abs(dx) * 0.6;        // indo para cima → de costas
+    if (d > 0.5) this.view = Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? 'up' : 'down') : 'side';
     this.movingT = 0.08; this.walkT += dt;
     if (d <= sp) { this.x = wx; this.y = wy; this.path.shift(); } else { this.x += dx / d * sp; this.y += dy / d * sp; }
     return this.path.length ? 'moving' : 'arrived';
@@ -3717,24 +3747,11 @@ const R = {
     if (b.type === 'tower') this.drawTowerTop(b);
     if (b.type === 'storage') (G.carts || []).filter(c => !c.holder && c.storage === b).forEach((c, i) => this.drawCart(b.tx * TILE - 30 - i * 6, b.bottom - 2 - i * 14, 1, null, 0));   // estacionado à esquerda (à direita fica a fogueira)
   },
-  // carrinho de mão (pixel = 2 px): caçamba de madeira, roda na frente (lado dir), cabos para trás; carga em cima
-  drawCart(x, y, dir, load, wt) {
-    if (imgReady('cart')) {   // v0.62: arte do agent-sprite-forge (tools/arte/carrinho_forge.py): 5 quadros vazio/madeira/pedra/comida/palha
-      const im = PROP_IMG.cart, fw = im.naturalWidth / 5, fh = im.naturalHeight, fr = Math.max(0, ['', 'wood', 'stone', 'food', 'straw'].indexOf(load || ''));
-      const s = sprite('cart|' + fr, () => { const cv = document.createElement('canvas'); cv.width = fw; cv.height = fh; cv.getContext('2d').drawImage(im, fr * fw, 0, fw, fh, 0, 0, fw, fh); return { cv, ax: fw / 2, ay: fh - 1 }; });
-      this.g.fillStyle = 'rgba(0,0,0,.22)'; this.g.beginPath(); this.g.ellipse(x, y - 1, 22, 4, 0, 0, 7); this.g.fill();
-      drawSpr(this.g, s, x, y - (wt && Math.floor(wt * 10) % 2 ? ART : 0), dir < 0);
-      return;
-    }
-    const g = this.g, X = v => Math.round(x + dir * v), R = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(dir > 0 ? X(a) : X(a + w) , y + b, w, h); };
-    g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(x, y - 1, 12, 3, 0, 0, 7); g.fill();
-    R(-14, -8, 6, 2, '#6b4220'); R(-8, -6, 2, 6, '#6b4220');                       // cabo e pé
-    R(-10, -14, 20, 8, '#23171a'); R(-8, -12, 16, 4, '#a06a35'); R(-8, -12, 16, 2, '#c8904f');   // caçamba
-    if (load === 'wood') { R(-6, -18, 12, 4, '#23171a'); R(-5, -17, 10, 2, '#8a5426'); R(3, -17, 2, 2, '#e0b77a'); R(-4, -21, 8, 3, '#23171a'); R(-3, -20, 6, 1, '#a0642f'); }
-    else if (load === 'stone') { R(-6, -18, 12, 5, '#23171a'); R(-5, -17, 5, 3, '#8f949f'); R(1, -17, 4, 3, '#b3b8c2'); R(-2, -20, 5, 3, '#23171a'); R(-1, -19, 3, 2, '#b3b8c2'); }
-    else if (load === 'food') { R(-5, -17, 10, 3, '#f08a24'); }
-    const sp = Math.floor((wt || 0) * 10) % 2;
-    R(8, -6, 8, 8, '#23171a'); R(10, -4, 4, 4, sp ? '#6b6f7a' : '#8f949f'); R(11, -3, 2, 2, '#3f434c');   // roda
+  // carrinho de mão: roda gira e a caçamba quica 1 px enquanto anda
+  drawCart(x, y, dir, load, wt, view = 'side') {
+    const fr = Math.floor((wt || 0) * 9) % 2;
+    this.g.fillStyle = 'rgba(0,0,0,.22)'; this.g.beginPath(); this.g.ellipse(x, y - 1, view === 'side' ? 14 : 11, 3, 0, 0, 7); this.g.fill();
+    drawSpr(this.g, sprite(`cart|${view}|${load}|${fr}`, () => mk(artCart(view, load, fr), 7, 13)), x, y - (fr ? ART : 0), view === 'side' && dir < 0);
   },
   drawTowerTop(b) { for (const s of b.posts) this.drawTowerSlot(b, s); },
   drawTowerSlot(b, s) {
@@ -3805,8 +3822,11 @@ const R = {
   drawPig(p, x, y) {
     const g = this.g, f = this.pigFrame(p);
     g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y - 1, 10, 3, 0, 0, 7); g.fill();
+    // carrinho: na frente do porquinho conforme o rumo (para cima ele fica atrás no desenho, mais longe)
+    const view = p.view || 'side', cart = () => this.drawCart(x + (view === 'side' ? (p.dir < 0 ? -26 : 26) : 0), y + (view === 'up' ? -22 : view === 'down' ? 16 : 0), p.dir < 0 ? -1 : 1, p.carry.amount > 0 ? p.carry.type : null, p.movingT > 0 ? p.walkT : 0, view);
+    if (p.cart && view === 'up') cart();
     drawSpr(g, pigSprite(p.def.id, f), x, y, p.dir < 0);
-    if (p.cart) this.drawCart(x + (p.dir < 0 ? -32 : 32), y, p.dir < 0 ? -1 : 1, p.carry.amount > 0 ? p.carry.type : null, p.movingT > 0 ? p.walkT : 0);
+    if (p.cart && view !== 'up') cart();
     if (p.carry.amount > 0 && p.carry.type && !p.cart) {   // com carrinho de mão a carga vai na caçamba, não na cabeça
       g.save(); g.translate(0, f.load);
       const t = p.carry.type;
