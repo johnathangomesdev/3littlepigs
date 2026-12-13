@@ -1,6 +1,6 @@
 'use strict';
 /* =============================================================================
-   THE THREE LITTLE PIGS — Demo jogável
+   PIGLETS MUST LIVE — Demo jogável
    Gerenciamento de trabalhadores + construção + Tower Defense com sobrevivência.
    HTML5 + Canvas 2D + JavaScript puro, sem bibliotecas.
 
@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.86 · 13/12/2026';
+const GAME_VERSION = 'v0.87 · 13/12/2026';
 const CHANGELOG = [
+  { v: 'v0.87', d: '13/12/2026', items: [
+    'O jogo agora se chama Piglets Must Live e tem menu principal: porquinhos construindo ao fundo e placas penduradas numa haste de ferro',
+    'Caixa de eventos no canto inferior esquerdo, transparente; os avisos antigos vão sumindo',
+  ] },
   { v: 'v0.86', d: '13/12/2026', items: [
     'Fogueira quadrada, no mesmo grid das outras construções (também o lampião e o farol assentam na base do terreno)',
   ] },
@@ -3994,7 +3998,6 @@ const UI = {
   init() {
     this.el = id => document.getElementById(id);
     document.querySelectorAll('img[data-icon]').forEach(img => { img.src = ICON[img.dataset.icon]; });
-    this.el('start-pigs').innerHTML = PIG_DEFS.map(d => `<figure><img src="${portraitOf(d.id)}" alt=""><figcaption>${d.name}</figcaption></figure>`).join('');
     // passar o mouse num quadrado da doca mostra o cartão da construção (canto de baixo à direita)
     document.addEventListener('pointerover', e => { const h = e.target.closest && e.target.closest('[data-hover]'), v = h ? h.dataset.hover : null; if (v !== this.hoverType) { this.hoverType = v; this.dirty(); } });
     document.addEventListener('pointerdown', e => {
@@ -4023,9 +4026,10 @@ const UI = {
     this.el('game-version').style.top = mob ? px(this.el('speedbox').getBoundingClientRect().bottom + 4 * s) : '';   // celular: embaixo dos botões de velocidade
     const rTl = tl.getBoundingClientRect(), dock = this.el('dock'), rD = dock.getBoundingClientRect();
     const top = Math.max(rTl.bottom, rTb.bottom) + 8 * s, topR = Math.max(this.el('speedbox').getBoundingClientRect().bottom, rTb.bottom) + 8 * s, bot = (rD.height ? H - rD.top : 0) + 8 * s;
-    this.el('toasts').style.top = px(rTl.bottom + 16 * s);   // abaixo do botão da Vila (e da faixa, quando ela desce)
+    const tb2 = this.el('toasts'); tb2.style.top = 'auto';   // eventos: canto inferior esquerdo (acima da doca se ela ocupar o canto)
+    tb2.style.bottom = px((rD.height ? rD.left : 1e9) > 316 * s ? 8 * s : bot);
     this.el('panel-main').style.top = px(topR); this.el('panel-main').style.maxHeight = px(Math.max(80, H - topR - bot));
-    const sel = this.el('panel-select'), sb = (rD.height ? rD.left : 1e9) > 340 * s ? 8 * s : bot;   // cartões: canto de baixo à esquerda
+    const sel = this.el('panel-select'), sb = ((rD.height ? rD.left : 1e9) > 340 * s ? 8 * s : bot) + (mob ? 96 : 124) * s;   // cartões: canto de baixo à esquerda
     sel.style.bottom = px(sb); sel.style.maxHeight = px(Math.max(80, H - top - sb));
     this.el('buildbar').style.bottom = px(bot);
   },
@@ -4035,6 +4039,12 @@ const UI = {
     switch (a) {
       case 'panel': this.openPanel(this.panel === d.p ? null : d.p); break;
       case 'close-panel': this.openPanel(null); break;
+      case 'menu-play': SFX.init(); this.menuView('menu-modes'); break;
+      case 'menu-config': this.menuView('menu-config'); break;
+      case 'menu-back': this.menuView('menu-main'); break;
+      case 'menu-exit': window.close(); this.menuView('menu-bye'); break;   // o navegador só fecha abas abertas por script
+      case 'menu-load': break;
+      case 'fullscreen': if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); break;
       case 'avatar': this.el('avatar-pick').classList.toggle('hidden'); break;
       case 'setavatar': AVATAR = d.id; try { localStorage.setItem('tlp_avatar', d.id); } catch (e) { /* sem armazenamento */ } this.showAvatar(); this.el('avatar-pick').classList.add('hidden'); break;
       case 'close-sel': Actions.deselect(); break;
@@ -4062,7 +4072,7 @@ const UI = {
 
       case 'center': { const s = G.selected; if (s) { Cam.x = s.onTower ? s.onTower.cx : (s.inHouse ? s.inHouse.cx : (s.cx !== undefined ? s.cx : s.x)); Cam.y = s.onTower ? s.onTower.cy : (s.inHouse ? s.inHouse.cy : (s.cy !== undefined ? s.cy : s.y)); Cam.clampPos(); } break; }
       case 'speed': this.setSpeed(+d.v); break;
-      case 'sound': SFX.on = !SFX.on; this.el('btn-sound').classList.toggle('on', !SFX.on); this.el('btn-sound').querySelector('img').src = ICON[SFX.on ? 'sound' : 'mute']; break;
+      case 'sound': SFX.on = !SFX.on; this.el('btn-sound').classList.toggle('on', !SFX.on); this.el('btn-sound').querySelector('img').src = ICON[SFX.on ? 'sound' : 'mute']; this.el('cfg-sound').textContent = 'Som: ' + (SFX.on ? 'ligado' : 'desligado'); break;
       case 'menu': if (G.started && !G.over) this.showScreen('pause'); break;
       case 'play': SFX.init(); if (!G.started || G.over || (d.mode === 'endless') !== !!G.endless) Game.newGame(d.mode === 'endless'); this.showScreen(null); G.running = true; G.paused = false; this.introBanner(); break;
       case 'restart': SFX.init(); Game.newGame(G.endless); this.showScreen(null); G.running = true; G.paused = false; this.introBanner(); break;
@@ -4091,9 +4101,13 @@ const UI = {
   },
   showScreen(s) {
     this.screen = s;
+    document.getElementById('app').classList.toggle('menu', s === 'start');
+    if (s === 'start') { this.menuView('menu-main'); this.el('menu-normal').textContent = G.started && G.running && !G.over ? 'Continuar' : 'Novo jogo'; }
     for (const k of ['start', 'pause', 'end', 'cards']) this.el('screen-' + k).classList.toggle('hidden', s !== k);
     if (s === 'pause') G.paused = true;
+    if (!s && this.ready) this.layout();
   },
+  menuView(id) { for (const k of ['menu-main', 'menu-modes', 'menu-config', 'menu-bye']) this.el(k).classList.toggle('hidden', k !== id); this.el('menu-hang').classList.toggle('hidden', id === 'menu-config' || id === 'menu-bye'); },
   showEnd(win, why) {
     this.el('end-title').textContent = win ? 'Vitória!' : 'Derrota…';
     const alive = G.pigs.filter(p => !p.dead).length;
@@ -4861,6 +4875,51 @@ function showVersion() {
   const c = document.getElementById('changelog'); if (!c) return;
   c.innerHTML = `<b>Novidades da ${CHANGELOG[0].v}</b><ul>${CHANGELOG[0].items.map(t => `<li>${t}</li>`).join('')}</ul>`;
 }
+// v0.87: fundo do menu — os três porquinhos construindo as casas (desenhado em px de arte, ampliado por inteiro)
+const Menu = {
+  t: 0,
+  draw(dt) {
+    const cv = document.getElementById('menu-bg'); if (!cv) return;
+    this.t += dt;
+    const W = window.innerWidth, H = window.innerHeight, k = Math.max(2, Math.round(H / 250));
+    const w = Math.ceil(W / k), h = Math.ceil(H / k);
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = w * k + 'px'; cv.style.height = h * k + 'px'; }
+    const g = cv.getContext('2d'), t = this.t; g.imageSmoothingEnabled = false;
+    const hor = Math.round(h * 0.5), base = Math.round(h * 0.84);
+    ['#5ca2e2', '#74b4ee', '#90c8f6', '#b8e0fa'].forEach((c, i) => { g.fillStyle = c; g.fillRect(0, Math.round(hor * i / 4), w, Math.ceil(hor / 4) + 1); });
+    g.fillStyle = '#fff6c0'; g.fillRect(Math.round(w * 0.52), Math.round(h * 0.1), 14, 14); g.fillStyle = '#ffd23f'; g.fillRect(Math.round(w * 0.52) + 2, Math.round(h * 0.1) + 2, 10, 10);
+    g.fillStyle = '#ffffff';
+    for (const [cx, cy, cw] of [[0.1, 0.1, 40], [0.38, 0.2, 28], [0.7, 0.08, 46], [0.88, 0.26, 24]]) {
+      const x = Math.round(((cx * w + t * 4) % (w + 80)) - 40), y = Math.round(cy * h);
+      g.fillRect(x, y, cw, 6); g.fillRect(x + 5, y - 4, cw - 16, 4); g.fillRect(x + 3, y + 6, cw - 8, 3);
+    }
+    const hill = (yb, amp, freq, cor) => { g.fillStyle = cor; for (let x = 0; x < w; x += 2) { const y = Math.round(yb - Math.abs(Math.sin(x * freq + amp)) * amp); g.fillRect(x, y, 2, h - y); } };
+    hill(hor + 4, 26, 0.012, '#6aa45a'); hill(hor + 14, 14, 0.031, '#4f8a42');
+    const tree = (n, x, y) => { if (imgReady(n)) { const im = PROP_IMG[n]; g.drawImage(im, Math.round(x - im.naturalWidth / 2), Math.round(y - im.naturalHeight)); } };
+    for (let x = 8, i = 0; x < w + 20; x += 23, i++) tree('tree' + (i * 7 % 3), x, hor + 26 + (i % 2) * 5);
+    g.fillStyle = '#7cb848'; g.fillRect(0, hor + 24, w, h);
+    g.fillStyle = '#6fa83e'; for (let i = 0; i < 260; i++) g.fillRect((i * 97) % w, hor + 28 + (i * 53) % Math.max(1, h - hor - 28), 3, 1);
+    g.fillStyle = '#d2a064'; g.fillRect(0, base + 8, w, 12); g.fillStyle = '#b8854c'; g.fillRect(0, base + 19, w, 1);
+    // casas subindo, cada uma no seu tempo, com andaime enquanto não fica pronta
+    const free = Math.max(200, w - Math.ceil(300 * (UI.uiScale || 1) / k));
+    [['house_straw', 'pratico', 0.17, 0.15], ['house_wood', 'esperto', 0.47, 0.55], ['house_brick', 'valente', 0.8, 0.95]].forEach(([n, pig, fx, off], i) => {
+      if (!imgReady(n)) return;
+      const im = PROP_IMG[n], hw = im.naturalWidth, hh = im.naturalHeight, x = Math.round(free * fx - hw / 2);
+      const p = Math.min(1, ((t * 0.07 + off) % 1.45) / 1.1 + 0.08), rows = Math.round(hh * p);
+      g.fillStyle = 'rgba(40,24,10,.3)'; g.fillRect(x - 2, base - 3, hw + 4, 5);
+      if (rows > 0) g.drawImage(im, 0, hh - rows, hw, rows, x, base - rows, hw, rows);
+      if (p < 1) {
+        g.fillStyle = '#4a2217'; g.fillRect(x - 3, base - hh, 3, hh); g.fillRect(x + hw, base - hh, 3, hh); g.fillRect(x - 3, base - rows - 3, hw + 6, 3);
+        g.fillStyle = '#b46529'; g.fillRect(x - 2, base - hh, 1, hh); g.fillRect(x + hw + 1, base - hh, 1, hh); g.fillRect(x - 2, base - rows - 2, hw + 4, 1);
+      }
+      const s = pigStep(PIG_SWING, t + i * 0.23), f = { leg: 0, bob: 0, pose: 'stand', tool: 'hammer', tp: 0, sq: 0, ears: 0, shut: 0, lh: 0, streak: 0, blink: 0, inj: 0, flash: 0, hurt: 0 };
+      for (const key in s) if (key !== 'ms') f[key] = s[key];
+      drawSpr(g, pigSprite(pig, f), x + hw + 13, base + 6, true, 1);
+      if (f.shut) { g.fillStyle = '#fff6c0'; for (let j = 0; j < 4; j++) g.fillRect(x + hw - 2 + ((j * 7 + Math.floor(t * 30)) % 9) - 4, base - 4 - j * 3, 2, 2); }
+    });
+  },
+};
+
 function boot() {
   showVersion();
   buildIcons();
@@ -4878,6 +4937,7 @@ function boot() {
     Input.updateCamera(rdt);
     if (G.running && !G.paused && !G.over && !UI.screen) for (let i = 0; i < G.speed; i++) Game.update(Math.min(rdt, 0.05));
     R.draw(rdt); UI.tick(rdt);
+    if (UI.screen === 'start') Menu.draw(rdt);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

@@ -469,3 +469,31 @@ html.mobile #toasts { width: 240px; height: 84px; }
 #dock .dock-tabs { align-items: stretch; padding: 0; }
 #dock .dtab, #dock .dock-tabs.solo .dtab, #dock .dtab.on { padding: 0 8px; height: 46px; align-items: center; }
 #dock .dtab img { width: 32px; height: 32px; margin: 0; }
+
+/* ---------- v0.87: eventos transparentes no canto inferior esquerdo ---------- */
+#toasts { top: auto; bottom: 8px; left: 8px; width: 300px; height: auto; max-height: 112px; border: 2px solid rgba(36,21,12,.45); border-image: none; background: rgba(30,18,8,.32); padding: 2px 4px; }
+#toasts .toast, html.mobile #toasts .toast:not(:nth-last-child(-n+2)) { animation: logfade 14s linear forwards; }
+#toasts:hover { background: rgba(30,18,8,.7); }
+#toasts:hover .toast { animation: none; opacity: 1; }
+@keyframes logfade { 0%, 35% { opacity: 1; } 100% { opacity: .22; } }
+html.mobile #toasts { width: 240px; max-height: 84px; }
+
+/* ---------- v0.87: menu principal ---------- */
+#screen-start.overlay { display: block; background: #5ca2e2; overflow: hidden; }
+#screen-start.overlay.hidden { display: none; }
+#app.menu #hud-tl, #app.menu #topbar, #app.menu #speedbox, #app.menu #dock, #app.menu #toasts, #app.menu .panel, #app.menu #buildbar, #app.menu #dev-btn, #app.menu #dev-panel, #app.menu #banner { display: none !important; }
+#menu-bg { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+#menu-title { position: absolute; left: 4vw; top: 3vh; margin: 0; font-weight: 400; font-size: clamp(34px, 9vh, 92px); line-height: .92; letter-spacing: 2px;
+  text-shadow: -3px 0 0 #000, 3px 0 0 #000, 0 -3px 0 #000, 0 3px 0 #000, -3px -3px 0 #000, 3px 3px 0 #000, 0 8px 0 #6e2018 !important; }
+#menu-hang { position: absolute; right: 0; top: 6vh; width: 380px; zoom: var(--ui, 1); display: flex; flex-direction: column; align-items: center; }
+.mrod { display: block; width: 380px; height: 16px; background: url("assets/ui/rod_menu.png") right top no-repeat; image-rendering: pixelated; }
+.signs { display: flex; flex-direction: column; align-items: center; }
+.mlink { display: flex; justify-content: space-between; width: 180px; height: 16px; margin: -3px 0; position: relative; z-index: 1; pointer-events: none; }
+.mlink i { display: block; width: 12px; height: 22px; background: url("assets/ui/chain.png") no-repeat; image-rendering: pixelated; }
+.msign { font: inherit; font-size: 30px; cursor: pointer; width: 260px; height: 56px; padding: 0; border: 10px solid transparent; border-image: url("assets/ui/wood.png") 10 fill / 10px repeat; background: none; line-height: 1; }
+.msign:hover:not([disabled]) { transform: translateY(3px); filter: brightness(1.18); }
+.msign[disabled] { filter: grayscale(.7) brightness(.75); cursor: not-allowed; }
+#menu-config, #menu-bye { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); zoom: var(--ui, 1); width: 480px; max-height: 92vh; overflow-y: auto; text-align: center; padding: 4px 12px; }
+#menu-config h2, #menu-bye h2 { margin: 4px 0; font-size: 30px; } #menu-config h3 { margin: 8px 0 2px; font-size: 20px; }
+#menu-config .btnrow, #menu-bye .btnrow { justify-content: center; }
+#app.menu #game-version { top: auto !important; bottom: 6px; }

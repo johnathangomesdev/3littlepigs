@@ -1,4 +1,4 @@
-# The Three Little Pigs — Registro técnico para agentes
+# Piglets Must Live — Registro técnico para agentes
 
 Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi alterado/criado/ajustado e **como** (arquivo, função, números), na seção 7.
 
@@ -77,6 +77,7 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 
 ## 7. Histórico (o que mudou e como)
 
+- **v0.87:** nome **Piglets Must Live** (repositório e URL continuam `3littlepigs`; chaves `tlp_*` mantidas). Menu principal: `#menu-bg` desenhado por `Menu.draw` (casas subindo + porquinhos no `PIG_SWING`), placas `.msign` penduradas em `rod_menu.png`; `#app.menu` esconde a HUD; `UI.menuView`. Configurações do menu: som, tela cheia, avatar, controles, novidades. Sair tenta `window.close()` e mostra despedida. `#toasts` no canto inferior esquerdo, translúcido, desbotando (`logfade`); `#panel-select` fica acima.
 - **v0.86:** fogueira do centro alinhada ao grid 2x2: `artCampfire` 30x40 quadrada (anel de pedras em quadrado), sombra e seleção retangulares; fogueira, lampião e farol ancorados em `c.bottom` como as outras construções (luz e facho também).
 - **v0.85:** sem mudança no jogo. Depois do push da v0.84 o GitHub Pages serviu a raiz `/` com 0 bytes (cópia vazia no CDN; `/index.html` vinha certo). Um novo push resolveu o cache. Ao conferir publicação, teste a **raiz** do site (tamanho > 0), não só o `game.js`.
 - **v0.84:** no canto do relógio, `.rod` (`assets/ui/rod.png`) sai de trás do `#sky` e segura `#clock-plank` e `#medal` por `.chain`. Barra de cima e abas: ícones de 32 px sem margem negativa, alturas fixas (36/46).

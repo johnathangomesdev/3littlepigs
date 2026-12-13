@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-  <title>The Three Little Pigs — Demo</title>
+  <title>Piglets Must Live</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -55,31 +55,47 @@
   <div id="toasts"></div>
   <div id="banner"></div>
 
-  <!-- Tela inicial -->
+  <!-- Menu principal: cena dos porquinhos construindo + placas penduradas numa haste de ferro -->
   <div id="screen-start" class="overlay">
-    <div class="card wood">
-      <div class="title">The Three Little Pigs</div>
-      <div class="subtitle">Os Três Porquinhos · Demo</div>
-      <div id="start-pigs"></div>
-      <div class="subtitle">Escolha seu avatar</div>
-      <div class="avatar-grid" id="start-avatars"></div>
-      <p class="lead">Prático, Valente e Esperto começam com uma fogueira e um armazém de palha numa clareira da floresta (o mapa muda a cada partida). Dê tarefas e prioridades, corte árvores e quebre pedras (elas acabam!), construa casas, cercas e torres (de gravetos → madeira → pedra), arme as torres com bestas ou catapultas e sobreviva a <b>11 noites</b> de ataques dos lobos, que chegam pelas <b>4 trilhas</b> e só aparecem na névoa quando entram na luz das torres (já na primeira noite! a partir da 6ª chegam os lobos arqueiros e na 11ª o Lobo Alfa). A cada onda vencida, escolha uma carta de melhoria. No <b>Modo Infinito</b> as noites não acabam: cada onda traz mais lobos e mais fortes.</p>
-      <div class="row">
-        <button class="btn big" data-act="play">Jogar</button>
-        <button class="btn big" data-act="play" data-mode="endless">Modo Infinito</button>
-        <button class="btn big" data-act="restart">Reiniciar</button>
+    <canvas id="menu-bg"></canvas>
+    <h1 id="menu-title">Piglets<br>Must Live</h1>
+    <nav id="menu-hang">
+      <i class="mrod"></i>
+      <div id="menu-main" class="signs">
+        <div class="mlink"><i></i><i></i></div><button class="msign" data-act="menu-play">Jogar</button>
+        <div class="mlink"><i></i><i></i></div><button class="msign" id="menu-load" data-act="menu-load" disabled title="Ainda não há jogo salvo">Carregar</button>
+        <div class="mlink"><i></i><i></i></div><button class="msign" data-act="menu-config">Configurações</button>
+        <div class="mlink"><i></i><i></i></div><button class="msign" data-act="menu-exit">Sair</button>
       </div>
-      <div id="changelog"></div>
+      <div id="menu-modes" class="signs hidden">
+        <div class="mlink"><i></i><i></i></div><button class="msign" id="menu-normal" data-act="play">Novo jogo</button>
+        <div class="mlink"><i></i><i></i></div><button class="msign" data-act="play" data-mode="endless">Modo Infinito</button>
+        <div class="mlink"><i></i><i></i></div><button class="msign" data-act="menu-back">Voltar</button>
+      </div>
+    </nav>
+    <section id="menu-config" class="parch hidden">
+      <h2>Configurações</h2>
+      <div class="btnrow"><button class="btn" id="cfg-sound" data-act="sound">Som: ligado</button><button class="btn" data-act="fullscreen">Tela cheia</button></div>
+      <h3>Seu avatar</h3>
+      <div class="avatar-grid" id="start-avatars"></div>
+      <h3>Controles</h3>
       <div class="help">
         <div><b>WASD / setas</b> mover câmera</div>
         <div><b>Roda do mouse</b> zoom</div>
-        <div><b>Clique</b> selecionar · com um porquinho selecionado, <b>clique no destino</b> para ele ir</div>
-        <div><b>Botão direito / meio</b> arrastar mapa</div>
+        <div><b>Clique</b> selecionar e mandar ir</div>
+        <div><b>Botão direito</b> arrastar mapa</div>
         <div><b>Espaço</b> pausar · <b>1-3</b> velocidade</div>
-        <div><b>Enter</b> confirmar obra · <b>Esc</b> cancelar</div>
-        <div><b>F2</b> modo DEV (lobos e robô)</div>
+        <div><b>Enter</b> confirmar · <b>Esc</b> cancelar</div>
+        <div><b>F2</b> modo DEV</div>
       </div>
-    </div>
+      <div id="changelog"></div>
+      <div class="btnrow"><button class="btn" data-act="menu-back">Voltar</button></div>
+    </section>
+    <section id="menu-bye" class="parch hidden">
+      <h2>Até a próxima!</h2>
+      <p>Obrigado por jogar. Pode fechar esta aba.</p>
+      <div class="btnrow"><button class="btn" data-act="menu-back">Voltar ao menu</button></div>
+    </section>
   </div>
 
   <!-- Pausa -->
