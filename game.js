@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.06 · 14/12/2026';
+const GAME_VERSION = 'v1.07 · 14/12/2026';
 const CHANGELOG = [
+  { v: 'v1.07', d: '14/12/2026', items: [
+    'O armazém de pedra ocupa a área do desenho (4x3); para melhorar é preciso ter espaço em volta',
+    'Barra de cima conta todas as bestas e catapultas construídas, guardadas ou nas torres',
+  ] },
   { v: 'v1.06', d: '14/12/2026', items: ['Portão em muro vertical agora fica em pé, mesmo em muro de duas fileiras'] },
   { v: 'v1.05', d: '14/12/2026', items: ['Poço com telhado no formato do das casas, em azul'] },
   { v: 'v1.04', d: '14/12/2026', items: ['Poço de telhado azul pontudo, redesenhado no estilo das outras construções'] },
@@ -565,7 +569,10 @@ const EXT_TOWERS = 6;   // robô: até 4 de entrada + 6 externas (fora da muralh
 function tierCost(type, k) { const c = { ...BTYPES[type].cost }, T = BLD_TIERS[type]; for (let i = 1; i <= k; i++) for (const r in T[i].cost) c[r] = (c[r] || 0) + T[i].cost[r]; return c; }
 function tierWork(type, k) { let w = BTYPES[type].work; const T = BLD_TIERS[type]; for (let i = 1; i <= k; i++) w += T[i].work; return w; }
 function maxTierOf(type) { return BLD_TIERS[type] ? Math.min(BLD_TIERS[type].length - 1, (G.maxTier || {})[type] || 0) : 0; }
-function setTier(b, k) { const T = BLD_TIERS[b.type][k]; b.lv = k; b.tier = k >= 2 ? 1 : 0; b.name = T.name; b.maxHp = T.hp; b.work = tierWork(b.type, k); b.cost = tierCost(b.type, k); }
+// área (ladrilhos) de uma construção num nível: o armazém de pedra ocupa 4x3, como o desenho dele
+const TIER_FP = { storage: [null, null, [4, 3]] };
+function fpOf(type, lv) { const f = TIER_FP[type] && TIER_FP[type][lv || 0]; return f || [BTYPES[type].w, BTYPES[type].h]; }
+function setTier(b, k) { [b.w, b.h] = TIER_FP[b.type] ? fpOf(b.type, k) : [b.w, b.h]; const T = BLD_TIERS[b.type][k]; b.lv = k; b.tier = k >= 2 ? 1 : 0; b.name = T.name; b.maxHp = T.hp; b.work = tierWork(b.type, k); b.cost = tierCost(b.type, k); }
 function cartLimit() { const st = G.buildings.filter(b => b.type === 'storage' && b.complete && !b.removed); const lv = Math.max(0, ...st.map(b => b.lv || 0)); return lv >= 2 ? 2 : lv >= 1 ? 1 : 0; }
 function cartsOrdered() { return (G.carts || []).length + G.buildings.filter(b => b.cartJob && !b.removed).length; }
 function cartStorage() { return G.buildings.filter(b => b.type === 'storage' && b.complete && !b.removed && !b.ruined && (b.lv || 0) >= 1).sort((a, b) => (b.lv || 0) - (a.lv || 0))[0] || null; }
@@ -3204,9 +3211,11 @@ function storeRes(k, a, x, y) {
 }
 // ---------- melhorias: palha/gravetos → madeira → pedra (e casas: palha → madeira → tijolos) ----------
 // Casa que vai crescer: área nova (cresce para cima; se ficar mais larga, tenta à direita e depois à esquerda).
-function houseGrowRect(b, style) {
-  const [w, h] = HOUSE_FP[style]; if (w === b.w && h === b.h) return { tx: b.tx, ty: b.ty, w, h };
-  const ty = b.ty + b.h - h, opts = w > b.w ? [b.tx, b.tx - (w - b.w)] : [b.tx];
+function houseGrowRect(b, style) { return growRect(b, ...HOUSE_FP[style]); }
+// cresce para cima mantendo a base; mais larga: tenta centralizada, depois para um lado e para o outro
+function growRect(b, w, h) {
+  if (w === b.w && h === b.h) return { tx: b.tx, ty: b.ty, w, h };
+  const extra = w - b.w, ty = b.ty + b.h - h, opts = extra > 0 ? [...new Set([b.tx - (extra >> 1), b.tx, b.tx - extra])] : [b.tx];
   for (const tx of opts) if (houseAreaFree(b, tx, ty, w, h)) return { tx, ty, w, h };
   return null;
 }
@@ -3225,9 +3234,9 @@ function growHouse(b, r) {
   if (r.tx === b.tx && r.ty === b.ty && r.w === b.w && r.h === b.h) return;
   for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) { const k = World.idx(b.tx + i, b.ty + j); if (World.bgrid[k] === b.id) World.bgrid[k] = 0; }
   for (let y = r.ty; y < r.ty + r.h; y++) for (let x = r.tx; x < r.tx + r.w; x++) { const o = buildingAt(x, y); if (o && o !== b && o.type === 'road') removeBuilding(o); }
-  b.doorDx = (b.doorDx ?? 1) + (b.tx - r.tx); b.tx = r.tx; b.ty = r.ty; b.w = r.w; b.h = r.h;
+  if (b.type === 'house') b.doorDx = (b.doorDx ?? 1) + (b.tx - r.tx); b.tx = r.tx; b.ty = r.ty; b.w = r.w; b.h = r.h;
   for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) World.bgrid[World.idx(b.tx + i, b.ty + j)] = b.id;
-  World.noBuild[World.idx(b.door.x, b.door.y)] = 1;
+  if (b.type === 'house') World.noBuild[World.idx(b.door.x, b.door.y)] = 1;
   pushEntitiesOff(b);   // quem estiver no espaço novo sai; quem passaria por ele refaz o caminho (moveStep)
 }
 function startUpgrade(b) {
@@ -3236,6 +3245,7 @@ function startUpgrade(b) {
   if (!Build.affordable(d.cost)) return false;
   // a casa cresce já no começo da obra (reserva o chão); sem espaço, não dá para melhorar
   if (b.type === 'house') { const r = houseGrowRect(b, d.to); if (!r) { G.upgNoRoom = true; return false; } growHouse(b, r); }
+  else if (TIER_FP[b.type]) { const r = growRect(b, ...fpOf(b.type, (b.lv || 0) + 1)); if (!r) { G.upgNoRoom = true; return false; } growHouse(b, r); }
   for (const k in d.cost) G.res[k] -= d.cost[k];
   b.upg = { def: d, progress: 0 }; b.reservedBy = null;
   for (const p of G.pigs) if (p.job && p.job.type === 'idle') p.abortJob();
@@ -3680,10 +3690,10 @@ const Build = {
   type: null, tier: 0, pending: [], line: [], drag: null, hover: null,
   begin(type, tier = 0) { this.type = type; this.tier = BLD_TIERS[type] ? Math.min(tier, maxTierOf(type)) : 0; this.pending = []; this.line = []; this.drag = null; Actions.deselect(); UI.moveMode = false; UI.dirty(); },
   cancel() { this.type = null; this.pending = []; this.line = []; this.drag = null; if (typeof UI !== 'undefined' && UI.ready) UI.dirty(); },
-  footprint(type, wx, wy) { const bt = BTYPES[type]; return { tx: Math.floor(wx / TILE - bt.w / 2 + 0.5), ty: Math.floor(wy / TILE - bt.h / 2 + 0.5) }; },
+  footprint(type, wx, wy) { const [w, h] = fpOf(type, this.tier); return { tx: Math.floor(wx / TILE - w / 2 + 0.5), ty: Math.floor(wy / TILE - h / 2 + 0.5) }; },
   canPlace(type, tx, ty, ignorePending = false) {
-    const bt = BTYPES[type];
-    for (let j = 0; j < bt.h; j++) for (let i = 0; i < bt.w; i++) {
+    const [bw, bh] = fpOf(type, type === this.type ? this.tier : 0);
+    for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) {
       const x = tx + i, y = ty + j;
       if (x < 1 || y < 1 || x >= MAP_W - 1 || y >= MAP_H - 1) return false;
       const k = World.idx(x, y);
@@ -3691,7 +3701,7 @@ const Build = {
       if (type === 'road' && (World.tiles[k] === T_PATH || World.tiles[k] === T_PLAZA)) return false;   // v0.54: não faz caminho em cima das trilhas
       const n = nodeAt(x, y); if (n && n.amount > 0) return false;
       if (pileAt(x, y)) return false;   // monte de recurso no chão: recolha antes de construir ali
-      if (!ignorePending && this.pending.some(p => x >= p.tx && x < p.tx + bt.w && y >= p.ty && y < p.ty + bt.h)) return false;
+      if (!ignorePending && this.pending.some(p => x >= p.tx && x < p.tx + bw && y >= p.ty && y < p.ty + bh)) return false;
     }
     return true;
   },
@@ -3724,7 +3734,7 @@ const Build = {
     for (const p of this.pending) {
       if (!this.canPlace(this.type, p.tx, p.ty, true)) continue;
       const bt = BTYPES[this.type];
-      for (let j = 0; j < bt.h; j++) for (let i = 0; i < bt.w; i++) { const nd = nodeAt(p.tx + i, p.ty + j); if (nd) { World.ngrid[World.idx(nd.tx, nd.ty)] = 0; nd.removed = true; } }
+      const [bw, bh] = fpOf(this.type, this.tier); for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) { const nd = nodeAt(p.tx + i, p.ty + j); if (nd) { World.ngrid[World.idx(nd.tx, nd.ty)] = 0; nd.removed = true; } }
       const nb = bt.style ? new Building('house', p.tx, p.ty, { style: bt.style }) : bt.crop ? new Building('farm', p.tx, p.ty, { complete: false, crop: bt.crop }) : new Building(this.type, p.tx, p.ty, { complete: false });
       if (!bt.style && BLD_TIERS[this.type] && this.tier) setTier(nb, this.tier);   // nível já liberado: constrói direto
       placeBuilding(nb);
@@ -3788,7 +3798,7 @@ const Actions = {
     const d = upgradeOf(b); if (!d) return;
     const list = all ? G.buildings.filter(o => sameLevel(o, b) && o.complete && !o.ruined && !o.upg && upgradeOf(o)) : [b];
     G.upgNoRoom = false; let n = 0; for (const o of list) if (startUpgrade(o)) n++;
-    if (!n) { UI.toast(b.upg ? 'Essa melhoria já está em andamento.' : G.upgNoRoom ? 'Não há espaço para a casa crescer: ela precisa de um quadro livre atrás (e, para tijolos, um ao lado). Tire o que estiver encostado.' : `Recursos insuficientes: precisa de ${costText(d.cost)}.`, 'bad'); SFX.play('bad'); return; }
+    if (!n) { UI.toast(b.upg ? 'Essa melhoria já está em andamento.' : G.upgNoRoom ? 'Não há espaço para crescer: libere os quadros atrás e dos lados (casa de tijolos e armazém de pedra ficam maiores).' : `Recursos insuficientes: precisa de ${costText(d.cost)}.`, 'bad'); SFX.play('bad'); return; }
     SFX.play('build');
     const builders = G.pigs.filter(p => !p.dead && p.prio.build > 0).length;
     UI.toast(`${n} melhoria(s) marcada(s) → ${d.name}. ${builders ? 'Porquinhos com Construção vão fazer.' : 'Ninguém tem a tarefa Construção ligada!'}`, builders ? 'good' : 'bad');
@@ -4379,11 +4389,11 @@ const R = {
   },
   drawGhost() {
     const g = this.g, type = Build.type, bt = BTYPES[type], fake = (tx, ty, ok, alpha) => {
-      g.fillStyle = ok ? 'rgba(80,220,90,.35)' : 'rgba(230,60,50,.4)'; g.fillRect(tx * TILE, ty * TILE, bt.w * TILE, bt.h * TILE);
-      g.strokeStyle = ok ? '#7dff8a' : '#ff6a5a'; g.lineWidth = 2; g.strokeRect(tx * TILE + 1, ty * TILE + 1, bt.w * TILE - 2, bt.h * TILE - 2);
+      g.fillStyle = ok ? 'rgba(80,220,90,.35)' : 'rgba(230,60,50,.4)'; const [bw, bh] = fpOf(type, Build.tier); g.fillRect(tx * TILE, ty * TILE, bw * TILE, bh * TILE);
+      g.strokeStyle = ok ? '#7dff8a' : '#ff6a5a'; g.lineWidth = 2; g.strokeRect(tx * TILE + 1, ty * TILE + 1, bw * TILE - 2, bh * TILE - 2);
       g.globalAlpha = alpha;
       if (bt.crop) drawFarmArt(g, 'empty', false, tx * TILE, ty * TILE, bt.crop);
-      else { const b = { type: bt.style ? 'house' : type, style: bt.style, ruined: false, dmgLvl: 0, lv: Build.tier || 0, tx, ty, w: bt.w, h: bt.h, complete: false, hp: 1, maxHp: 1, get cx() { return (tx + bt.w / 2) * TILE; } }; const s = this.buildingSprite(b); if (s) drawSpr(g, s, (tx + bt.w / 2) * TILE, (ty + bt.h) * TILE); }
+      else { const b = { type: bt.style ? 'house' : type, style: bt.style, ruined: false, dmgLvl: 0, lv: Build.tier || 0, tx, ty, w: bw, h: bh, complete: false, hp: 1, maxHp: 1, get cx() { return (tx + bt.w / 2) * TILE; } }; const s = this.buildingSprite(b); if (s) drawSpr(g, s, (tx + bt.w / 2) * TILE, (ty + bt.h) * TILE); }
       g.globalAlpha = 1;
       if (type === 'tower') { g.strokeStyle = 'rgba(255,255,255,.35)'; g.setLineDash([6, 6]); g.beginPath(); g.arc((tx + 1) * TILE, (ty + 1) * TILE, BLD_TIERS.tower[0].range, 0, 7); g.stroke(); g.setLineDash([]); }
     };
@@ -4581,7 +4591,8 @@ const UI = {
   updateTop() {
     const s = (id, v) => { const e = this.el(id); if (e.textContent !== String(v)) e.textContent = v; };
     for (const k of ['wood', 'stone', 'food', 'straw']) { const c = capOf(k), v = Math.floor(G.res[k] || 0); s('r-' + k, `${v}/${c}`); this.el('r-' + k).classList.toggle('full', v >= c); }
-    s('r-pigs', `${G.pigs.filter(p => !p.dead).length}/3`); s('r-xbow', G.wstock.xbow.length); s('r-cata', G.wstock.cata.length);
+    s('r-pigs', `${G.pigs.filter(p => !p.dead).length}/3`); const armas = k => G.wstock[k].length + G.buildings.reduce((n, b) => n + (b.type === 'tower' ? b.posts.filter(p => p.crossbow && (p.weapon || 'xbow') === k).length : 0), 0);
+    s('r-xbow', armas('xbow')); s('r-cata', armas('cata'));
     s('c-time', fmtClock(Clock.min)); s('c-day', Clock.day);
     s('w-num', G.endless ? G.wave : Math.min(G.wave, TOTAL_WAVES)); s('w-total', G.endless ? '∞' : TOTAL_WAVES);
     // barra de cima: só a onda e se está em ataque ou pacífico
@@ -5350,6 +5361,7 @@ const Save = {
     Object.assign(G.camp, { lv: d.camp.lv, name: d.camp.name, upg: d.camp.upg });
     let max = 0; for (const o of [...G.buildings, ...G.buildings.flatMap(b => b.posts), ...G.pigs, ...G.nodes, ...G.piles, ...G.carts]) max = Math.max(max, o.id);
     NEXT_ID = max + 1;
+    for (const b of G.buildings) if (TIER_FP[b.type]) { const [w, h] = fpOf(b.type, b.lv); if (b.w < w || b.h < h) { const r = growRect(b, w, h); if (r) growHouse(b, r); } }
     for (const b of G.buildings) if (b.blocksNow()) pushEntitiesOff(b);
     this.t = 0; UI.onNewGame();
     return true;
