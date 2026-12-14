@@ -44,9 +44,83 @@ SAPO = [
     ["........", "......W.", "....ggk.", "...gggl.", "..ggll..", ".gg..g..", ".g......", "........"],
 ]
 
+# coelho: sentado, encolhido e no salto; depois os mesmos três com a cenoura na boca
+SENTADO = [
+    "................",
+    "........w..w....",
+    ".......wpw.wp...",
+    ".......wpw.wp...",
+    ".......wpwwp....",
+    ".......wwwww....",
+    "......wwwwwww...",
+    "......wwwwewwn..",
+    "....wwwwwwwwww..",
+    "..wwwwwwwwsww...",
+    "..wwwwwwwsww....",
+    ".Wwwwwssswww....",
+    ".WWwwsssswww....",
+    "..wwwsswwwwww...",
+    "...wwww..www....",
+    "................",
+]
+ENCOLHIDO = [
+    "................",
+    "................",
+    "................",
+    "................",
+    "......ww........",
+    "......wpww......",
+    ".......wppw.....",
+    "........wwwwww..",
+    ".......wwwwwew..",
+    "....wwwwwwwwwwn.",
+    "..wwwwwwwwwwww..",
+    ".wwwwwwwwwwss...",
+    ".Wwwwsssswwww...",
+    ".WWwsssswwwww...",
+    "..wwwwww.wwww...",
+    "................",
+]
+SALTO = [
+    "................",
+    "................",
+    "................",
+    "....www.........",
+    "....wppwww......",
+    ".......wppww....",
+    ".........wwwww..",
+    "........wwwwew..",
+    ".W.wwwwwwwwwwwn.",
+    ".WWwwwwwwwwwww..",
+    "..wwwwwwwwwww...",
+    "..wwwssswwwww...",
+    ".wwwsss....www..",
+    ".ww.........ww..",
+    "................",
+    "................",
+]
+
+
+def cenoura(quadro):
+    """cenoura atravessada na boca: logo abaixo do focinho (a letra n)."""
+    g = [list(l) for l in quadro]
+    ny, nx = next((y, l.index("n")) for y, l in enumerate(quadro) if "n" in l)
+    for dx, dy, c in ((-2, 1, "o"), (-1, 1, "o"), (0, 1, "o"), (-1, 2, "o"), (1, 0, "g"), (1, 1, "g")):
+        x, y = nx + dx, ny + dy
+        if 0 < x < 15 and 0 < y < 15:
+            g[y][x] = c
+    return ["".join(l) for l in g]
+
+
+COELHO = [SENTADO, ENCOLHIDO, SALTO]
+COELHO += [cenoura(q) for q in COELHO]
+assert all(len(q) == 16 and all(len(l) == 16 for l in q) for q in COELHO), "coelho fora de 16x16"
+
+
 BICHOS = {
     "butterfly": (BORBOLETA, {"a": "#f07a22", "b": "#ffd23f", "c": "#5aa0e6", "d": "#f4f8ff"}),
     "bee": (ABELHA, {"y": "#ffd23f", "w": "#e8f4ff"}),
+    "rabbit": (COELHO, {"w": "#f4efe2", "W": "#ffffff", "s": "#c9bfae", "p": "#f7b2ab", "e": "#24151c", "n": "#d86361", "o": "#f07a22", "g": "#6aae3c"}),
     "frog": (SAPO, {"g": "#4f9a34", "l": "#a8e07a", "y": "#e8f08a", "W": "#ffffff"}),
 }
 

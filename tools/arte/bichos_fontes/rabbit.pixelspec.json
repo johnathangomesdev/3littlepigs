@@ -1,0 +1,49 @@
+{
+ "schema": "codeart2d.pixelspec.v1",
+ "name": "rabbit",
+ "canvas": [
+  96,
+  16
+ ],
+ "palette": {
+  "w": "#f4efe2",
+  "W": "#ffffff",
+  "s": "#c9bfae",
+  "p": "#f7b2ab",
+  "e": "#24151c",
+  "n": "#d86361",
+  "o": "#f07a22",
+  "g": "#6aae3c",
+  "k": "#24151c"
+ },
+ "outline": {
+  "mode": "none"
+ },
+ "layers": [
+  {
+   "name": "quadros",
+   "origin": [
+    0,
+    0
+   ],
+   "rows": [
+    "........k..k............................................k..k....................................",
+    ".......kwkkwk..........................................kwkkwk...................................",
+    "......kwpwkwpk......................kkk...............kwpwkwpk......................kkk.........",
+    "......kwpwkwpk........kk...........kwwwkkk............kwpwkwpk........kk...........kwwwkkk......",
+    "......kwpwwpk........kwwkk.........kwppwwwkk..........kwpwwpk........kwwkk.........kwppwwwkk....",
+    "......kwwwwwk........kwpwwk.........kkkwppwwkk........kwwwwwk........kwpwwk.........kkkwppwwkk..",
+    ".....kwwwwwwwk........kwppwkkk.........kkwwwwwk......kwwwwwwwkk.......kwppwkkk.........kkwwwwwk.",
+    "....kkwwwwewwnk........kwwwwwwk..k.kkkkkwwwwewk.....kkwwwwewwngk.......kwwwwwwk..k.kkkkkwwwwewk.",
+    "..kkwwwwwwwwwwk.....kkkwwwwwewk.kWkwwwwwwwwwwwnk..kkwwwwwwwooogk....kkkwwwwwewk.kWkwwwwwwwwwwwnk",
+    ".kwwwwwwwwswwk....kkwwwwwwwwwwnkkWWwwwwwwwwwwwk..kwwwwwwwwswokk...kkwwwwwwwwwwnkkWWwwwwwwwwwoook",
+    ".kwwwwwwwswwk....kwwwwwwwwwwwwk..kwwwwwwwwwwwk...kwwwwwwwswwk....kwwwwwwwwwwoook.kwwwwwwwwwwwok.",
+    "kWwwwwssswwwk...kwwwwwwwwwwssk...kwwwssswwwwwk..kWwwwwssswwwk...kwwwwwwwwwwssok..kwwwssswwwwwk..",
+    "kWWwwsssswwwk...kWwwwsssswwwwk..kwwwssskkkkwwwk.kWWwwsssswwwk...kWwwwsssswwwwk..kwwwssskkkkwwwk.",
+    ".kwwwsswwwwwwk..kWWwsssswwwwwk..kwwkkkk....kwwk..kwwwsswwwwwwk..kWWwsssswwwwwk..kwwkkkk....kwwk.",
+    "..kwwwwkkwwwk....kwwwwwwkwwwwk...kk.........kk....kwwwwkkwwwk....kwwwwwwkwwwwk...kk.........kk..",
+    "...kkkk..kkk......kkkkkk.kkkk......................kkkk..kkk......kkkkkk.kkkk..................."
+   ]
+  }
+ ]
+}

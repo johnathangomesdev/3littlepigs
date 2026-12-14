@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.96 · 14/12/2026';
+const GAME_VERSION = 'v0.97 · 14/12/2026';
 const CHANGELOG = [
+  { v: 'v0.97', d: '14/12/2026', items: [
+    'Um coelho rouba cenoura da horta madura e corre para a mata (cerque a horta para protegê-la)',
+  ] },
   { v: 'v0.96', d: '14/12/2026', items: [
     'Sombra do sol: porquinhos e lobos projetam a própria silhueta; todas as sombras giram da manhã até a tarde',
     'Borboletas e abelhas nas flores e sapos na beira dos lagos',
@@ -718,7 +721,7 @@ function mk(A, ax, ay, outline, flash) { return { cv: A.render(outline === undef
 // Sprites prontos em PNG (assets/props, gerados com o agent-sprite-forge): âncora = centro do pé (última linha antes do contorno).
 // Enquanto a imagem não carrega, propSpr devolve null e o jogo usa o desenho procedural antigo.
 const PROP_IMG = {};
-for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf', 'butterfly', 'bee', 'frog', 'bird', 'fish', 'fish_v']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
+for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf', 'butterfly', 'bee', 'frog', 'rabbit', 'bird', 'fish', 'fish_v']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
 for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2', 'well',
   'fence_sticks', 'fence_wood', 'fence_stone', 'gate_sticks', 'gate', 'gate_stone', 'farm', 'farm_straw', 'lamp', 'lighthouse']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
 // Lagos: forma sorteada a cada partida e desenhada com o autotile de água (assets/ground/water.png: Wang de cantos,
@@ -2412,7 +2415,8 @@ class Pig {
     else if (need === 'water') { f.dry = false; f.dryT = rnd(...FARM_WET_MIN); for (let i = 0; i < 6; i++) spark(f.cx + rnd(-20, 20), f.cy + rnd(-20, 20), '#7fc4ff'); this.finishJob(); }
     else {   // colheu: cai no chão em montes e quem colheu já começa a recolher (como a árvore derrubada)
       f.stage = 'empty'; f.growth = 0;
-      const type = f.crop === 'straw' ? 'straw' : 'food', piles = dropCrop(f, type, type === 'straw' ? STRAW_HARVEST : FOOD_HARVEST);
+      const type = f.crop === 'straw' ? 'straw' : 'food', piles = dropCrop(f, type, type === 'straw' ? STRAW_HARVEST : FOOD_HARVEST - (f.stolen || 0));
+      f.stolen = 0;
       floatText(f.cx, f.ty * TILE - 6, type === 'straw' ? 'Palha colhida!' : 'Cenouras colhidas!', '#ffe08a', 11);
       this.release(); this.job = null; this.path = [];
       const p = piles.sort((a, b) => dist(this.x, this.y, a.cx, a.cy) - dist(this.x, this.y, b.cx, b.cy))[0];
@@ -2818,6 +2822,77 @@ function buildDust(b, n, big) {
   for (let i = 0; i < n; i++) puff(b.cx + rnd(-W / 2 - 6, W / 2 + 6), b.bottom - rnd(0, H) * (big ? 1 : rnd(0.2, 1)), rnd(big ? 12 : 8, big ? 20 : 13), rnd(0.6, big ? 1.3 : 1), rnd(-22, 22), rnd(-22, 2));
 }
 // ambiente: peixes nos lagos, sombras de nuvens no chão e bandos de pássaros (só visual)
+// v0.97: o coelho ladrão. Regras (simulação, não só desenho): sai da mata, rouba cenoura da horta madura e volta.
+// Horta cercada não tem caminho → não é roubada. No máximo uma visita por dia.
+const RABBIT = { bite: 9, minHarvest: 18, speed: 85, flee: 125 };
+function rabbitCost(x, y) {
+  if (!World.inb(x, y)) return Infinity;
+  const i = World.idx(x, y); if (World.tiles[i] === T_WATER) return Infinity;
+  const n = World.ngrid[i]; if (n && G.nodes[n - 1].amount > 0) return Infinity;
+  const id = World.bgrid[i]; if (id) { const b = G.bmap.get(id); if (b && b.bt.blocks && !b.removed && !b.ruined) return Infinity; }
+  const c = G.camp; if (c && x >= c.tx && x < c.tx + c.w && y >= c.ty && y < c.ty + c.h) return Infinity;
+  return 1;
+}
+const Fauna = {
+  t: 0,
+  ripe(f) { return f && !f.removed && f.complete && f.type === 'farm' && f.crop !== 'straw' && f.stage === 'ripe'; },
+  day() { return Clock.phase === 'day'; },
+  // toca na beira da mata: ladrilho livre encostado numa árvore, a 7-14 quadros da horta, com caminho até ela
+  visit(f) {
+    const trees = G.nodes.filter(n => { const d = Math.hypot(n.tx - f.tx, n.ty - f.ty); return n.kind === 'tree' && n.amount > 0 && d >= 7 && d <= 14; });
+    for (let k = 0; k < 8 && trees.length; k++) {
+      const n = trees.splice(Math.floor(Math.random() * trees.length), 1)[0];
+      for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const sx = n.tx + i, sy = n.ty + j; if (rabbitCost(sx, sy) !== 1) continue;
+        const path = PF.find(sx, sy, (x, y) => x >= f.tx && x < f.tx + f.w && y >= f.ty && y < f.ty + f.h,
+          (x, y) => Math.hypot(x - f.tx - 0.5, y - f.ty - 0.5), rabbitCost, 3000);
+        if (path && path.length) return { x: tc(sx), y: tc(sy), path: path.slice(), back: [[sx, sy], ...path].reverse(), farm: f, state: 'come', wait: 0, d: 1, carry: false, anim: 0, alpha: 0 };
+        break;
+      }
+    }
+    return null;
+  },
+  update(dt) {
+    let r = G.rabbit;
+    if (!r) {
+      this.t -= dt; if (this.t > 0) return; this.t = 3;
+      if (!this.day() || G.rabbitDay === Clock.day || G.wolves.some(w => !w.dead && !w.flee)) return;
+      for (const f of G.buildings) if (this.ripe(f)) { r = this.visit(f); if (r) { G.rabbit = r; G.rabbitDay = Clock.day; return; } }
+      return;
+    }
+    r.anim += dt;
+    r.alpha = Math.min(1, r.alpha + dt * 3);
+    if (r.state === 'eat') {
+      r.wait -= dt;
+      if (r.wait <= 0) {
+        if (this.ripe(r.farm)) {
+          const f = r.farm; f.stolen = Math.min(FOOD_HARVEST - RABBIT.minHarvest, (f.stolen || 0) + RABBIT.bite); r.carry = true;
+          UI.toast(`Um coelho roubou cenouras! (−${RABBIT.bite} na colheita)`, 'bad');
+          floatText(f.cx, f.ty * TILE - 6, 'Coelho!', '#ffffff', 12);
+        }
+        r.state = 'run'; r.path = r.back.slice(1);
+      }
+      return;
+    }
+    // dia acabando ou horta colhida antes de ele chegar: volta para a mata
+    if (r.state === 'come' && (!this.ripe(r.farm) || !this.day())) { r.state = 'run'; r.path = [...r.back.slice(r.back.findIndex(([x, y]) => x === Math.floor(r.x / TILE) && y === Math.floor(r.y / TILE)) + 1)]; }
+    if (!r.path.length) {
+      if (r.state === 'come') { r.state = 'eat'; r.wait = 2.2; return; }
+      r.alpha -= dt * 6; if (r.alpha <= 0) G.rabbit = null; return;       // sumiu entre as árvores
+    }
+    const [tx, ty] = r.path[0], dx = tc(tx) - r.x, dy = tc(ty) - r.y, d = Math.hypot(dx, dy), sp = (r.state === 'run' ? RABBIT.flee : RABBIT.speed) * dt;
+    if (Math.abs(dx) > 1) r.d = dx < 0 ? -1 : 1;
+    if (d <= sp) { r.x = tc(tx); r.y = tc(ty); r.path.shift(); } else { r.x += dx / d * sp; r.y += dy / d * sp; }
+  },
+  draw(g, r) {
+    const andando = r.state !== 'eat' && r.path.length, fase = Math.floor(r.anim * (r.state === 'run' ? 12 : 8)) % 4;
+    const quadro = andando ? [1, 2, 2, 0][fase] : (Math.floor(r.anim * 6) % 2 ? 1 : 0), pulo = andando ? [0, 6, 9, 3][fase] : 0;
+    g.globalAlpha = r.alpha; g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(Math.round(r.x) - 9, Math.round(r.y) + 8, 18, 4);
+    Ambient.frame(g, 'rabbit', quadro + (r.carry ? 3 : 0), 16, 16, r.x, r.y + 12 - pulo, r.d);
+    g.globalAlpha = 1;
+  },
+};
+
 const Ambient = {
   ponds: null, fish: [], birds: [{ id: 0 }, { id: 1 }], clouds: null,
   // água COMO DESENHADA (autotile de cantos): um canto é água se os 4 ladrilhos em volta são; a margem passa no meio do quadrado
@@ -3429,7 +3504,7 @@ const Game = {
     Object.assign(G, {
       running: false, paused: false, speed: 1, over: false, time: 0, res: { ...START_RES }, wstock: { xbow: [1], cata: [] }, maxTier: {}, carts: [],
       pigs: [], wolves: [], buildings: [], bmap: new Map(), nodes: [], piles: [], projectiles: [], particles: [], texts: [], graves: [], torches: [],
-      wave: 1, waveCleared: false, quiet: false, kills: 0, selected: null, msgT: {}, bites: {}, endless: !!endless,
+      wave: 1, waveCleared: false, quiet: false, kills: 0, selected: null, msgT: {}, bites: {}, endless: !!endless, rabbit: null, rabbitDay: 0,
     });
     Clock.reset(); Waves.reset(); Build.cancel();
     G.seed = Game.fixedSeed || ((Math.random() * 2147483646) | 0) + 1;   // mapa novo a cada partida (?seed=N fixa o mapa)
@@ -3459,6 +3534,7 @@ const Game = {
     for (const n of G.nodes) if (n.shake > 0) n.shake -= dt;
     for (const p of G.pigs) p.update(dt);
     for (const w of G.wolves) w.update(dt);
+    Fauna.update(dt);
     // separação entre lobos (não se empilham)
     for (let i = 0; i < G.wolves.length; i++) {
       const a = G.wolves[i]; if (a.dead) continue;
@@ -3827,6 +3903,7 @@ const R = {
     for (const gr of G.graves) L.push([gr.y + 6, 4, gr]);
     for (const t of G.torches) L.push([t.y, 5, t]);
     if (G.camp) L.push([G.camp.bottom - 6, 6, G.camp]);
+    if (G.rabbit) L.push([G.rabbit.y + 8, 8, G.rabbit]);
     L.sort((p, q) => p[0] - q[0]);
     this.drawCastShadows(L);
     for (const p of G.particles) if (p.ground) this.drawPuff(g, p, clamp(p.life / p.max, 0, 1));
@@ -3835,6 +3912,7 @@ const R = {
       else if (k === 3) this.drawWolf(e); else if (k === 4) drawSpr(g, sprite('grave', () => mk(artGrave(), 6, 13)), e.x, e.y + 8);
       else if (k === 6) this.drawCamp(e);
       else if (k === 7) this.drawPile(e);
+      else if (k === 8) Fauna.draw(g, e);
       else this.drawTorch(e);
     }
     // projéteis
