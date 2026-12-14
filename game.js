@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.93 · 14/12/2026';
+const GAME_VERSION = 'v0.94 · 14/12/2026';
 const CHANGELOG = [
+  { v: 'v0.94', d: '14/12/2026', items: [
+    'Os peixes ficam só dentro da água; o passarinho não pousa mais na fogueira',
+    'Passarinho canta quando a câmera está em cima dele, de perto',
+  ] },
   { v: 'v0.93', d: '14/12/2026', items: [
     'Passarinho e peixe redesenhados: o pássaro pisca, abaixa a cabeça e bate as asas; o peixe nada para os lados, para cima e para baixo',
   ] },
@@ -1677,6 +1681,13 @@ const SFX = {
       case 'coin': this.tone(660, 0.06, 'square', 0.06 * v, 990); break;
       case 'click': this.tone(880, 0.03, 'square', 0.04); break;
       case 'bad': this.tone(220, 0.15, 'square', 0.07, 160); break;
+      case 'bird': {   // três cantos sorteados: dois piados, trinado e assobio
+        const k = Math.floor(Math.random() * 3), pio = (f, f2, dur, at) => this.tone(f, dur, 'sine', 0.16 * v, f2, at);
+        if (k === 0) { pio(2600, 3600, 0.07, 0); pio(2800, 3900, 0.08, 0.11); }
+        else if (k === 1) for (let i = 0; i < 5; i++) pio(3500 - i * 60, 2900, 0.035, i * 0.055);
+        else { pio(3800, 2400, 0.12, 0); pio(2500, 3400, 0.1, 0.16); }
+        break;
+      }
       case 'bell': [880, 1320, 1760].forEach((f, i) => this.tone(f, 1.1 - i * 0.25, 'sine', 0.12 / (i + 1))); break;
       case 'howl': {
         const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
@@ -2802,14 +2813,21 @@ function buildDust(b, n, big) {
 // ambiente: peixes nos lagos, sombras de nuvens no chão e bandos de pássaros (só visual)
 const Ambient = {
   ponds: null, fish: [], birds: [{ id: 0 }, { id: 1 }], clouds: null,
-  water(x, y) { const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE); return World.inb(tx, ty) && World.tiles[World.idx(tx, ty)] === T_WATER; },
-  roomy(x, y) { return this.water(x - 14, y) && this.water(x + 14, y) && this.water(x, y - 12) && this.water(x, y + 12); },
+  // água COMO DESENHADA (autotile de cantos): um canto é água se os 4 ladrilhos em volta são; a margem passa no meio do quadrado
+  water(x, y) {
+    const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE), wat = (i, j) => World.inb(i, j) && World.tiles[World.idx(i, j)] === T_WATER;
+    if (!wat(tx, ty)) return false;
+    const c = (i, j) => wat(i - 1, j - 1) && wat(i, j - 1) && wat(i - 1, j) && wat(i, j) ? 1 : 0, u = x / TILE - tx, v = y / TILE - ty;
+    return (c(tx, ty) * (1 - u) + c(tx + 1, ty) * u) * (1 - v) + (c(tx, ty + 1) * (1 - u) + c(tx + 1, ty + 1) * u) * v >= 0.65;
+  },
+  // o peixe inteiro (até 22 px em qualquer direção) cabe na água
+  roomy(x, y) { return [-11, 0, 11].every(dx => [-11, 0, 11].every(dy => this.water(x + dx, y + dy))); },
   setup() {
     this.ponds = World.ponds; this.fish = [];
     for (const p of World.ponds) {
       const spots = [];
       p.rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const x = tc(p.tx + i), y = tc(p.ty + j); if (this.roomy(x, y)) spots.push([x, y]); } });
-      for (let i = 0; i < Math.min(5, Math.ceil(spots.length / 5)); i++) { const [x, y] = spots[Math.floor(Math.random() * spots.length)]; this.fish.push({ x, y, a: rnd(0, 6.28), v: rnd(10, 18), jump: rnd(3, 12), j: -1 }); }
+      for (let i = 0; i < Math.min(5, Math.ceil(spots.length / 2)); i++) { const [x, y] = spots[Math.floor(Math.random() * spots.length)]; this.fish.push({ x, y, a: rnd(0, 6.28), v: rnd(10, 18), jump: rnd(3, 12), j: -1 }); }
     }
   },
   // peixes (camada do chão, por cima da água)
@@ -2820,7 +2838,8 @@ const Ambient = {
       if (this.roomy(nx, ny)) { f.x = nx; f.y = ny; } else f.a += Math.PI * 0.6;
       const vx = Math.cos(f.a), vy = Math.sin(f.a) * 0.6, d = vx < 0 ? -1 : 1, x = Math.round(f.x), y = Math.round(f.y), q = [0, 1, 0, 2][Math.floor(this.t * 8 + f.v) % 4];
       f.vert = Math.abs(vy) > Math.abs(vx) * (f.vert ? 0.8 : 1.2);   // folga para não piscar entre de lado e cima/baixo
-      f.jump -= dt; if (f.jump < 0 && f.j < 0) f.j = 0;
+      f.jump -= dt;
+      if (f.jump < 0 && f.j < 0) { if (this.roomy(x - 14, y) && this.roomy(x + 14, y) && this.roomy(x, y - 16)) f.j = 0; else f.jump = 1; }   // só pula onde o arco cabe na água
       if (f.j >= 0) {   // pulo: corpo prateado em arco e anéis na água
         f.j += dt / 0.7; const h = Math.sin(f.j * Math.PI) * 18, jx = x + d * (f.j - 0.5) * 22, up = f.j < 0.5 ? -2 : 2;
         g.fillStyle = 'rgba(225,245,255,.8)'; const r = Math.round(4 + f.j * 14);
@@ -2851,6 +2870,15 @@ const Ambient = {
     }
     g.globalAlpha = 1;
     for (const b of this.birds) this.bird(g, dt, b, V, dia);
+    this.piar(dt, V);
+  },
+  // canto: quando há um pássaro no meio da tela, com zoom de perto
+  chirp: 0,
+  piar(dt, V) {
+    this.chirp -= dt;
+    if (this.chirp > 0 || Cam.z < 1 || UI.screen === 'start') return;
+    const b = this.birds.find(b => b.x !== undefined && Math.abs(b.x - Cam.x) < (V.x1 - V.x0) / 4 && Math.abs(b.y - Cam.y) < (V.y1 - V.y0) / 4);
+    if (b) { SFX.play('bird', b.x, b.y); this.chirp = rnd(2.5, 5.5); }
   },
   // quadro i (w×h de arte) da tira de um bicho, apoiado em (x, y) e virado para d
   frame(g, img, i, w, h, x, y, d) {
@@ -2859,11 +2887,17 @@ const Ambient = {
   },
   // tira do pássaro: 0 parado, 1 pisca, 2 cabeça baixa, 3 cauda; 4 asa alta, 5 no meio, 6 asa baixa
   birdIdle(t) { t %= 1.8; for (const [i, s] of [[0, 0.6], [1, 0.12], [0, 0.4], [2, 0.22], [0, 0.3], [3, 0.16]]) if ((t -= s) < 0) return i; return 0; },
+  // poleiro proibido: em cima/ao lado da fogueira (ou lampião/farol) ou onde há construção
+  ocupado(x, y, gy) {
+    const c = G.camp; if (c && Math.abs(x - c.cx) < 48 && y > c.bottom - Math.max(72, CAMP_TIERS[c.lv].hit) - 16 && y < c.bottom + 24) return true;
+    return !!buildingAt(Math.floor(x / TILE), Math.floor(gy / TILE));
+  },
   // poleiros: copa de árvore ou flor (perto de onde o pássaro está)
   perch(from, V) {
     const list = [];
     for (const n of G.nodes) if (n.kind === 'tree' && n.amount > 0) list.push([n.cx + (hash2(n.tx, n.ty, 3) - 0.5) * 14, n.ty * TILE + TILE - 62, n.ty * TILE + TILE - 2]);
     for (const [x, y] of World.flowers || []) list.push([x, y - 6, y]);
+    for (let i = list.length - 1; i >= 0; i--) if (this.ocupado(...list[i])) list.splice(i, 1);
     const perto = list.filter(([x, y]) => { const d = Math.hypot(x - from.x, y - from.y); return d > 70 && d < 420 && x > V.x0 && x < V.x1 && y > V.y0 && y < V.y1; });
     const src = perto.length ? perto : list.filter(([x, y]) => x > V.x0 && x < V.x1 && y > V.y0 && y < V.y1);
     return src.length ? src[Math.floor(Math.random() * src.length)] : null;
@@ -2877,7 +2911,7 @@ const Ambient = {
       if (b.k >= 1) { b.to = null; b.wait = rnd(2, 7); }
     } else {
       b.wait -= dt;
-      if (b.wait <= 0) {
+      if (b.wait <= 0 || this.ocupado(b.x, b.y, b.gy)) {   // construíram embaixo dele: levanta voo
         const p = this.perch(b, V);
         if (p) { b.from = [b.x, b.y, b.gy]; b.to = p; b.k = 0; b.dur = Math.max(0.7, Math.hypot(p[0] - b.x, p[1] - b.y) / 95); b.d = p[0] < b.x ? -1 : 1; }
         else b.wait = 1;
