@@ -23,8 +23,9 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.03 · 14/12/2026';
+const GAME_VERSION = 'v1.04 · 14/12/2026';
 const CHANGELOG = [
+  { v: 'v1.04', d: '14/12/2026', items: ['Poço de telhado azul pontudo, redesenhado no estilo das outras construções'] },
   { v: 'v1.03', d: '14/12/2026', items: ['Cursor em pixel art, com escolha de cor nas Configurações e na pausa'] },
   { v: 'v1.02', d: '14/12/2026', items: ['Árvores com o tronco da versão antiga (curto, com a base redonda), sem a grama em volta'] },
   { v: 'v1.01', d: '14/12/2026', items: ['Raízes ramificadas na base de todas as árvores'] },
@@ -1606,7 +1607,7 @@ const ICON_ART = {
   axe: '..............|.....aaab.....|....aAAaBo....|...aAAAaBaa...|...aAAaaBaa...|...aaaa.Bo....|....aa..Bo....|........Bo....|........Bo....|........Bo....|........Bo....|........Bb....|........DD....|..............',
   pick: '..............|...aAAAAAa....|..aAAaaaAAa...|.aAa..Bo.aAa..|.aa...Bo..aa..|.a....Bo...a..|......Bo......|......Bo......|......Bo......|......Bo......|......Bo......|......Bb......|......DD......|..............',
   farm: '..............|......g.......|..gg..g..gg...|..ggg.g.ggg...|...ggggggg....|.....gGg......|......G.......|......G.......|..bbbbGbbbb...|.bBBBBBBBBBb..|bBDBBBDBBBDBb.|bBBBDBBBDBBBb.|.bbbbbbbbbbb..|..............',
-  well: '......rr......|....rrrrrr....|..rrrrrrrrrr..|.RRRRRRRRRRRR.|...b......b...|...b..DD..b...|...b..BB..b...|...b..BB..b...|..AAAAAAAAAA..|..acccccccca..|..aAaaSaaAaa..|..aaSaaaSaaa..|...SSSSSSSS...|..............',
+  well: '......cc......|....cccccc....|..cccccccccc..|.CCCCCCCCCCCC.|...b......b...|...b..DD..b...|...b..BB..b...|...b..BB..b...|..AAAAAAAAAA..|..acccccccca..|..aAaaSaaAaa..|..aaSaaaSaaa..|...SSSSSSSS...|..............',
   sun: '......y.......|......y.......|..y.......y...|...y.yyy.y....|....yYYYy.....|...yYYYyyy....|yy.yYYyyyy.yy.|...yYyyyyh....|....yyyyh.....|...y.yhh.y....|..y.......y...|......y.......|......y.......|..............',
   moon: '..............|.....AAAA.....|...AAAAA......|..AAAAa.......|..AAAa........|.AAAAa........|.AAAAa........|.AAAAaa.......|..AAAAaa....A.|..AAAAAaaaaA..|...AAAAAAAA...|.....AAAA.....|..............|..............',
   wolf: '..............|.aa........aa.|.awa......awa.|.awwaaaaaawwa.|.aaaaaaaaaaaa.|aaaaaaaaaaaaaa|aakyaaaaaaykaa|aawwwwaawwwwaa|.wwwwwkkwwwww.|.SwwwwkkwwwwS.|..wWwwwwwwWw..|...SwwkkwwS...|.....wwww.....|..............',
@@ -3902,7 +3903,7 @@ function pickAt(wx, wy) {
   if (best) return best;
   const c = G.camp; if (c && wx >= c.tx * TILE && wx < (c.tx + c.w) * TILE && wy >= c.ty * TILE - CAMP_TIERS[c.lv].hit && wy < (c.ty + c.h) * TILE) return c;
   if (best) return best;
-  const tall = { house: 56, tower: 64, storage: 34, fence: 12, gate: 12, farm: 0, well: 30 };
+  const tall = { house: 56, tower: 64, storage: 34, fence: 12, gate: 12, farm: 0, well: 36 };
   for (const b of G.buildings) {
     const x0 = b.tx * TILE, y0 = b.ty * TILE - (b.ruined ? 0 : tall[b.type] || 0), x1 = (b.tx + b.w) * TILE, y1 = (b.ty + b.h) * TILE;
     if (wx >= x0 && wx < x1 && wy >= y0 && wy < y1) consider(b, b.bottom);
