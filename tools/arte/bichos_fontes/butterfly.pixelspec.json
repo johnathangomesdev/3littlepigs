@@ -1,0 +1,37 @@
+{
+ "schema": "codeart2d.pixelspec.v1",
+ "name": "butterfly",
+ "canvas": [
+  48,
+  8
+ ],
+ "palette": {
+  "a": "#f07a22",
+  "b": "#ffd23f",
+  "c": "#5aa0e6",
+  "d": "#f4f8ff",
+  "k": "#24151c"
+ },
+ "outline": {
+  "mode": "none"
+ },
+ "layers": [
+  {
+   "name": "quadros",
+   "origin": [
+    0,
+    0
+   ],
+   "rows": [
+    ".kk..kk..................kk..kk.................",
+    "kaakkaak.k....k...kkkk..kcckkcck.k....k...kkkk..",
+    "kabkkbakkak..kak.kaaaak.kcdkkdckkck..kck.kcccck.",
+    "kaakkaakkaakkaak.kabbak.kcckkcckkcckkcck.kcddck.",
+    ".kakkak..kbkkbk...kkkk...kckkck..kdkkdk...kkkk..",
+    "kabkkbak.kakkak....kk...kcdkkdck.kckkck....kk...",
+    "kaakkaak.kakkak.........kcckkcck.kckkck.........",
+    ".kk..kk...k..k...........kk..kk...k..k.........."
+   ]
+  }
+ ]
+}

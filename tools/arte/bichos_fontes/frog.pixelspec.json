@@ -1,0 +1,37 @@
+{
+ "schema": "codeart2d.pixelspec.v1",
+ "name": "frog",
+ "canvas": [
+  24,
+  8
+ ],
+ "palette": {
+  "g": "#4f9a34",
+  "l": "#a8e07a",
+  "y": "#e8f08a",
+  "W": "#ffffff",
+  "k": "#24151c"
+ },
+ "outline": {
+  "mode": "none"
+ },
+ "layers": [
+  {
+   "name": "quadros",
+   "origin": [
+    0,
+    0
+   ],
+   "rows": [
+    "......................k.",
+    "...k.k.....k.k......kkWk",
+    "..kWkWk...kWkWk....kggk.",
+    ".kggkgk..kggkgk...kggglk",
+    "kggggllkkgggyyyk.kggllk.",
+    "kgglllk.kggyyyykkggkkgk.",
+    "kgkgkgk.kgkgkgk.kgk..k..",
+    ".k.k.k...k.k.k...k......"
+   ]
+  }
+ ]
+}

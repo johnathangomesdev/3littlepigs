@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.95 · 14/12/2026';
+const GAME_VERSION = 'v0.96 · 14/12/2026';
 const CHANGELOG = [
+  { v: 'v0.96', d: '14/12/2026', items: [
+    'Sombra do sol: porquinhos e lobos projetam a própria silhueta; todas as sombras giram da manhã até a tarde',
+    'Borboletas e abelhas nas flores e sapos na beira dos lagos',
+  ] },
   { v: 'v0.95', d: '14/12/2026', items: [
     'Tela inicial com cenário todo em pixel art: céu, sol, nuvens, morros, grama e caminho',
   ] },
@@ -714,7 +718,7 @@ function mk(A, ax, ay, outline, flash) { return { cv: A.render(outline === undef
 // Sprites prontos em PNG (assets/props, gerados com o agent-sprite-forge): âncora = centro do pé (última linha antes do contorno).
 // Enquanto a imagem não carrega, propSpr devolve null e o jogo usa o desenho procedural antigo.
 const PROP_IMG = {};
-for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf', 'bird', 'fish', 'fish_v']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
+for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf', 'butterfly', 'bee', 'frog', 'bird', 'fish', 'fish_v']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
 for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2', 'well',
   'fence_sticks', 'fence_wood', 'fence_stone', 'gate_sticks', 'gate', 'gate_stone', 'farm', 'farm_straw', 'lamp', 'lighthouse']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
 // Lagos: forma sorteada a cada partida e desenhada com o autotile de água (assets/ground/water.png: Wang de cantos,
@@ -2873,6 +2877,7 @@ const Ambient = {
     }
     g.globalAlpha = 1;
     for (const b of this.birds) this.bird(g, dt, b, V, dia);
+    this.drawBugs(g, dt, V, dia);
     this.piar(dt, V);
   },
   // canto: quando há um pássaro no meio da tela, com zoom de perto
@@ -2882,6 +2887,68 @@ const Ambient = {
     if (this.chirp > 0 || Cam.z < 1 || UI.screen === 'start') return;
     const b = this.birds.find(b => b.x !== undefined && Math.abs(b.x - Cam.x) < (V.x1 - V.x0) / 4 && Math.abs(b.y - Cam.y) < (V.y1 - V.y0) / 4);
     if (b) { SFX.play('bird', b.x, b.y); this.chirp = rnd(2.5, 5.5); }
+  },
+  // v0.96: borboletas e abelhas de flor em flor, sapos na beira dos lagos (só visual)
+  bugs: [{ img: 'butterfly', base: 0, v: 26 }, { img: 'butterfly', base: 3, v: 30 }, { img: 'butterfly', base: 0, v: 22 }, { img: 'bee', base: 0, v: 48 }, { img: 'bee', base: 0, v: 56 }],
+  frogs: [], frogSpots: [], frogPonds: null,
+  flor(from, V, raio) {
+    const list = (World.flowers || []).filter(([x, y]) => x > V.x0 && x < V.x1 && y > V.y0 && y < V.y1 && !this.ocupado(x, y - 6, y));
+    const perto = list.filter(([x, y]) => Math.hypot(x - from.x, y - from.y) < raio);
+    const src = perto.length ? perto : list;
+    return src.length ? src[Math.floor(Math.random() * src.length)] : null;
+  },
+  drawBugs(g, dt, V, dia) {
+    for (let i = 0; i < this.bugs.length; i++) {
+      const b = this.bugs[i], bee = b.img === 'bee';
+      if (b.x === undefined || b.x < V.x0 - 300 || b.x > V.x1 + 300 || b.y < V.y0 - 300 || b.y > V.y1 + 300) {
+        const p = this.flor({ x: rnd(V.x0, V.x1), y: rnd(V.y0, V.y1) }, V, 200); if (!p) continue;
+        b.x = p[0]; b.y = p[1] - 8; b.to = null; b.wait = rnd(0, 2); b.d = 1;
+      }
+      if (b.to) {   // voa até a flor em zigue-zague (a abelha treme mais)
+        const dx = b.to[0] - b.x, dy = b.to[1] - 8 - b.y, d = Math.hypot(dx, dy);
+        if (d < 4) { b.to = null; b.wait = bee ? rnd(0.4, 1.4) : rnd(1, 3.5); }
+        else {
+          const onda = Math.sin(this.t * (bee ? 17 : 6) + i * 2) * (bee ? 30 : 22);
+          b.x += (dx / d * b.v + -dy / d * onda) * dt; b.y += (dy / d * b.v + dx / d * onda) * dt; if (Math.abs(dx) > 2) b.d = dx < 0 ? -1 : 1;
+        }
+      } else { b.wait -= dt; if (b.wait <= 0) b.to = this.flor(b, V, bee ? 120 : 200); }
+      const voa = !!b.to, bate = Math.floor(this.t * (bee ? 22 : voa ? 9 : 2.5) + i) % (bee ? 2 : 4);
+      g.globalAlpha = dia;
+      this.frame(g, b.img, bee ? bate : b.base + [0, 1, 2, 1][bate], 8, 8, b.x, b.y + (voa ? Math.sin(this.t * 10 + i) * 2 : 3), bee ? b.d : 1);
+      g.globalAlpha = 1;
+    }
+  },
+  // sapos: ficam na margem, coaxam e de vez em quando pulam para outro ponto dela
+  setupFrogs() {
+    this.frogPonds = World.ponds; this.frogs = []; this.frogSpots = [];
+    for (const p of World.ponds) {
+      const spots = [];
+      for (let y = (p.ty - 1) * TILE; y < (p.ty + p.rows.length + 1) * TILE; y += 8) for (let x = (p.tx - 1) * TILE; x < (p.tx + p.rows[0].length + 1) * TILE; x += 8) {
+        if (!this.water(x, y) && !this.water(x, y - 6) && (this.water(x - 11, y - 4) || this.water(x + 11, y - 4) || this.water(x, y - 16) || this.water(x, y + 10))) spots.push([x, y]);
+      }
+      if (!spots.length) continue;
+      this.frogSpots.push(spots);
+      for (let i = 0; i < 2; i++) { const [x, y] = spots[Math.floor(Math.random() * spots.length)]; this.frogs.push({ x, y, spots, wait: rnd(1, 6), j: -1, d: chance(0.5) ? 1 : -1 }); }
+    }
+  },
+  drawFrogs(g, dt) {
+    if (this.frogPonds !== World.ponds) this.setupFrogs();
+    for (const f of this.frogs) {
+      if (f.j >= 0) {
+        f.j += dt / 0.4; const k = Math.min(1, f.j);
+        const x = lerp(f.from[0], f.to[0], k), y = lerp(f.from[1], f.to[1], k) - Math.sin(k * Math.PI) * 14;
+        this.frame(g, 'frog', 2, 8, 8, x, y, f.d);
+        if (k >= 1) { f.j = -1; [f.x, f.y] = f.to; f.wait = rnd(3, 9); }
+        continue;
+      }
+      f.wait -= dt;
+      if (f.wait <= 0) {
+        const perto = f.spots.filter(([x, y]) => { const d = Math.hypot(x - f.x, y - f.y); return d > 16 && d < 64; });
+        if (perto.length) { f.from = [f.x, f.y]; f.to = perto[Math.floor(Math.random() * perto.length)]; f.d = f.to[0] < f.x ? -1 : 1; f.j = 0; }
+        else f.wait = 3;
+      }
+      this.frame(g, 'frog', f.wait % 2.6 < 0.7 && Math.floor(this.t * 6) % 2 ? 1 : 0, 8, 8, f.x, f.y, f.d);
+    }
   },
   // quadro i (w×h de arte) da tira de um bicho, apoiado em (x, y) e virado para d
   frame(g, img, i, w, h, x, y, d) {
@@ -3745,7 +3812,7 @@ const R = {
     const a = this.s2w(0, 0), b = this.s2w(this.W, this.H), V = { x0: a.x - 80, y0: a.y - 60, x1: b.x + 80, y1: b.y + 160 };
     const inV = (x, y) => x > V.x0 && x < V.x1 && y > V.y0 && y < V.y1;
     g.drawImage(World.ground, 0, 0, WORLD_W, WORLD_H);
-    Ambient.t = this.t; Ambient.drawFish(g, rdt);
+    Ambient.t = this.t; Ambient.drawFish(g, rdt); Ambient.drawFrogs(g, rdt);
     // camada plana
     for (const bd of G.buildings) if (bd.type === 'road' && inV(bd.cx, bd.cy)) this.drawRoad(bd);
     for (const bd of G.buildings) if (bd.type === 'farm') this.drawFarm(bd);
@@ -3805,8 +3872,14 @@ const R = {
   },
   // Sombras projetadas no chão (luz vinda da direita): a silhueta do próprio sprite, achatada e inclinada para a esquerda.
   // Todas vão numa camada só, desenhada antes dos objetos, para sombras sobrepostas não escurecerem em dobro.
+  // sol nasce à esquerda (manhã: sombra para a direita, comprida), passa pelo alto ao meio-dia e se põe à direita
+  sun() {
+    const frac = clamp((Clock.min - DAY_START) / (PREP_START - DAY_START), 0, 1), baixo = Math.abs(1 - 2 * frac);
+    return { c: lerp(-1.1, 1.1, frac), d: 0.26 + 0.2 * baixo, alpha: 0.27 * (1 - clamp(Clock.darkness() / 0.45, 0, 1)) };
+  },
   drawCastShadows(L) {
-    const g = this.g, cv = g.canvas;
+    const g = this.g, cv = g.canvas, sol = this.sun();
+    if (sol.alpha <= 0.01) return;
     if (!this.shCv || this.shCv.width !== cv.width || this.shCv.height !== cv.height) { this.shCv = document.createElement('canvas'); this.shCv.width = cv.width; this.shCv.height = cv.height; }
     const S = this.shCv.getContext('2d'); S.setTransform(1, 0, 0, 1, 0, 0); S.clearRect(0, 0, cv.width, cv.height); S.setTransform(g.getTransform()); S.imageSmoothingEnabled = false;
     let any = false;
@@ -3814,13 +3887,15 @@ const R = {
       let s = null, x = 0, y = 0, flip = false;
       if (k === 0 && e.amount > 0) { const t = e.kind === 'tree'; s = t ? propSpr('tree' + e.variant) : propSpr('rock' + e.variant + (e.amount > e.max * 0.5 ? '' : 's')); x = e.cx; y = e.ty * TILE + TILE - (t ? 1 : 2); flip = !!e.flip; }
       else if (k === 1 && e.complete) { s = this.buildingSprite(e); x = e.cx; y = e.bottom; }
+      else if (k === 2) { s = pigSprite(e.def.id, this.pigFrame(e)); x = e.x; y = e.y + 10; flip = e.dir < 0; }
+      else if (k === 3 && !e.dead) { const W = WOLF_SHEET[e.def.look]; if (W && imgReady('wolf_' + e.def.look)) { s = wolfSheetSprite(e.def.look, wolfFrame(e, W), 0); x = e.x; y = e.y + 10; flip = e.dir < 0; } }
       if (!s) continue;
       if (!s.sil) { const c = document.createElement('canvas'); c.width = s.cv.width; c.height = s.cv.height; const q = c.getContext('2d'); q.drawImage(s.cv, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#000'; q.fillRect(0, 0, c.width, c.height); s.sil = c; }
-      S.save(); S.translate(Math.round(x), Math.round(y)); S.transform(1, 0, -0.55, 0.32, 0, 0); if (flip) S.scale(-1, 1);
+      S.save(); S.translate(Math.round(x), Math.round(y)); S.transform(1, 0, sol.c, sol.d, 0, 0); if (flip) S.scale(-1, 1);
       S.drawImage(s.sil, -s.ax * ART, -s.ay * ART, s.cv.width * ART, s.cv.height * ART); S.restore(); any = true;
     }
     if (!any) return;
-    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.24; g.drawImage(this.shCv, 0, 0); g.restore();
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = sol.alpha; g.drawImage(this.shCv, 0, 0); g.restore();
   },
   drawNode(n) {
     const g = this.g, x = n.cx + (n.shake > 0 ? Math.sin(n.shake * 60) * 2 : 0);
@@ -4011,7 +4086,6 @@ const R = {
   },
   drawPig(p, x, y) {
     const g = this.g, f = this.pigFrame(p);
-    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y - 1, 10, 3, 0, 0, 7); g.fill();
     // carrinho: na frente do porquinho conforme o rumo (para cima ele fica atrás no desenho, mais longe)
     const view = p.view || 'side', cart = () => this.drawCart(x + (view === 'side' ? (p.dir < 0 ? -26 : 26) : 0), y + (view === 'up' ? -22 : view === 'down' ? 16 : 0), p.dir < 0 ? -1 : 1, p.carry.amount > 0 ? p.carry.type : null, p.movingT > 0 ? p.walkT : 0, view);
     if (p.cart && view === 'up') cart();
@@ -4031,7 +4105,6 @@ const R = {
     const g = this.g, moving = w.movingT > 0;
     const f = { leg: moving ? Math.floor(w.walkT * 10) % 4 : 0, atk: w.atkAnim > 0 ? 1 : 0, flash: w.hurtT > 0 ? 1 : 0 };
     if (w.dead) g.globalAlpha = clamp(1 - w.deadT / 1.6, 0, 1);
-    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(w.x, w.y + 8, 16, 4, 0, 0, 7); g.fill();
     const look = w.def.look, S = imgReady('wolf_' + look) && WOLF_SHEET[look];
     const sc = S ? ART : ART * (w.def.scale || 1);   // o Alfa em PNG já é maior na própria arte
     const spr = dead => S ? wolfSheetSprite(look, dead ? 0 : wolfFrame(w, S), dead ? 0 : f.flash) : wolfSprite(look, dead ? { leg: 0, atk: 0, flash: 0 } : f);

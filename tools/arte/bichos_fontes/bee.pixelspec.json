@@ -1,0 +1,35 @@
+{
+ "schema": "codeart2d.pixelspec.v1",
+ "name": "bee",
+ "canvas": [
+  16,
+  8
+ ],
+ "palette": {
+  "y": "#ffd23f",
+  "w": "#e8f4ff",
+  "k": "#24151c"
+ },
+ "outline": {
+  "mode": "none"
+ },
+ "layers": [
+  {
+   "name": "quadros",
+   "origin": [
+    0,
+    0
+   ],
+   "rows": [
+    "...kk...........",
+    "..kwwk...kk.kk..",
+    ".kwwwk..kyykyyk.",
+    "kyykyyk.kyykykyk",
+    "kyykykykkyykyyk.",
+    "kyykyyk..kwwwk..",
+    ".kk.kk....kwwk..",
+    "...........kk..."
+   ]
+  }
+ ]
+}
