@@ -23,8 +23,9 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.05 · 14/12/2026';
+const GAME_VERSION = 'v1.06 · 14/12/2026';
 const CHANGELOG = [
+  { v: 'v1.06', d: '14/12/2026', items: ['Portão em muro vertical agora fica em pé, mesmo em muro de duas fileiras'] },
   { v: 'v1.05', d: '14/12/2026', items: ['Poço com telhado no formato do das casas, em azul'] },
   { v: 'v1.04', d: '14/12/2026', items: ['Poço de telhado azul pontudo, redesenhado no estilo das outras construções'] },
   { v: 'v1.03', d: '14/12/2026', items: ['Cursor em pixel art, com escolha de cor nas Configurações e na pausa'] },
@@ -4137,7 +4138,7 @@ const R = {
     if (b.type === 'well') return bldSpr('well', dl) || sprite(`well|${dl}`, () => mk(artWell(dl), 15, 35));
     if (b.type === 'tower') return bldSpr('tower' + lv, dl) || sprite(`tower|${lv}|${dl}`, () => mk([artTwigTower, artTower, artStoneTower][lv](dl), 17, 64));
     if (b.type === 'storage') return bldSpr('storage' + lv, dl) || (lv === 0 ? sprite(`storage0|${dl}`, () => mk(artStorageSmall(dl), 16, 34)) : sprite(`storage|${lv}|${dl}`, () => mk(artStorage(lv === 2, dl), 18, 46)));
-    if (b.type === 'gate') { const m = b.complete ? fenceMask(b) : 0; return stripSpr(['gate_sticks', 'gate', 'gate_stone'][lv], m, dl) || sprite(`gate|${lv}|${m}|${dl}`, () => mk([artTwigGate, artGate, artStoneGate][lv](m, dl), 8, 22)); }
+    if (b.type === 'gate') { const m = b.complete ? gateMask(b) : 0; return stripSpr(['gate_sticks', 'gate', 'gate_stone'][lv], m, dl) || sprite(`gate|${lv}|${m}|${dl}`, () => mk([artTwigGate, artGate, artStoneGate][lv](m, dl), 8, 22)); }
     if (b.type === 'fence') { const m = b.complete ? fenceMask(b) : 0; return stripSpr('fence_' + ['sticks', 'wood', 'stone'][lv], m, dl) || sprite(`fence|${lv}|${m}|${dl}`, () => mk([artTwigFence, artFence, artStoneWall][lv](m, dl), 8, 22)); }
     return null;
   },
@@ -4394,6 +4395,15 @@ const R = {
 function fenceMask(b) {
   const f = (x, y) => { const o = buildingAt(x, y); return o && (o.type === 'fence' || o.type === 'gate') && o.complete ? 1 : 0; };
   return f(b.tx, b.ty - 1) | (f(b.tx + 1, b.ty) << 1) | (f(b.tx, b.ty + 1) << 2) | (f(b.tx - 1, b.ty) << 3);
+}
+
+// v1.06: o portão segue o lado em que o muro é mais comprido. Num muro em pé (norte-sul) ele fica em pé,
+// mesmo que tenha outro portão ou muro grudado do lado (muro de duas fileiras).
+function gateMask(b) {
+  const m = fenceMask(b), muro = (x, y) => { const o = buildingAt(x, y); return o && (o.type === 'fence' || o.type === 'gate') && o.complete; };
+  const corre = (dx, dy) => { let n = 0; while (n < 8 && muro(b.tx + dx * (n + 1), b.ty + dy * (n + 1))) n++; return n; };
+  const emPe = corre(0, -1) + corre(0, 1), deitado = corre(-1, 0) + corre(1, 0);
+  return emPe > deitado ? m & 5 : m;   // 1 = norte, 4 = sul: só eles → arte do portão em pé
 }
 
 /* ================================= 13. INTERFACE ================================ */

@@ -77,6 +77,7 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 
 ## 7. Histórico (o que mudou e como)
 
+- **v1.06:** `gateMask`: o portão usa a arte em pé quando a corrida de muro norte-sul é maior que a leste-oeste (antes um muro de 2 fileiras deixava os portões de frente).
 - **v1.05:** `well.png` (32x48) com telhado de duas águas igual ao das casas (o usuário não quer telhado em ponta), azul; agent-sprite-forge com `house_straw.png` de régua e modelo, pedra repintada no cinza da torre.
 - **v1.04:** `well.png` = poço de telhado pontudo (desenho do props_forge v10, a pedido do usuário) refeito no agent-sprite-forge (`ask-cast` com `house_straw.png` de régua → cast 16), com margem à esquerda para o corpo ficar centrado. Ícone do poço com telhado azul.
 - **v1.03:** cursor em pixel art (`CURSOR_ART` 16x16 → 32 px: seta, mão, mira), cor em `localStorage['tlp_cursor']`; `Cursor.apply` publica `--cur-arrow/hand/cross` e o CSS usa; `html[data-cur]` escolhe o do mapa. Seletor em Configurações e na pausa.
