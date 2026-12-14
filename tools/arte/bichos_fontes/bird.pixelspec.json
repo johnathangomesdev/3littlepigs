@@ -1,0 +1,199 @@
+{
+ "schema": "codeart2d.pixelspec.v1",
+ "name": "bird",
+ "canvas": [
+  8,
+  8
+ ],
+ "anchor_px": [
+  4,
+  8
+ ],
+ "palette": {
+  "k": "#24151c",
+  "B": "#4b93d6",
+  "d": "#2f5f9e",
+  "c": "#f2e2c4",
+  "o": "#f5a030",
+  "w": "#ffffff"
+ },
+ "outline": {
+  "mode": "none"
+ },
+ "poses": {
+  "idle": [
+   "...kkk..",
+   "..kBBBk.",
+   "..kBBwBk",
+   "..kBBBoo",
+   "kkBddcck",
+   "kddddcck",
+   ".kkkkkk.",
+   "..o..o.."
+  ],
+  "blink": [
+   "...kkk..",
+   "..kBBBk.",
+   "..kBBdBk",
+   "..kBBBoo",
+   "kkBddcck",
+   "kddddcck",
+   ".kkkkkk.",
+   "..o..o.."
+  ],
+  "bob": [
+   "........",
+   "...kkk..",
+   "..kBBBk.",
+   "..kBBwBk",
+   "kkBddBoo",
+   "kddddcck",
+   ".kkkkkk.",
+   "..o..o.."
+  ],
+  "tail": [
+   "...kkk..",
+   "..kBBBk.",
+   "..kBBwBk",
+   "k.kBBBoo",
+   "kdBddcck",
+   ".kdddcck",
+   "..kkkkk.",
+   "..o..o.."
+  ],
+  "up": [
+   ".kk.....",
+   ".kdk....",
+   ".kddkkk.",
+   "..kddBBk",
+   "kkBddBwk",
+   "kBBBBBoo",
+   ".kkccck.",
+   "...kkk.."
+  ],
+  "mid": [
+   "........",
+   "........",
+   "....kkk.",
+   "kkkkBBBk",
+   "kddddBwk",
+   "kkddBBoo",
+   ".kkccck.",
+   "...kkk.."
+  ],
+  "down": [
+   "........",
+   "........",
+   "....kkk.",
+   ".kkkBBBk",
+   "kBBBBBwk",
+   "kBddBBoo",
+   ".kddkck.",
+   ".kdkkk.."
+  ]
+ },
+ "layers": [
+  {
+   "name": "body",
+   "origin": [
+    0,
+    0
+   ],
+   "rows": "idle"
+  }
+ ],
+ "frames": [
+  {
+   "name": "idle",
+   "layers": {
+    "body": {
+     "rows": "idle"
+    }
+   }
+  },
+  {
+   "name": "blink",
+   "layers": {
+    "body": {
+     "rows": "blink"
+    }
+   }
+  },
+  {
+   "name": "bob",
+   "layers": {
+    "body": {
+     "rows": "bob"
+    }
+   }
+  },
+  {
+   "name": "tail",
+   "layers": {
+    "body": {
+     "rows": "tail"
+    }
+   }
+  },
+  {
+   "name": "up",
+   "layers": {
+    "body": {
+     "rows": "up"
+    }
+   }
+  },
+  {
+   "name": "mid",
+   "layers": {
+    "body": {
+     "rows": "mid"
+    }
+   }
+  },
+  {
+   "name": "down",
+   "layers": {
+    "body": {
+     "rows": "down"
+    }
+   }
+  }
+ ],
+ "clips": {
+  "idle": {
+   "frames": [
+    "idle",
+    "blink",
+    "idle",
+    "bob",
+    "idle",
+    "tail"
+   ],
+   "duration_ms": [
+    600,
+    120,
+    400,
+    220,
+    300,
+    160
+   ],
+   "loop": true
+  },
+  "voo": {
+   "frames": [
+    "up",
+    "mid",
+    "down",
+    "mid"
+   ],
+   "duration_ms": [
+    90,
+    90,
+    90,
+    90
+   ],
+   "loop": true
+  }
+ }
+}

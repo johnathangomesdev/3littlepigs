@@ -1,0 +1,194 @@
+{
+ "schema": "codeart2d.pixelspec.v1",
+ "name": "fish_vert",
+ "canvas": [
+  8,
+  11
+ ],
+ "anchor_px": [
+  4,
+  11
+ ],
+ "palette": {
+  "k": "#24151c",
+  "O": "#f36a1f",
+  "r": "#c23e1e",
+  "y": "#ffb347",
+  "w": "#ffffff"
+ },
+ "outline": {
+  "mode": "none"
+ },
+ "poses": {
+  "cima_meio": [
+   "...kk...",
+   "..kOOk..",
+   ".wkOOkw.",
+   "kkOrrOkk",
+   "kyOrrOyk",
+   "..kOOk..",
+   "..krrk..",
+   "..krrk..",
+   ".krrrrk.",
+   "krrkkrrk",
+   "kkk..kkk"
+  ],
+  "cima_esq": [
+   "...kk...",
+   "..kOOk..",
+   ".wkOOkw.",
+   "kkOrrOkk",
+   "kyOrrOyk",
+   "..kOOk..",
+   ".krrk...",
+   "krrk....",
+   "krrrk...",
+   "krkrk...",
+   "kk.kk..."
+  ],
+  "cima_dir": [
+   "...kk...",
+   "..kOOk..",
+   ".wkOOkw.",
+   "kkOrrOkk",
+   "kyOrrOyk",
+   "..kOOk..",
+   "...krrk.",
+   "....krrk",
+   "...krrrk",
+   "...krkrk",
+   "...kk.kk"
+  ],
+  "baixo_meio": [
+   "kkk..kkk",
+   "krrkkrrk",
+   ".krrrrk.",
+   "..krrk..",
+   "..krrk..",
+   "..kOOk..",
+   "kyOrrOyk",
+   "kkOrrOkk",
+   ".wkOOkw.",
+   "..kOOk..",
+   "...kk..."
+  ],
+  "baixo_esq": [
+   "kk.kk...",
+   "krkrk...",
+   "krrrk...",
+   "krrk....",
+   ".krrk...",
+   "..kOOk..",
+   "kyOrrOyk",
+   "kkOrrOkk",
+   ".wkOOkw.",
+   "..kOOk..",
+   "...kk..."
+  ],
+  "baixo_dir": [
+   "...kk.kk",
+   "...krkrk",
+   "...krrrk",
+   "....krrk",
+   "...krrk.",
+   "..kOOk..",
+   "kyOrrOyk",
+   "kkOrrOkk",
+   ".wkOOkw.",
+   "..kOOk..",
+   "...kk..."
+  ]
+ },
+ "layers": [
+  {
+   "name": "body",
+   "origin": [
+    0,
+    0
+   ],
+   "rows": "cima_meio"
+  }
+ ],
+ "frames": [
+  {
+   "name": "cima_meio",
+   "layers": {
+    "body": {
+     "rows": "cima_meio"
+    }
+   }
+  },
+  {
+   "name": "cima_esq",
+   "layers": {
+    "body": {
+     "rows": "cima_esq"
+    }
+   }
+  },
+  {
+   "name": "cima_dir",
+   "layers": {
+    "body": {
+     "rows": "cima_dir"
+    }
+   }
+  },
+  {
+   "name": "baixo_meio",
+   "layers": {
+    "body": {
+     "rows": "baixo_meio"
+    }
+   }
+  },
+  {
+   "name": "baixo_esq",
+   "layers": {
+    "body": {
+     "rows": "baixo_esq"
+    }
+   }
+  },
+  {
+   "name": "baixo_dir",
+   "layers": {
+    "body": {
+     "rows": "baixo_dir"
+    }
+   }
+  }
+ ],
+ "clips": {
+  "nadar_cima": {
+   "frames": [
+    "cima_meio",
+    "cima_esq",
+    "cima_meio",
+    "cima_dir"
+   ],
+   "duration_ms": [
+    120,
+    120,
+    120,
+    120
+   ],
+   "loop": true
+  },
+  "nadar_baixo": {
+   "frames": [
+    "baixo_meio",
+    "baixo_esq",
+    "baixo_meio",
+    "baixo_dir"
+   ],
+   "duration_ms": [
+    120,
+    120,
+    120,
+    120
+   ],
+   "loop": true
+  }
+ }
+}

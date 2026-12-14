@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.92 · 13/12/2026';
+const GAME_VERSION = 'v0.93 · 14/12/2026';
 const CHANGELOG = [
+  { v: 'v0.93', d: '14/12/2026', items: [
+    'Passarinho e peixe redesenhados: o pássaro pisca, abaixa a cabeça e bate as asas; o peixe nada para os lados, para cima e para baixo',
+  ] },
   { v: 'v0.92', d: '13/12/2026', items: [
     'Passarinhos solitários voam de árvore em árvore e de flor em flor; peixes com desenho novo',
     'Fogueira redonda de novo; poeira dos passos por baixo dos porquinhos; placa mostra só o dia',
@@ -704,7 +707,7 @@ function mk(A, ax, ay, outline, flash) { return { cv: A.render(outline === undef
 // Sprites prontos em PNG (assets/props, gerados com o agent-sprite-forge): âncora = centro do pé (última linha antes do contorno).
 // Enquanto a imagem não carrega, propSpr devolve null e o jogo usa o desenho procedural antigo.
 const PROP_IMG = {};
-for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf', 'bird', 'fish']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
+for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf', 'bird', 'fish', 'fish_v']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
 for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2', 'well',
   'fence_sticks', 'fence_wood', 'fence_stone', 'gate_sticks', 'gate', 'gate_stone', 'farm', 'farm_straw', 'lamp', 'lighthouse']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
 // Lagos: forma sorteada a cada partida e desenhada com o autotile de água (assets/ground/water.png: Wang de cantos,
@@ -2815,16 +2818,19 @@ const Ambient = {
     for (const f of this.fish) {
       f.a += rnd(-1.6, 1.6) * dt; const nx = f.x + Math.cos(f.a) * f.v * dt, ny = f.y + Math.sin(f.a) * f.v * 0.6 * dt;
       if (this.roomy(nx, ny)) { f.x = nx; f.y = ny; } else f.a += Math.PI * 0.6;
-      const d = Math.cos(f.a) < 0 ? -1 : 1, x = Math.round(f.x), y = Math.round(f.y), rabo = Math.sin(this.t * 9 + f.v) > 0 ? 2 : -2;
+      const vx = Math.cos(f.a), vy = Math.sin(f.a) * 0.6, d = vx < 0 ? -1 : 1, x = Math.round(f.x), y = Math.round(f.y), q = [0, 1, 0, 2][Math.floor(this.t * 8 + f.v) % 4];
+      f.vert = Math.abs(vy) > Math.abs(vx) * (f.vert ? 0.8 : 1.2);   // folga para não piscar entre de lado e cima/baixo
       f.jump -= dt; if (f.jump < 0 && f.j < 0) f.j = 0;
       if (f.j >= 0) {   // pulo: corpo prateado em arco e anéis na água
         f.j += dt / 0.7; const h = Math.sin(f.j * Math.PI) * 18, jx = x + d * (f.j - 0.5) * 22, up = f.j < 0.5 ? -2 : 2;
         g.fillStyle = 'rgba(225,245,255,.8)'; const r = Math.round(4 + f.j * 14);
         g.fillRect(x - r, y, 4, 2); g.fillRect(x + r - 4, y, 4, 2); g.fillRect(x - 2, y - Math.round(r * 0.4), 4, 2); g.fillRect(x - 2, y + Math.round(r * 0.4), 4, 2);
-        this.frame(g, 'fish', f.j < 0.55 ? 1 : 0, jx, y - h + 8, d);
+        this.frame(g, 'fish', f.j < 0.55 ? 1 : 2, 11, 8, jx, y - h + 8, d);
         if (f.j >= 1) { f.j = -1; f.jump = rnd(5, 14); }
-      } else {   // nadando: silhueta escura com o rabo abanando
-        g.globalAlpha = 0.72; this.frame(g, 'fish', 0, x, y + 7 + rabo / 2, d); g.globalAlpha = 1;
+      } else {   // nadando: meio transparente, abanando a cauda para o lado em que vai
+        g.globalAlpha = 0.72;
+        if (f.vert) this.frame(g, 'fish_v', q + (vy < 0 ? 0 : 3), 8, 11, x, y + 11, 1); else this.frame(g, 'fish', q, 11, 8, x, y + 8, d);
+        g.globalAlpha = 1;
       }
     }
   },
@@ -2846,11 +2852,13 @@ const Ambient = {
     g.globalAlpha = 1;
     for (const b of this.birds) this.bird(g, dt, b, V, dia);
   },
-  // um quadro da tira de 2 (bird/fish), virado para d
-  frame(g, img, i, x, y, d) {
-    if (!imgReady(img)) return; const im = PROP_IMG[img], fw = im.naturalWidth / 2, fh = im.naturalHeight;
-    g.save(); g.translate(Math.round(x), Math.round(y)); if (d < 0) g.scale(-1, 1); g.drawImage(im, i * fw, 0, fw, fh, -Math.round(fw / 2), -fh, fw, fh); g.restore();   // pixel fino: o bicho é miúdo
+  // quadro i (w×h de arte) da tira de um bicho, apoiado em (x, y) e virado para d
+  frame(g, img, i, w, h, x, y, d) {
+    if (!imgReady(img)) return;
+    g.save(); g.translate(Math.round(x), Math.round(y)); if (d < 0) g.scale(-1, 1); g.drawImage(PROP_IMG[img], i * w, 0, w, h, -Math.round(w * ART / 2), -h * ART, w * ART, h * ART); g.restore();
   },
+  // tira do pássaro: 0 parado, 1 pisca, 2 cabeça baixa, 3 cauda; 4 asa alta, 5 no meio, 6 asa baixa
+  birdIdle(t) { t %= 1.8; for (const [i, s] of [[0, 0.6], [1, 0.12], [0, 0.4], [2, 0.22], [0, 0.3], [3, 0.16]]) if ((t -= s) < 0) return i; return 0; },
   // poleiros: copa de árvore ou flor (perto de onde o pássaro está)
   perch(from, V) {
     const list = [];
@@ -2878,8 +2886,7 @@ const Ambient = {
     if (b.x < V.x0 - 700 || b.x > V.x1 + 700 || b.y < V.y0 - 600 || b.y > V.y1 + 600) { b.x = undefined; b.to = null; return; }   // ficou longe da câmera: reaparece por perto
     g.globalAlpha = dia;
     if (b.to) { g.fillStyle = 'rgba(10,30,20,.25)'; g.fillRect(Math.round(b.x) - 6, Math.round(b.gy) - 2, 12, 3); }
-    const hop = !b.to && Math.floor(this.t * 2 + b.id * 3) % 5 === 0 ? 2 : 0;
-    this.frame(g, 'bird', b.to ? Math.floor(this.t * 9 + b.id) % 2 : 1, b.x, b.y + 2 - hop, b.d);
+    this.frame(g, 'bird', b.to ? [4, 5, 6, 5][Math.floor(this.t / 0.09 + b.id) % 4] : this.birdIdle(this.t + b.id * 0.7), 8, 8, b.x, b.y + 2, b.d);
     g.globalAlpha = 1;
   },
   t: 0,

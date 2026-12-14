@@ -1,0 +1,107 @@
+{
+ "schema": "codeart2d.pixelspec.v1",
+ "name": "fish_lado",
+ "canvas": [
+  11,
+  8
+ ],
+ "anchor_px": [
+  5,
+  8
+ ],
+ "palette": {
+  "k": "#24151c",
+  "O": "#f36a1f",
+  "r": "#c23e1e",
+  "y": "#ffb347",
+  "w": "#ffffff"
+ },
+ "outline": {
+  "mode": "none"
+ },
+ "poses": {
+  "meio": [
+   "...........",
+   "kk....kkk..",
+   "krk..krrk..",
+   "krrkkrOOOOk",
+   "krrrrrOOwkk",
+   "krrkkrOOOOk",
+   "krk..kkyyk.",
+   "kk.....kk.."
+  ],
+  "sobe": [
+   "kk.........",
+   "krk...kkk..",
+   "krrk.krrk..",
+   "krrrkrOOOOk",
+   "krkrrrOOwkk",
+   "kk.kkrOOOOk",
+   ".....kkyyk.",
+   ".......kk.."
+  ],
+  "desce": [
+   "...........",
+   "......kkk..",
+   ".....krrk..",
+   "kk.kkrOOOOk",
+   "krkrrrOOwkk",
+   "krrrkrOOOOk",
+   "krrk.kkyyk.",
+   "kk.....kk.."
+  ]
+ },
+ "layers": [
+  {
+   "name": "body",
+   "origin": [
+    0,
+    0
+   ],
+   "rows": "meio"
+  }
+ ],
+ "frames": [
+  {
+   "name": "meio",
+   "layers": {
+    "body": {
+     "rows": "meio"
+    }
+   }
+  },
+  {
+   "name": "sobe",
+   "layers": {
+    "body": {
+     "rows": "sobe"
+    }
+   }
+  },
+  {
+   "name": "desce",
+   "layers": {
+    "body": {
+     "rows": "desce"
+    }
+   }
+  }
+ ],
+ "clips": {
+  "nadar_direita": {
+   "frames": [
+    "meio",
+    "sobe",
+    "meio",
+    "desce"
+   ],
+   "duration_ms": [
+    120,
+    120,
+    120,
+    120
+   ],
+   "loop": true
+  }
+ }
+}
