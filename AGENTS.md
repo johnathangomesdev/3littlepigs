@@ -77,6 +77,7 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 
 ## 7. Histórico (o que mudou e como)
 
+- **v1.02:** árvores com o tronco da v0.31 (commit `b817667`) sem o tufo de grama, a pedido do usuário (as raízes da v1.01 saíram). A cerejeira usa o mesmo tronco. Poleiros/`mata`/`sobCopa` voltaram a -62/-56/-100.
 - **v1.01:** raízes ramificadas nas 4 árvores (linhas 40-47 dos PNG, desenhadas por script: raízes de 1-2 px separadas, contorno `#23171a`; copa subiu 3 linhas). Poleiros/`mata`/`sobCopa` +6 px.
 - **v1.00:** 4 espécies de árvore (`tree3.png` = cerejeira, agent-sprite-forge `ask-cast` com `tree0` de régua; contorno vinho). Todas com tronco 6 linhas mais curto (32x48 mantido, copa desceu): poleiros/`sobCopa`/`mata` ajustados em 12 px. Manchas de cerejeira em `World.populate`.
 - **v0.99:** `Ambient.recolher()` (17h às 6h30): pássaros, borboletas e abelhas voam para a árvore mais perto (`mata`), somem (`sumido`) e de manhã saem de uma árvore. Sapos, peixes e coelho não mudam.

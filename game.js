@@ -23,8 +23,9 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.01 · 14/12/2026';
+const GAME_VERSION = 'v1.02 · 14/12/2026';
 const CHANGELOG = [
+  { v: 'v1.02', d: '14/12/2026', items: ['Árvores com o tronco da versão antiga (curto, com a base redonda), sem a grama em volta'] },
   { v: 'v1.01', d: '14/12/2026', items: ['Raízes ramificadas na base de todas as árvores'] },
   { v: 'v1.00', d: '14/12/2026', items: [
     'Nova árvore: cerejeira em flor',
@@ -2984,7 +2985,7 @@ const Ambient = {
     for (let j = 0; j <= 3; j++) for (let i = -1; i <= 1; i++) {
       if (!World.inb(tx + i, ty + j)) continue;
       const k = World.ngrid[World.idx(tx + i, ty + j)], n = k && G.nodes[k - 1];
-      if (n && n.kind === 'tree' && n.amount > 0 && Math.abs(x - n.cx) < 24 && y - 12 > n.ty * TILE + TILE - 94) return true;
+      if (n && n.kind === 'tree' && n.amount > 0 && Math.abs(x - n.cx) < 24 && y - 12 > n.ty * TILE + TILE - 100) return true;
     }
     return false;
   },
@@ -2994,7 +2995,7 @@ const Ambient = {
   mata(from) {
     let melhor = null, md = 1e9;
     for (const n of G.nodes) if (n.kind === 'tree' && n.amount > 0) { const d = Math.hypot(n.cx - from.x, n.ty * TILE - from.y); if (d < md) { md = d; melhor = n; } }
-    return melhor && { x: melhor.cx, y: melhor.ty * TILE + TILE - 50, base: melhor.ty * TILE + TILE - 2 };
+    return melhor && { x: melhor.cx, y: melhor.ty * TILE + TILE - 56, base: melhor.ty * TILE + TILE - 2 };
   },
   flor(from, V, raio) {
     const list = (World.flowers || []).filter(([x, y]) => x > V.x0 && x < V.x1 && y > V.y0 && y < V.y1 && !this.ocupado(x, y - 6, y) && !this.sobCopa(x, y));
@@ -3081,7 +3082,7 @@ const Ambient = {
   // poleiros: copa de árvore ou flor (perto de onde o pássaro está)
   perch(from, V) {
     const list = [];
-    for (const n of G.nodes) if (n.kind === 'tree' && n.amount > 0) list.push([n.cx + (hash2(n.tx, n.ty, 3) - 0.5) * 14, n.ty * TILE + TILE - 56, n.ty * TILE + TILE - 2]);
+    for (const n of G.nodes) if (n.kind === 'tree' && n.amount > 0) list.push([n.cx + (hash2(n.tx, n.ty, 3) - 0.5) * 14, n.ty * TILE + TILE - 62, n.ty * TILE + TILE - 2]);
     for (const [x, y] of World.flowers || []) list.push([x, y - 6, y]);
     for (let i = list.length - 1; i >= 0; i--) if (this.ocupado(...list[i])) list.splice(i, 1);
     const perto = list.filter(([x, y]) => { const d = Math.hypot(x - from.x, y - from.y); return d > 70 && d < 420 && x > V.x0 && x < V.x1 && y > V.y0 && y < V.y1; });
