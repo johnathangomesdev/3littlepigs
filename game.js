@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.08 · 14/12/2026';
+const GAME_VERSION = 'v1.09 · 14/12/2026';
 const CHANGELOG = [
+  { v: 'v1.09', d: '14/12/2026', items: [
+    'A sombra do muro agora é contínua entre os trechos, inclusive nos cantos e portões',
+  ] },
   { v: 'v1.08', d: '14/12/2026', items: [
     'O armazém de pedra ocupa 3 de largura por 2 de altura',
   ] },
@@ -4057,6 +4060,7 @@ const R = {
     let any = false;
     for (const [, k, e] of L) {
       let s = null, x = 0, y = 0, flip = false;
+      if (k === 1 && e.complete && (e.type === 'fence' || e.type === 'gate')) { wallShadow(S, e, sol); any = true; continue; }
       if (k === 0 && e.amount > 0) { const t = e.kind === 'tree'; s = t ? propSpr('tree' + e.variant) : propSpr('rock' + e.variant + (e.amount > e.max * 0.5 ? '' : 's')); x = e.cx; y = e.ty * TILE + TILE - (t ? 1 : 2); flip = !!e.flip; }
       else if (k === 1 && e.complete) { s = this.buildingSprite(e); x = e.cx; y = e.bottom; }
       else if (k === 2) { s = pigSprite(e.def.id, this.pigFrame(e)); x = e.x; y = e.y + 10; flip = e.dir < 0; }
@@ -4419,6 +4423,22 @@ function gateMask(b) {
   return emPe > deitado ? m & 5 : m;   // 1 = norte, 4 = sul: só eles → arte do portão em pé
 }
 
+// v1.09: muro e portão projetam a área que ocupam no chão (não a silhueta de cada bloco), para a sombra emendar de um trecho no outro.
+// Por nível [x0, y0, y1 dentro do ladrilho, altura, quanto o desenho já cobre acima de y0]
+const WALL_SH = [[12, 20, 30, 18, 12], [10, 18, 31, 22, 18], [4, 8, 31, 26, 22]];
+function wallShadow(S, b, sol) {
+  const [x0, y0, y1, h, coberto] = WALL_SH[b.lv || 0], x1 = TILE - x0, m = fenceMask(b), X = b.tx * TILE, Y = b.ty * TILE;
+  const ox = -sol.c * h, oy = -(coberto + sol.d * h);
+  const varrer = (a, t, c, d) => {   // retângulo arrastado até o deslocamento do sol
+    const p = ox >= 0 ? [[a, d], [c, d], [c + ox, d + oy], [c + ox, t + oy], [a + ox, t + oy], [a, t]] : [[a, d], [c, d], [c, t], [c + ox, t + oy], [a + ox, t + oy], [a + ox, d + oy]];
+    S.beginPath(); p.forEach(([x, y], i) => S[i ? 'lineTo' : 'moveTo'](X + x, Y + y)); S.fill();
+  };
+  S.fillStyle = '#000'; varrer(x0, y0, x1, y1);
+  if (m & 1) varrer(x0, -1, x1, y1);          // cada braço passa 1 px do ladrilho para não sobrar fresta
+  if (m & 2) varrer(x0, y0, TILE + 1, y1);
+  if (m & 4) varrer(x0, y0, x1, TILE + 1);
+  if (m & 8) varrer(-1, y0, x1, y1);
+}
 /* ================================= 13. INTERFACE ================================ */
 const UI = {
   ready: false, panel: null, screen: 'start', moveMode: false, t: 0, lastMain: '', lastSel: '', lastBar: '', lastDock: '', _dirty: true, tab: 0, hoverType: null, lastMedal: '',
