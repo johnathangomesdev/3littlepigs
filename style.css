@@ -508,3 +508,16 @@ html.mobile #toasts { width: 240px; max-height: 84px; }
 
 /* v0.92: placa só com o dia */
 #date-sign { height: 34px; display: flex; align-items: center; justify-content: center; }
+
+/* ---------- v1.03: cursor em pixel art (as imagens vêm de Cursor.apply, em variáveis) ---------- */
+html, body, body * { cursor: var(--cur-arrow), default !important; }
+button:not([disabled]), button:not([disabled]) *, [data-act]:not([disabled]), [data-act]:not([disabled]) *, .pig-card, .pig-card *, input, select, label { cursor: var(--cur-hand), pointer !important; }
+html[data-cur="hand"] #game { cursor: var(--cur-hand), pointer !important; }
+html[data-cur="cross"] #game { cursor: var(--cur-cross), crosshair !important; }
+.cur-grid { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin: 4px 0; }
+.cur-grid img { width: 32px; height: 32px; image-rendering: pixelated; margin-right: 6px; }
+.cur-dot { width: 26px; height: 26px; padding: 0; border: 3px solid #24150c; box-shadow: inset 2px 2px 0 rgba(255,255,255,.4), inset -2px -2px 0 rgba(0,0,0,.3); }
+.cur-dot.on { border-color: #ffd23f; box-shadow: 0 0 0 2px #24150c; }
+.cur-label { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; }
+.cur-free { width: 44px; height: 28px; padding: 0; border: 3px solid #24150c; background: none; }
+#screen-pause h3 { margin: 10px 0 2px; font-size: 20px; }

@@ -77,6 +77,7 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 
 ## 7. Histórico (o que mudou e como)
 
+- **v1.03:** cursor em pixel art (`CURSOR_ART` 16x16 → 32 px: seta, mão, mira), cor em `localStorage['tlp_cursor']`; `Cursor.apply` publica `--cur-arrow/hand/cross` e o CSS usa; `html[data-cur]` escolhe o do mapa. Seletor em Configurações e na pausa.
 - **v1.02:** árvores com o tronco da v0.31 (commit `b817667`) sem o tufo de grama, a pedido do usuário (as raízes da v1.01 saíram). A cerejeira usa o mesmo tronco. Poleiros/`mata`/`sobCopa` voltaram a -62/-56/-100.
 - **v1.01:** raízes ramificadas nas 4 árvores (linhas 40-47 dos PNG, desenhadas por script: raízes de 1-2 px separadas, contorno `#23171a`; copa subiu 3 linhas). Poleiros/`mata`/`sobCopa` +6 px.
 - **v1.00:** 4 espécies de árvore (`tree3.png` = cerejeira, agent-sprite-forge `ask-cast` com `tree0` de régua; contorno vinho). Todas com tronco 6 linhas mais curto (32x48 mantido, copa desceu): poleiros/`sobCopa`/`mata` ajustados em 12 px. Manchas de cerejeira em `World.populate`.

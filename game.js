@@ -23,8 +23,9 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.02 · 14/12/2026';
+const GAME_VERSION = 'v1.03 · 14/12/2026';
 const CHANGELOG = [
+  { v: 'v1.03', d: '14/12/2026', items: ['Cursor em pixel art, com escolha de cor nas Configurações e na pausa'] },
   { v: 'v1.02', d: '14/12/2026', items: ['Árvores com o tronco da versão antiga (curto, com a base redonda), sem a grama em volta'] },
   { v: 'v1.01', d: '14/12/2026', items: ['Raízes ramificadas na base de todas as árvores'] },
   { v: 'v1.00', d: '14/12/2026', items: [
@@ -4440,6 +4441,7 @@ const UI = {
     switch (a) {
       case 'panel': this.openPanel(this.panel === d.p ? null : d.p); break;
       case 'close-panel': this.openPanel(null); break;
+      case 'setcursor': Cursor.set(d.c); break;
       case 'menu-play': SFX.init(); this.menuView('menu-modes'); break;
       case 'menu-config': this.menuView('menu-config'); break;
       case 'menu-back': this.menuView('menu-main'); break;
@@ -4561,7 +4563,7 @@ const UI = {
     document.querySelectorAll('[data-act=panel]').forEach(b => b.classList.toggle('on', b.dataset.p === this.panel));
     if (this.el('dock').offsetHeight !== this._dockH) { this._dockH = this.el('dock').offsetHeight; this.layout(); }
     document.querySelectorAll('#speedbox [data-act=speed]').forEach(b => b.classList.toggle('on', +b.dataset.v === 0 ? G.paused : (!G.paused && +b.dataset.v === G.speed)));
-    R.cv.style.cursor = Build.type ? 'cell' : (G.selected && G.selected.kind === 'pig' && !G.selected.dead ? 'pointer' : 'crosshair');
+    document.documentElement.dataset.cur = Build.type ? 'cross' : (G.selected && G.selected.kind === 'pig' && !G.selected.dead ? 'hand' : 'arrow');
   },
   render(id, html, key) { const el = this.el(id); if (!html) { el.classList.add('hidden'); this[key] = ''; return; } el.classList.remove('hidden'); if (html !== this[key]) { el.innerHTML = html; this[key] = html; } },
   updateTop() {
@@ -5428,10 +5430,43 @@ const Menu = {
   },
 };
 
+// v1.03: cursor em pixel art (16x16 desenhado, mostrado em 2x = 32 px) com a cor escolhida pelo jogador.
+// X = cor, o = contorno, h = brilho. O ponto de clique é [x, y] da grade.
+const CURSOR_ART = {
+  arrow: { hot: [0, 0], g: ['o...............', 'oo..............', 'oho.............', 'ohXo............', 'ohXXo...........', 'ohXXXo..........', 'ohXXXXo.........', 'ohXXXXXo........', 'ohXXXXXXo.......', 'ohXXXXXXXo......', 'ohXXXXXooooo....', 'ohXXoXXo........', 'ohXo.oXXo.......', 'ooo..oXXo.......', 'o.....oXXo......', '......oooo......'] },
+  hand: { hot: [5, 0], g: ['....oo..........', '...ohXo.........', '...ohXo.........', '...ohXo.........', '...ohXooo.......', '...ohXoXXooo....', '...ohXoXXoXXoo..', 'oo.ohXoXXoXXoXo.', 'oXoohXXXXXXXXXo.', 'oXXohXXXXXXXXXo.', '.oXXhXXXXXXXXXo.', '..oXXXXXXXXXXXo.', '..oXXXXXXXXXXo..', '...oXXXXXXXXXo..', '....oXXXXXXXo...', '....ooooooooo...'] },
+  cross: { hot: [7, 7], g: ['......oooo......', '......ohXo......', '......ohXo......', '......ohXo......', '......ohXo......', '......oooo......', 'ooooooo..ooooooo', 'ohhhhho..ohhhhho', 'oXXXXXo..oXXXXXo', 'ooooooo..ooooooo', '......oooo......', '......ohXo......', '......ohXo......', '......ohXo......', '......ohXo......', '......oooo......'] },
+};
+const CURSOR_COLORS = ['#ffffff', '#ffd23f', '#f07a22', '#e0473a', '#ff8fb1', '#b04ae0', '#5aa0e6', '#6fcf4a', '#2b2b33'];
+const Cursor = {
+  color: '#ffffff',
+  init() {
+    try { const c = localStorage.getItem('tlp_cursor'); if (/^#[0-9a-f]{6}$/i.test(c)) this.color = c; } catch (e) { /* sem armazenamento */ }
+    this.apply();
+    document.querySelectorAll('.cur-free').forEach(i => i.addEventListener('input', () => this.set(i.value)));
+  },
+  set(c) { this.color = c; try { localStorage.setItem('tlp_cursor', c); } catch (e) { /* sem armazenamento */ } this.apply(); },
+  image(name, s = 2) {
+    const a = CURSOR_ART[name], cv = document.createElement('canvas'); cv.width = cv.height = 16 * s; const g = cv.getContext('2d');
+    const n = parseInt(this.color.slice(1), 16), r = n >> 16, v = (n >> 8) & 255, b = n & 255;
+    const clara = `rgb(${[r, v, b].map(k => Math.round(k + (255 - k) * 0.55)).join(',')})`, escuro = r * 0.3 + v * 0.6 + b * 0.1 < 80;
+    const cor = { X: this.color, h: clara, o: escuro ? '#ffffff' : '#24151c' };       // cor escura ganha contorno branco
+    a.g.forEach((row, y) => [...row].forEach((c, x) => { if (cor[c]) { g.fillStyle = cor[c]; g.fillRect(x * s, y * s, s, s); } }));
+    return cv.toDataURL();
+  },
+  apply() {
+    const root = document.documentElement.style;
+    for (const n in CURSOR_ART) { const [x, y] = CURSOR_ART[n].hot; root.setProperty('--cur-' + n, `url("${this.image(n)}") ${x * 2} ${y * 2}`); }
+    const lista = CURSOR_COLORS.map(c => `<button class="cur-dot ${c === this.color ? 'on' : ''}" data-act="setcursor" data-c="${c}" style="background:${c}" title="${c}"></button>`).join('');
+    document.querySelectorAll('.cur-grid').forEach(e => { e.innerHTML = `<img src="${this.image('arrow')}" alt="">${lista}`; });
+    document.querySelectorAll('.cur-free').forEach(i => { i.value = this.color; });
+  },
+};
+
 function boot() {
   showVersion();
   buildIcons();
-  R.init(); UI.init(); Input.init();
+  R.init(); UI.init(); Input.init(); Cursor.init();
   const qs = new URLSearchParams(location.search);
   if (qs.has('seed')) Game.fixedSeed = +qs.get('seed') || 1;
   Game.newGame();
