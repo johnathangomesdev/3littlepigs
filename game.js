@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.98 · 14/12/2026';
+const GAME_VERSION = 'v0.99 · 14/12/2026';
 const CHANGELOG = [
+  { v: 'v0.99', d: '14/12/2026', items: [
+    'Antes de anoitecer, borboletas, abelhas e passarinhos entram na floresta; voltam de manhã',
+  ] },
   { v: 'v0.98', d: '14/12/2026', items: [
     'Amanhecer rosado e dourado e entardecer laranja e roxo, com a luz vindo do lado do sol',
     'Borboletas e abelhas só pousam em flores à vista (não mais sobre as árvores)',
@@ -2945,7 +2948,7 @@ const Ambient = {
     return c;
   },
   drawSky(g, dt, V, dia) {
-    if (dia <= 0) return;
+    if (dia <= 0) { for (const b of [...this.birds, ...this.bugs]) { b.sumido = true; b.x = undefined; b.to = null; } return; }
     const c = this.clouds || (this.clouds = this.cloudSprite()), passo = 500, vento = this.t * 17;
     g.globalAlpha = 0.24 * dia;
     for (let j = -1; j <= Math.ceil(WORLD_H / passo); j++) for (let i = -1; i <= Math.ceil(WORLD_W / passo) + 1; i++) {
@@ -2979,6 +2982,14 @@ const Ambient = {
     }
     return false;
   },
+  // v0.99: antes de anoitecer (17h) os bichos voadores entram na mata; voltam de manhã (6h30)
+  recolher() { const h = Clock.min / 60; return h >= 17 || h < 6.5; },
+  // árvore mais perto (a clareira não tem árvores, então é a beira da floresta)
+  mata(from) {
+    let melhor = null, md = 1e9;
+    for (const n of G.nodes) if (n.kind === 'tree' && n.amount > 0) { const d = Math.hypot(n.cx - from.x, n.ty * TILE - from.y); if (d < md) { md = d; melhor = n; } }
+    return melhor && { x: melhor.cx, y: melhor.ty * TILE + TILE - 56, base: melhor.ty * TILE + TILE - 2 };
+  },
   flor(from, V, raio) {
     const list = (World.flowers || []).filter(([x, y]) => x > V.x0 && x < V.x1 && y > V.y0 && y < V.y1 && !this.ocupado(x, y - 6, y) && !this.sobCopa(x, y));
     const perto = list.filter(([x, y]) => Math.hypot(x - from.x, y - from.y) < raio);
@@ -2987,17 +2998,28 @@ const Ambient = {
   },
   drawBugs(g, dt, V, dia) {
     for (let i = 0; i < this.bugs.length; i++) {
-      const b = this.bugs[i], bee = b.img === 'bee';
+      const b = this.bugs[i], bee = b.img === 'bee', noite = this.recolher();
+      if (b.sumido) {                                    // na mata até de manhã; depois sai de uma árvore
+        if (noite) continue;
+        const m = this.mata({ x: rnd(V.x0, V.x1), y: rnd(V.y0, V.y1) }); if (!m) continue;
+        b.sumido = false; b.indo = false; b.x = m.x; b.y = m.y; b.to = this.flor(b, V, 400); b.wait = 1; b.d = 1;
+      }
+      if (noite && !b.indo) {
+        const m = b.x !== undefined && this.mata(b);
+        if (!m) { b.sumido = true; continue; }
+        b.indo = true; b.to = [m.x, m.y + 8];
+      }
       if (b.x === undefined || b.x < V.x0 - 300 || b.x > V.x1 + 300 || b.y < V.y0 - 300 || b.y > V.y1 + 300) {
         const p = this.flor({ x: rnd(V.x0, V.x1), y: rnd(V.y0, V.y1) }, V, 200); if (!p) continue;
         b.x = p[0]; b.y = p[1] - 8; b.to = null; b.wait = rnd(0, 2); b.d = 1;
       }
       if (b.to) {   // voa até a flor em zigue-zague (a abelha treme mais)
         const dx = b.to[0] - b.x, dy = b.to[1] - 8 - b.y, d = Math.hypot(dx, dy);
-        if (d < 4) { b.to = null; b.wait = bee ? rnd(0.4, 1.4) : rnd(1, 3.5); }
+        if (d < 4) { if (b.indo) { b.sumido = true; b.x = undefined; continue; } b.to = null; b.wait = bee ? rnd(0.4, 1.4) : rnd(1, 3.5); }
         else {
           const onda = Math.sin(this.t * (bee ? 17 : 6) + i * 2) * (bee ? 30 : 22);
-          b.x += (dx / d * b.v + -dy / d * onda) * dt; b.y += (dy / d * b.v + dx / d * onda) * dt; if (Math.abs(dx) > 2) b.d = dx < 0 ? -1 : 1;
+          const v = b.indo ? b.v * 2.2 : b.v, o = d < 20 ? 0 : onda;
+          b.x += (dx / d * v + -dy / d * o) * dt; b.y += (dy / d * v + dx / d * o) * dt; if (Math.abs(dx) > 2) b.d = dx < 0 ? -1 : 1;
         }
       } else { b.wait -= dt; if (b.wait <= 0) b.to = this.flor(b, V, bee ? 120 : 200); }
       const voa = !!b.to, bate = Math.floor(this.t * (bee ? 22 : voa ? 9 : 2.5) + i) % (bee ? 2 : 4);
@@ -3061,12 +3083,23 @@ const Ambient = {
     return src.length ? src[Math.floor(Math.random() * src.length)] : null;
   },
   bird(g, dt, b, V, dia) {
+    const noite = this.recolher();
+    if (b.sumido) {
+      if (noite) return;
+      const m = this.mata({ x: rnd(V.x0, V.x1), y: rnd(V.y0, V.y1) }); if (!m) return;
+      b.sumido = false; b.indo = false; b.to = null; b.x = m.x; b.y = m.y; b.gy = m.base; b.wait = 0.2; b.d = 1;
+    }
+    if (noite && !b.indo) {
+      const m = b.x !== undefined && this.mata(b);
+      if (!m) { b.sumido = true; b.x = undefined; return; }
+      b.indo = true; b.from = [b.x, b.y, b.gy]; b.to = [m.x, m.y, m.base]; b.k = 0; b.dur = Math.max(0.7, Math.hypot(m.x - b.x, m.y - b.y) / 130); b.d = m.x < b.x ? -1 : 1;
+    }
     if (!b.to && b.x === undefined) { const p = this.perch({ x: (V.x0 + V.x1) / 2, y: (V.y0 + V.y1) / 2 }, V); if (!p) return; [b.x, b.y, b.gy] = p; b.wait = rnd(1, 4); b.d = 1; }
     if (b.to) {                                        // voando: arco entre os poleiros
       b.k += dt / b.dur;
       const k = Math.min(1, b.k), arco = Math.sin(k * Math.PI) * Math.min(46, b.dur * 36);
       b.x = lerp(b.from[0], b.to[0], k); b.y = lerp(b.from[1], b.to[1], k) - arco; b.gy = lerp(b.from[2], b.to[2], k);
-      if (b.k >= 1) { b.to = null; b.wait = rnd(2, 7); }
+      if (b.k >= 1) { if (b.indo) { b.sumido = true; b.x = undefined; b.to = null; return; } b.to = null; b.wait = rnd(2, 7); }
     } else {
       b.wait -= dt;
       if (b.wait <= 0 || this.ocupado(b.x, b.y, b.gy)) {   // construíram embaixo dele: levanta voo

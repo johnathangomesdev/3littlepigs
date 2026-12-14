@@ -77,6 +77,7 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 
 ## 7. Histórico (o que mudou e como)
 
+- **v0.99:** `Ambient.recolher()` (17h às 6h30): pássaros, borboletas e abelhas voam para a árvore mais perto (`mata`), somem (`sumido`) e de manhã saem de uma árvore. Sapos, peixes e coelho não mudam.
 - **v0.98:** `R.drawSunLight` (depois de `drawLighting`): tinta `multiply` + brilho `screen` em degradê, amanhecer 5h-9h30 (pico 6h48, da esquerda) e entardecer 15h30-20h (pico 17h48, da direita). `Ambient.sobCopa` tira dos pousos de borboleta/abelha as flores cobertas por copas.
 - **v0.97:** coelho ladrão (`Fauna`, `RABBIT`, `rabbitCost`): atualizado em `Game.update` (respeita pausa/velocidade). Sai de um ladrilho junto de árvore a 7-14 quadros de uma horta de comida madura, um por dia, sem lobos; cerca/portão/construção bloqueiam (sem caminho = sem roubo). Roubo: `farm.stolen` +9 (colheita mínima 18), zera ao colher (é campo simples, vai no save). Sprite `assets/props/rabbit.png` 16x16, 6 quadros (`cenario_forge.py`, codeart2d).
 - **v0.96:** `drawCastShadows` usa `R.sun()` (cisalhamento pela hora, sol nasce à esquerda; some com `Clock.darkness()`) e inclui porquinhos (`pigFrame`) e lobos (`wolfFrame`), sem as elipses antigas; árvores e construções giram junto. Borboletas/abelhas (`Ambient.drawBugs`) e sapos (`drawFrogs`): `assets/props/{butterfly,bee,frog}.png`, 8x8, feitos com `tools/arte/cenario_forge.py` (codeart2d, sem modelo de imagem).
