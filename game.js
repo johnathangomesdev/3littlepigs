@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.99 · 14/12/2026';
+const GAME_VERSION = 'v1.00 · 14/12/2026';
 const CHANGELOG = [
+  { v: 'v1.00', d: '14/12/2026', items: [
+    'Nova árvore: cerejeira em flor',
+    'Todas as árvores com tronco mais curto, para uma visão mais de cima',
+  ] },
   { v: 'v0.99', d: '14/12/2026', items: [
     'Antes de anoitecer, borboletas, abelhas e passarinhos entram na floresta; voltam de manhã',
   ] },
@@ -728,7 +732,7 @@ function mk(A, ax, ay, outline, flash) { return { cv: A.render(outline === undef
 // Sprites prontos em PNG (assets/props, gerados com o agent-sprite-forge): âncora = centro do pé (última linha antes do contorno).
 // Enquanto a imagem não carrega, propSpr devolve null e o jogo usa o desenho procedural antigo.
 const PROP_IMG = {};
-for (const n of ['tree0', 'tree1', 'tree2', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf', 'butterfly', 'bee', 'frog', 'rabbit', 'bird', 'fish', 'fish_v']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
+for (const n of ['tree0', 'tree1', 'tree2', 'tree3', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf', 'butterfly', 'bee', 'frog', 'rabbit', 'bird', 'fish', 'fish_v']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
 for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2', 'well',
   'fence_sticks', 'fence_wood', 'fence_stone', 'gate_sticks', 'gate', 'gate_stone', 'farm', 'farm_straw', 'lamp', 'lighthouse']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
 // Lagos: forma sorteada a cada partida e desenhada com o autotile de água (assets/ground/water.png: Wang de cantos,
@@ -1791,7 +1795,8 @@ const World = {
       if (R() >= p) continue;
       const sp = vnoise(x * 0.12 + so, y * 0.12, 11); let v = sp < 0.4 ? 0 : sp > 0.6 ? 1 : (R() < 0.5 ? 0 : 1);
       if (vnoise(x * 0.08 + so, y * 0.08, 13) > 0.66) v = 2;
-      if (R() < 0.1) v = Math.floor(R() * 3);
+      if (vnoise(x * 0.11 + so, y * 0.11, 17) > 0.7) v = 3;   // manchas de cerejeira
+      if (R() < 0.1) v = Math.floor(R() * 4);
       const n = addNode('tree', x, y); n.variant = v; n.max = n.amount = 8 + Math.floor(R() * 5); n.flip = R() < 0.5;
     }
     // v0.62: faixa de 2 casas fechada em toda a borda do mapa (antes a borda ficava livre e os porquinhos davam a volta
@@ -2978,7 +2983,7 @@ const Ambient = {
     for (let j = 0; j <= 3; j++) for (let i = -1; i <= 1; i++) {
       if (!World.inb(tx + i, ty + j)) continue;
       const k = World.ngrid[World.idx(tx + i, ty + j)], n = k && G.nodes[k - 1];
-      if (n && n.kind === 'tree' && n.amount > 0 && Math.abs(x - n.cx) < 24 && y - 12 > n.ty * TILE + TILE - 100) return true;
+      if (n && n.kind === 'tree' && n.amount > 0 && Math.abs(x - n.cx) < 24 && y - 12 > n.ty * TILE + TILE - 88) return true;
     }
     return false;
   },
@@ -2988,7 +2993,7 @@ const Ambient = {
   mata(from) {
     let melhor = null, md = 1e9;
     for (const n of G.nodes) if (n.kind === 'tree' && n.amount > 0) { const d = Math.hypot(n.cx - from.x, n.ty * TILE - from.y); if (d < md) { md = d; melhor = n; } }
-    return melhor && { x: melhor.cx, y: melhor.ty * TILE + TILE - 56, base: melhor.ty * TILE + TILE - 2 };
+    return melhor && { x: melhor.cx, y: melhor.ty * TILE + TILE - 44, base: melhor.ty * TILE + TILE - 2 };
   },
   flor(from, V, raio) {
     const list = (World.flowers || []).filter(([x, y]) => x > V.x0 && x < V.x1 && y > V.y0 && y < V.y1 && !this.ocupado(x, y - 6, y) && !this.sobCopa(x, y));
@@ -3075,7 +3080,7 @@ const Ambient = {
   // poleiros: copa de árvore ou flor (perto de onde o pássaro está)
   perch(from, V) {
     const list = [];
-    for (const n of G.nodes) if (n.kind === 'tree' && n.amount > 0) list.push([n.cx + (hash2(n.tx, n.ty, 3) - 0.5) * 14, n.ty * TILE + TILE - 62, n.ty * TILE + TILE - 2]);
+    for (const n of G.nodes) if (n.kind === 'tree' && n.amount > 0) list.push([n.cx + (hash2(n.tx, n.ty, 3) - 0.5) * 14, n.ty * TILE + TILE - 50, n.ty * TILE + TILE - 2]);
     for (const [x, y] of World.flowers || []) list.push([x, y - 6, y]);
     for (let i = list.length - 1; i >= 0; i--) if (this.ocupado(...list[i])) list.splice(i, 1);
     const perto = list.filter(([x, y]) => { const d = Math.hypot(x - from.x, y - from.y); return d > 70 && d < 420 && x > V.x0 && x < V.x1 && y > V.y0 && y < V.y1; });
@@ -3171,7 +3176,7 @@ function pushEntitiesOff(b) {
 // Recurso esgotado some do mapa (não rebrota): o terreno fica livre para andar e construir.
 function depleteNode(n) {
   n.reservedBy = null; n.removed = true;
-  const k = n.kind === 'tree' ? (n.variant === 2 ? '#e8700f' : '#3b8a3c') : '#9aa0aa';
+  const k = n.kind === 'tree' ? (n.variant === 2 ? '#e8700f' : n.variant === 3 ? '#f49ab5' : '#3b8a3c') : '#9aa0aa';
   for (let i = 0; i < 10; i++) spark(n.cx + rnd(-10, 10), n.cy - rnd(0, n.kind === 'tree' ? 40 : 10), i % 2 ? k : '#c8904f');
   SFX.play('crumble', n.cx, n.cy);
   reindexNodes(G.nodes.filter(x => x !== n));
@@ -4048,7 +4053,7 @@ const R = {
   drawNode(n) {
     const g = this.g, x = n.cx + (n.shake > 0 ? Math.sin(n.shake * 60) * 2 : 0);
     if (n.kind === 'tree') {
-      if (n.amount > 0) { if (!imgReady('tree' + n.variant)) { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(n.cx, n.ty * TILE + 28, 18, 6, 0, 0, 7); g.fill(); } drawSpr(g, propSpr('tree' + n.variant) || sprite('tree' + n.variant, () => mk(artTree(n.variant), 15, 39)), x, n.ty * TILE + TILE - 1, !!n.flip); }
+      if (n.amount > 0) { if (!imgReady('tree' + n.variant)) { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(n.cx, n.ty * TILE + 28, 18, 6, 0, 0, 7); g.fill(); } drawSpr(g, propSpr('tree' + n.variant) || sprite('tree' + n.variant, () => mk(artTree(n.variant % 3), 15, 39)), x, n.ty * TILE + TILE - 1, !!n.flip); }
       else drawSpr(g, sprite('stump', () => mk(artStump(), 7, 9)), n.cx, n.ty * TILE + 26, !!n.flip);
     } else {
       const big = n.amount > n.max * 0.5;
@@ -5359,7 +5364,7 @@ const Menu = {
     for (const [cx, cy, n] of [[0.1, 0.24, 0], [0.38, 0.3, 1], [0.66, 0.05, 2], [0.88, 0.3, 1]]) peca('cloud' + n, ((cx * w + t * 4) % (w + 80)) - 62, h * cy);
     faixa('hills_far', hor - 24); faixa('hills_near', hor - 4, 90);
     const tree = (n, x, y) => { if (imgReady(n)) { const im = PROP_IMG[n]; g.drawImage(im, Math.round(x - im.naturalWidth / 2), Math.round(y - im.naturalHeight)); } };
-    for (let x = 8, i = 0; x < w + 20; x += 23, i++) tree('tree' + (i * 7 % 3), x, hor + 26 + (i % 2) * 5);
+    for (let x = 8, i = 0; x < w + 20; x += 23, i++) tree('tree' + (i * 7 % 4), x, hor + 26 + (i % 2) * 5);
     for (let y = hor + 24; y < h; y += 96) faixa('grass', y);
     faixa('grass_edge', hor + 20);
     faixa('path', base + 3);
