@@ -1,0 +1,32 @@
+{
+ "schema": "codeart2d.pixelspec.v1",
+ "name": "grass_edge",
+ "canvas": [
+  64,
+  6
+ ],
+ "palette": {
+  "m": "#7cb848",
+  "l": "#9bd25c"
+ },
+ "outline": {
+  "mode": "none"
+ },
+ "layers": [
+  {
+   "name": "arte",
+   "origin": [
+    0,
+    0
+   ],
+   "rows": [
+    "................................................................",
+    ".......l.........l.....l..l...l.l.........l.l..l..........l.l...",
+    ".ll..l.ml.l...l..m.ll..m..m.l.m.m..l.....lm.m..ml.........m.m..l",
+    ".mm.lmlmm.m.llm..mlmmllm..m.mlm.m..m.l.llmmlmllmml.l...l.lmlmllm",
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+   ]
+  }
+ ]
+}

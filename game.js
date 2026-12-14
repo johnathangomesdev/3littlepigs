@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.94 · 14/12/2026';
+const GAME_VERSION = 'v0.95 · 14/12/2026';
 const CHANGELOG = [
+  { v: 'v0.95', d: '14/12/2026', items: [
+    'Tela inicial com cenário todo em pixel art: céu, sol, nuvens, morros, grama e caminho',
+  ] },
   { v: 'v0.94', d: '14/12/2026', items: [
     'Os peixes ficam só dentro da água; o passarinho não pousa mais na fogueira',
     'Passarinho canta quando a câmera está em cima dele, de perto',
@@ -5112,6 +5115,8 @@ const Save = {
 };
 
 // marcos da historinha do menu (s)
+const MENU_IMG = {};
+for (const n of ['sky', 'sun', 'cloud0', 'cloud1', 'cloud2', 'hills_far', 'hills_near', 'grass', 'grass_edge', 'path']) { const im = new Image(); im.src = 'assets/menu/' + n + '.png'; MENU_IMG[n] = im; }
 const CINE = { pronto: 8, susto: 9.6, lobos: 9.6, golpe: 12.4, fuga: 13.6, volta: 17.6, fim: 21.5 };
 // v0.87: fundo do menu — os três porquinhos construindo as casas (desenhado em px de arte, ampliado por inteiro)
 const Menu = {
@@ -5125,20 +5130,18 @@ const Menu = {
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = w * k + 'px'; cv.style.height = h * k + 'px'; }
     const g = cv.getContext('2d'), t = this.t; g.imageSmoothingEnabled = false;
     const hor = Math.round(h * 0.5), base = Math.round(h * 0.84);
-    ['#5ca2e2', '#74b4ee', '#90c8f6', '#b8e0fa'].forEach((c, i) => { g.fillStyle = c; g.fillRect(0, Math.round(hor * i / 4), w, Math.ceil(hor / 4) + 1); });
-    g.fillStyle = '#fff6c0'; g.fillRect(Math.round(w * 0.52), Math.round(h * 0.1), 14, 14); g.fillStyle = '#ffd23f'; g.fillRect(Math.round(w * 0.52) + 2, Math.round(h * 0.1) + 2, 10, 10);
-    g.fillStyle = '#ffffff';
-    for (const [cx, cy, cw] of [[0.1, 0.1, 40], [0.38, 0.2, 28], [0.7, 0.08, 46], [0.88, 0.26, 24]]) {
-      const x = Math.round(((cx * w + t * 4) % (w + 80)) - 40), y = Math.round(cy * h);
-      g.fillRect(x, y, cw, 6); g.fillRect(x + 5, y - 4, cw - 16, 4); g.fillRect(x + 3, y + 6, cw - 8, 3);
-    }
-    const hill = (yb, amp, freq, cor) => { g.fillStyle = cor; for (let x = 0; x < w; x += 2) { const y = Math.round(yb - Math.abs(Math.sin(x * freq + amp)) * amp); g.fillRect(x, y, 2, h - y); } };
-    hill(hor + 4, 26, 0.012, '#6aa45a'); hill(hor + 14, 14, 0.031, '#4f8a42');
+    // v0.95: cenário todo em pixel art (assets/menu, gerado por tools/arte/menu_forge.py). faixa() repete a peça na largura
+    const faixa = (n, y, desl = 0) => { const im = MENU_IMG[n]; if (!im.complete || !im.naturalWidth) return; for (let x = -(desl % im.naturalWidth); x < w; x += im.naturalWidth) g.drawImage(im, Math.round(x), y); };
+    const peca = (n, x, y) => { const im = MENU_IMG[n]; if (im.complete && im.naturalWidth) g.drawImage(im, Math.round(x), Math.round(y)); };
+    g.fillStyle = '#4a8fd8'; g.fillRect(0, 0, w, h); faixa('sky', hor + 26 - 128);
+    peca('sun', w * 0.14, h * 0.07);
+    for (const [cx, cy, n] of [[0.1, 0.24, 0], [0.38, 0.3, 1], [0.66, 0.05, 2], [0.88, 0.3, 1]]) peca('cloud' + n, ((cx * w + t * 4) % (w + 80)) - 62, h * cy);
+    faixa('hills_far', hor - 24); faixa('hills_near', hor - 4, 90);
     const tree = (n, x, y) => { if (imgReady(n)) { const im = PROP_IMG[n]; g.drawImage(im, Math.round(x - im.naturalWidth / 2), Math.round(y - im.naturalHeight)); } };
     for (let x = 8, i = 0; x < w + 20; x += 23, i++) tree('tree' + (i * 7 % 3), x, hor + 26 + (i % 2) * 5);
-    g.fillStyle = '#7cb848'; g.fillRect(0, hor + 24, w, h);
-    g.fillStyle = '#6fa83e'; for (let i = 0; i < 260; i++) g.fillRect((i * 97) % w, hor + 28 + (i * 53) % Math.max(1, h - hor - 28), 3, 1);
-    g.fillStyle = '#d2a064'; g.fillRect(0, base + 8, w, 12); g.fillStyle = '#b8854c'; g.fillRect(0, base + 19, w, 1);
+    for (let y = hor + 24; y < h; y += 96) faixa('grass', y);
+    faixa('grass_edge', hor + 20);
+    faixa('path', base + 3);
     // v0.90: a historinha, em ciclo. Tempos em segundos: construir, admirar, lobos chegam, derrubam, fuga, volta
     const T = this.t % CINE.fim, free = Math.max(200, w - Math.ceil(300 * (UI.uiScale || 1) / k));
     const lerpT = (a, b) => clamp((T - a) / (b - a), 0, 1);

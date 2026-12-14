@@ -1,0 +1,47 @@
+{
+ "schema": "codeart2d.pixelspec.v1",
+ "name": "cloud0",
+ "canvas": [
+  44,
+  20
+ ],
+ "palette": {
+  "s": "#b8d4ee",
+  "c": "#e6f2fc",
+  "w": "#ffffff"
+ },
+ "outline": {
+  "mode": "none"
+ },
+ "layers": [
+  {
+   "name": "arte",
+   "origin": [
+    0,
+    0
+   ],
+   "rows": [
+    "....................ccccc...................",
+    "..................ccccccccc.................",
+    ".................cccwwwccccc................",
+    "................ccwwwwwwwcccc...............",
+    "...............ccwwwwwwwwwcccc..............",
+    "..........ccc..ccwwwwwwwwwcccc..............",
+    "........ccccccccwwwwwwwwwwwcccc.............",
+    ".......ccwwwccccwwwwwwwwwwwcccc.ccc.........",
+    "......ccwwwwwcccwwwwwwwwwwwcccccccccc.......",
+    ".....scwwwwwwwcccwwwwwwwwwcccccwwwcccc......",
+    ".....ccwwwwwwwcccwwwwwwwwwccccwwwwwccc......",
+    "....sccwwwwwwwccccwwwwwwwcccccwwwwwcccc.....",
+    "....scccwwwwwcccccccwwwcccccccwwwwwcccc.....",
+    "....sscccwwwcccccccccccccccccccwwwcccccs....",
+    "....ssccccccccccccccccccccccscccccccccss....",
+    "....ssscccccccccsscccccccccsscccccccccss....",
+    ".....ssscccccccssssscccccssssscccccccss.....",
+    ".....ssssssssssssssssssssssssssssssssss.....",
+    "......sssssssssss.sssssssss..sssssssss......",
+    "............................................"
+   ]
+  }
+ ]
+}

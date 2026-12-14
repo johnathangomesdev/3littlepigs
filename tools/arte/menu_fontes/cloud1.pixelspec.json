@@ -1,0 +1,42 @@
+{
+ "schema": "codeart2d.pixelspec.v1",
+ "name": "cloud1",
+ "canvas": [
+  30,
+  15
+ ],
+ "palette": {
+  "s": "#b8d4ee",
+  "c": "#e6f2fc",
+  "w": "#ffffff"
+ },
+ "outline": {
+  "mode": "none"
+ },
+ "layers": [
+  {
+   "name": "arte",
+   "origin": [
+    0,
+    0
+   ],
+   "rows": [
+    "................ccc...........",
+    "..............ccccccc.........",
+    ".............ccwwwcccc........",
+    "............ccwwwwwcccc.......",
+    ".......ccc.scwwwwwwwcccs......",
+    ".....ccccccccwwwwwwwcccc......",
+    ".....ccwcccccwwwwwwwccccc.....",
+    "....ccwwwcccccwwwwwcccwccc....",
+    "....cccwcccccccwwwcccwwwccc...",
+    "...sccccccccccccccccccwcccc...",
+    "...sscccccccsccccccccccccccs..",
+    "...sscccccccssccccccccccccss..",
+    "....ssssssssssssssssssssssss..",
+    "....sssssssssssssssssssssss...",
+    ".............................."
+   ]
+  }
+ ]
+}

@@ -1,0 +1,61 @@
+{
+ "schema": "codeart2d.pixelspec.v1",
+ "name": "sun",
+ "canvas": [
+  33,
+  33
+ ],
+ "palette": {
+  "o": "#f5a030",
+  "y": "#ffd23f",
+  "l": "#ffe680",
+  "w": "#fff8d0"
+ },
+ "outline": {
+  "mode": "none"
+ },
+ "layers": [
+  {
+   "name": "arte",
+   "origin": [
+    0,
+    0
+   ],
+   "rows": [
+    "................o................",
+    "................o................",
+    "................o................",
+    "................y................",
+    "................y................",
+    ".....o.....................o.....",
+    "......o.......ooooo.......o......",
+    ".......o...oooyyyyyooo...o.......",
+    "..........ooylllyyyyyoo..........",
+    ".........oylllllllyyyyyo.........",
+    "........oylwwwlllllyyyyyo........",
+    ".......oolwwwwwlllllyyyyoo.......",
+    ".......oylwwwwwlllllyyyyyo.......",
+    ".......ollwwwwwllllllyyyyo.......",
+    "......oylllwwwlllllllyyyyyo......",
+    "......oylllllllllllllyyyyyo......",
+    "oooyy.oyylllllllllllyyyyyyo.yyooo",
+    "......oyylllllllllllyyyyyyo......",
+    "......oyyylllllllllyyyyyyyo......",
+    ".......oyyylllllllyyyyyyyo.......",
+    ".......oyyyyylllyyyyyyyyyo.......",
+    ".......ooyyyyyyyyyyyyyyyoo.......",
+    "........oyyyyyyyyyyyyyyyo........",
+    ".........oyyyyyyyyyyyyyo.........",
+    "..........ooyyyyyyyyyoo..........",
+    ".......o...oooyyyyyooo...o.......",
+    "......o.......ooooo.......o......",
+    ".....o.....................o.....",
+    "................y................",
+    "................y................",
+    "................o................",
+    "................o................",
+    "................o................"
+   ]
+  }
+ ]
+}
