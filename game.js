@@ -23,8 +23,9 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.04 · 14/12/2026';
+const GAME_VERSION = 'v1.05 · 14/12/2026';
 const CHANGELOG = [
+  { v: 'v1.05', d: '14/12/2026', items: ['Poço com telhado no formato do das casas, em azul'] },
   { v: 'v1.04', d: '14/12/2026', items: ['Poço de telhado azul pontudo, redesenhado no estilo das outras construções'] },
   { v: 'v1.03', d: '14/12/2026', items: ['Cursor em pixel art, com escolha de cor nas Configurações e na pausa'] },
   { v: 'v1.02', d: '14/12/2026', items: ['Árvores com o tronco da versão antiga (curto, com a base redonda), sem a grama em volta'] },
