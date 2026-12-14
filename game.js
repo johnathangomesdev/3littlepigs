@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v0.97 · 14/12/2026';
+const GAME_VERSION = 'v0.98 · 14/12/2026';
 const CHANGELOG = [
+  { v: 'v0.98', d: '14/12/2026', items: [
+    'Amanhecer rosado e dourado e entardecer laranja e roxo, com a luz vindo do lado do sol',
+    'Borboletas e abelhas só pousam em flores à vista (não mais sobre as árvores)',
+  ] },
   { v: 'v0.97', d: '14/12/2026', items: [
     'Um coelho rouba cenoura da horta madura e corre para a mata (cerque a horta para protegê-la)',
   ] },
@@ -2966,8 +2970,17 @@ const Ambient = {
   // v0.96: borboletas e abelhas de flor em flor, sapos na beira dos lagos (só visual)
   bugs: [{ img: 'butterfly', base: 0, v: 26 }, { img: 'butterfly', base: 3, v: 30 }, { img: 'butterfly', base: 0, v: 22 }, { img: 'bee', base: 0, v: 48 }, { img: 'bee', base: 0, v: 56 }],
   frogs: [], frogSpots: [], frogPonds: null,
+  sobCopa(x, y) {   // a copa sobe ~96 px acima do pé da árvore e passa 18 px para cada lado
+    const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
+    for (let j = 0; j <= 3; j++) for (let i = -1; i <= 1; i++) {
+      if (!World.inb(tx + i, ty + j)) continue;
+      const k = World.ngrid[World.idx(tx + i, ty + j)], n = k && G.nodes[k - 1];
+      if (n && n.kind === 'tree' && n.amount > 0 && Math.abs(x - n.cx) < 24 && y - 12 > n.ty * TILE + TILE - 100) return true;
+    }
+    return false;
+  },
   flor(from, V, raio) {
-    const list = (World.flowers || []).filter(([x, y]) => x > V.x0 && x < V.x1 && y > V.y0 && y < V.y1 && !this.ocupado(x, y - 6, y));
+    const list = (World.flowers || []).filter(([x, y]) => x > V.x0 && x < V.x1 && y > V.y0 && y < V.y1 && !this.ocupado(x, y - 6, y) && !this.sobCopa(x, y));
     const perto = list.filter(([x, y]) => Math.hypot(x - from.x, y - from.y) < raio);
     const src = perto.length ? perto : list;
     return src.length ? src[Math.floor(Math.random() * src.length)] : null;
@@ -3943,6 +3956,7 @@ const R = {
     const d = Clock.darkness();
     Ambient.drawSky(g, rdt, V, clamp(1 - d / 0.3, 0, 1));
     if (d > 0.01) this.drawLighting(d);
+    this.drawSunLight();
     this.worldXf();
     if (d > 0.2) for (const p of G.particles) if (p.fly) { const al = Math.sin(clamp(p.life / p.max, 0, 1) * Math.PI) * (d / 0.62); g.globalAlpha = al * 0.35; g.fillStyle = '#dfff7a'; g.fillRect(p.x - 3, p.y - 3, 6, 6); g.globalAlpha = al; g.fillRect(p.x - 1, p.y - 1, 2, 2); }
     g.globalAlpha = 1;
@@ -3954,6 +3968,29 @@ const R = {
   sun() {
     const frac = clamp((Clock.min - DAY_START) / (PREP_START - DAY_START), 0, 1), baixo = Math.abs(1 - 2 * frac);
     return { c: lerp(-1.1, 1.1, frac), d: 0.26 + 0.2 * baixo, alpha: 0.27 * (1 - clamp(Clock.darkness() / 0.45, 0, 1)) };
+  },
+  // v0.98: cor da luz — rosada e dourada ao amanhecer (sol à esquerda), laranja e roxa ao entardecer (sol à direita)
+  drawSunLight() {
+    const h = Clock.min / 60, forca = (ini, pico, fim) => h <= ini || h >= fim ? 0 : h < pico ? (h - ini) / (pico - ini) : (fim - h) / (fim - pico);
+    const manha = forca(5, 6.8, 9.5), tarde = forca(15.5, 17.8, 20);
+    if (manha <= 0 && tarde <= 0) return;
+    const g = this.g, W = g.canvas.width, H = g.canvas.height;
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+    const tingir = (modo, x0, x1, cores) => {
+      const gr = g.createLinearGradient(x0, 0, x1, H * 0.35); cores.forEach(([p, c]) => gr.addColorStop(p, c));
+      g.globalCompositeOperation = modo; g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    };
+    if (manha > 0) {
+      const a = v => (v * manha).toFixed(3);
+      tingir('multiply', 0, W, [[0, `rgba(255,206,160,${a(0.6)})`], [1, `rgba(198,176,232,${a(0.6)})`]]);       // dourado → lilás
+      tingir('screen', 0, W * 0.8, [[0, `rgba(255,190,140,${a(0.42)})`], [0.55, `rgba(255,150,170,${a(0.14)})`], [1, 'rgba(255,150,170,0)']]);
+    }
+    if (tarde > 0) {
+      const a = v => (v * tarde).toFixed(3);
+      tingir('multiply', W, 0, [[0, `rgba(255,152,84,${a(0.68)})`], [1, `rgba(150,108,190,${a(0.68)})`]]);      // laranja → roxo
+      tingir('screen', W, W * 0.2, [[0, `rgba(255,140,50,${a(0.45)})`], [0.5, `rgba(235,80,80,${a(0.16)})`], [1, 'rgba(235,80,80,0)']]);
+    }
+    g.restore();
   },
   drawCastShadows(L) {
     const g = this.g, cv = g.canvas, sol = this.sun();
