@@ -77,6 +77,7 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 
 ## 7. Histórico (o que mudou e como)
 
+- **v1.08:** armazém de pedra = 3x2 (3 de largura, 2 de altura, pedido do usuário; o 4x3 da v1.07 estava grande). Salve com 4x3 encolhe ao carregar.
 - **v1.07:** `TIER_FP`/`fpOf`: armazém de pedra ocupa 4x3 (colisão, prévia, obra direta e melhoria, que cresce como as casas via `growRect`/`growHouse`; salve antigo cresce ao carregar se couber). Barra de cima: bestas/catapultas = estoque + montadas.
 - **v1.06:** `gateMask`: o portão usa a arte em pé quando a corrida de muro norte-sul é maior que a leste-oeste (antes um muro de 2 fileiras deixava os portões de frente).
 - **v1.05:** `well.png` (32x48) com telhado de duas águas igual ao das casas (o usuário não quer telhado em ponta), azul; agent-sprite-forge com `house_straw.png` de régua e modelo, pedra repintada no cinza da torre.
