@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.18 · 16/12/2026';
+const GAME_VERSION = 'v1.19 · 16/12/2026';
 const CHANGELOG = [
+  { v: 'v1.19', d: '16/12/2026', items: [
+    'Controle de volume nas Configurações e no menu de pausa (fica salvo)',
+    'Passos de porquinho e de lobo bem mais baixos',
+  ] },
   { v: 'v1.18', d: '16/12/2026', items: [
     'Sons novos (gerados no ElevenLabs): abelha, sapo, peixe, passarinho, martelada, armazém, carrinho e passos',
     'Passos de porquinho e de lobo na cadência da animação; sons do cenário em intervalos e alturas aleatórios',
@@ -1710,11 +1714,17 @@ function portraitOf(id) {
 const SFX_ATLAS = {"martelada":[[0.0,0.21],[0.33,0.21],[0.66,0.21],[0.99,0.21],[1.32,0.21],[1.65,0.21],[1.98,0.21],[2.31,0.21],[2.64,0.21],[2.97,0.21],[3.3,0.21],[3.63,0.21],[3.96,0.21],[4.29,0.21]],"passos":[[4.62,0.2],[4.94,0.2],[5.26,0.2],[5.58,0.2],[5.9,0.2],[6.22,0.2],[6.54,0.2]],"armazem":[[6.86,0.96],[7.94,0.82]],"sapo":[[8.88,0.65],[9.65,0.63],[10.4,1.33],[11.85,0.3]],"peixe":[[12.27,1.15],[13.54,1.3]],"passarinho":[[14.96,1.98],[17.06,0.77],[17.95,1.67]],"abelha":[[19.74,2.45],[22.31,1.33]],"carrinho":[[23.76,1.45],[25.33,1.15]]};
 const SFX = {
   ctx: null, out: null, on: true, last: {}, nb: null, AB: null, li: {},
+  vol: (() => { try { const v = parseFloat(localStorage.getItem('tlp_volume')); return v >= 0 && v <= 1 ? v : 1; } catch (e) { return 1; } })(),   // volume geral 0-1 (Configuracoes), multiplica o ganho mestre 0,32
+  setVol(v) {
+    this.vol = clamp(v, 0, 1); try { localStorage.setItem('tlp_volume', String(this.vol)); } catch (e) { /* sem armazenamento */ }
+    if (this.out) this.out.gain.value = 0.32 * this.vol;
+    for (const s of document.querySelectorAll('.vol-slider')) s.value = Math.round(this.vol * 100);
+  },
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     try {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-      this.out = this.ctx.createGain(); this.out.gain.value = 0.32; this.out.connect(this.ctx.destination);
+      this.out = this.ctx.createGain(); this.out.gain.value = 0.32 * this.vol; this.out.connect(this.ctx.destination);
       const len = this.ctx.sampleRate; this.nb = this.ctx.createBuffer(1, len, len); const d = this.nb.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       fetch('assets/sfx/sfx.mp3').then(r => r.arrayBuffer()).then(b => this.ctx.decodeAudioData(b)).then(b => { this.AB = b; }).catch(() => { /* sem arquivo: fica a sintese */ });
     } catch (e) { this.ctx = null; }
@@ -1837,8 +1847,8 @@ const SFX = {
     const rv = () => 0.85 + Math.random() * 0.3, rr = (a, b) => a + Math.random() * (b - a);   // variacao de volume e de altura, para nao soar igual
     if (name === 'hammer' && this.smp('martelada', 0.55 * v * rv(), rr(0.95, 1.1))) return;
     if (name === 'store' && this.smp('armazem', 0.7 * v * rv(), rr(0.92, 1.08))) return;
-    if (name === 'step' && this.smp('passos', 1.0 * v * rv(), rr(1.08, 1.25))) return;       // porquinho: 1 passo a cada 0,22 s -> recorte de 0,2 s levemente acelerado
-    if (name === 'wstep' && this.smp('passos', 0.8 * v * rv(), rr(1.3, 1.5))) return;         // lobo: 1 passo a cada 0,15 s -> bem acelerado
+    if (name === 'step' && this.smp('passos', 0.35 * v * rv(), rr(1.08, 1.25))) return;       // porquinho: 1 passo a cada 0,22 s -> recorte de 0,2 s levemente acelerado
+    if (name === 'wstep' && this.smp('passos', 0.3 * v * rv(), rr(1.3, 1.5))) return;         // lobo: 1 passo a cada 0,15 s -> bem acelerado
     if (name === 'frog' && this.smp('sapo', 0.5 * v * rv(), (o && o.rate) || rr(0.9, 1.12))) return;
     if (name === 'splash' && this.smp('peixe', 0.6 * v * rv(), rr(0.92, 1.08))) return;
     if (name === 'bird' && this.smp('passarinho', 0.5 * v * rv(), ((o && o.rate) || 1) * rr(0.96, 1.05))) return;
@@ -5674,6 +5684,8 @@ const Cursor = {
 
 function boot() {
   showVersion();
+  document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('vol-slider')) SFX.setVol(e.target.value / 100); });
+  SFX.setVol(SFX.vol);   // poe o valor salvo nos controles de volume
   buildIcons();
   R.init(); UI.init(); Input.init(); Cursor.init();
   const qs = new URLSearchParams(location.search);
