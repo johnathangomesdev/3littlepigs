@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.15 · 16/12/2026';
+const GAME_VERSION = 'v1.16 · 16/12/2026';
 const CHANGELOG = [
+  { v: 'v1.16', d: '16/12/2026', items: [
+    'Sons de abelha, sapo, peixe e passarinho refeitos a partir de vídeos de referência (medidos por espectrograma)',
+  ] },
   { v: 'v1.15', d: '16/12/2026', items: [
     'O zumbido da abelha agora é contínuo durante todo o voo (some quando ela pousa)',
   ] },
@@ -1717,6 +1720,37 @@ const SFX = {
     s.buffer = this.nb; f.type = type; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     s.connect(f); f.connect(g); g.connect(this.out); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
   },
+  // ---- sons copiados de videos de referencia (medidos por espectrograma) ----
+  // buffer em cache: fn(t, i) -> amostra
+  bufOf(key, dur, fn) {
+    this.bc = this.bc || {}; if (this.bc[key]) return this.bc[key];
+    const sr = this.ctx.sampleRate, b = this.ctx.createBuffer(1, Math.floor(dur * sr), sr), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = fn(i / sr, i); return this.bc[key] = b;
+  },
+  render(vol, delay, rate, buf) {
+    const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; if (rate) s.playbackRate.value = rate; g.gain.value = vol;
+    s.connect(g); g.connect(this.out); s.start(c.currentTime + delay);
+  },
+  // sapo: coaxo de 0,12 s = trem de 70 pulsos/s, cada pulso um toque amortecido em ~2,55 kHz (+ um pouco de ruido) — banda 0,7-4,5 kHz
+  frogCroak() {
+    return this.bufOf('frog', 0.13, t => { const P = 1 / 70, ph = t % P, env = Math.min(1, t / 0.012) * Math.min(1, (0.13 - t) / 0.025);
+      return env * Math.exp(-ph / 0.0035) * (Math.sin(6.2832 * 2550 * ph) + 0.35 * Math.sin(6.2832 * 1270 * ph) + 0.3 * (Math.random() * 2 - 1)); });
+  },
+  // passaro: trinado de 8-16 pulsos (~0,15 s -> 0,11 s entre eles); cada pulso cai ~28% em 45 ms; a altura media desce de ~5,2 kHz a ~2,8 kHz ao longo do trinado
+  birdTrill() {
+    const sr = this.ctx.sampleRate, n = 8 + Math.floor(Math.random() * 9), k = 0.85 + Math.random() * 0.3, ps = [];
+    let t0 = 0; for (let i = 0; i < n; i++) { ps.push([t0, (5200 - 2400 * i / (n - 1)) * k]); t0 += 0.15 - 0.04 * i / (n - 1); }
+    const dur = t0 + 0.08, b = this.ctx.createBuffer(1, Math.floor(dur * sr), sr), d = b.getChannelData(0), L = 0.045;
+    for (const [a, f0] of ps) for (let j = 0, m = Math.floor(L * sr); j < m; j++) { const t = j / sr, ph = 6.2832 * f0 * (t - 0.28 * t * t / (2 * L)), env = Math.min(1, t / 0.004) * Math.exp(-t / 0.02); d[Math.floor(a * sr) + j] += env * (Math.sin(ph) + 0.35 * Math.sin(2 * ph)); }
+    return b;
+  },
+  // peixe pulando: lavagem de ruido de banda larga (0,3-8 kHz) com ataque rapido, filtro que desce de 5 kHz a 1,2 kHz e cauda de ~0,5 s, mais uma bolha que sobe de tom
+  splash(v) {
+    const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.nb; f.type = 'bandpass'; f.Q.value = 0.6; f.frequency.setValueAtTime(5000, t); f.frequency.exponentialRampToValueAtTime(1200, t + 0.5);
+    g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(0.3 * v, t + 0.015); g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+    s.connect(f); f.connect(g); g.connect(this.out); s.start(t, Math.random() * 0.4); s.stop(t + 0.6);
+    this.tone(380 + Math.random() * 120, 0.09, 'sine', 0.09 * v, 900, 0.04);
+  },
   // zumbido continuo da abelha: 1 oscilador (serra -> passa-baixa -> tremolo ~28 Hz) por abelha, ligado enquanto ela voa; volume pela distancia da camera
   hum(o, on, wx, wy) {
     const c = this.ctx; if (!c) return;
@@ -1724,9 +1758,10 @@ const SFX = {
     if (!o.h) {
       if (v <= 0.02) return;
       const os = c.createOscillator(), lf = c.createOscillator(), lg = c.createGain(), fl = c.createBiquadFilter(), am = c.createGain(), g = c.createGain();
-      os.type = 'sawtooth'; os.frequency.value = 170 + Math.random() * 30; fl.type = 'lowpass'; fl.frequency.value = 700;
-      lf.frequency.value = 26 + Math.random() * 6; lg.gain.value = 0.4; am.gain.value = 0.6; g.gain.value = 0;
-      lf.connect(lg); lg.connect(am.gain); os.connect(fl); fl.connect(am); am.connect(g); g.connect(this.out); os.start(); lf.start();
+      os.type = 'sawtooth'; os.frequency.value = 150 + Math.random() * 12; fl.type = 'lowpass'; fl.frequency.value = 1300;
+      const o2 = c.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = os.frequency.value * 1.012; o2.connect(fl);   // 2a serra desafinada: batimento
+      lf.frequency.value = 3.7; lg.gain.value = 0.25; am.gain.value = 0.75; g.gain.value = 0;
+      lf.connect(lg); lg.connect(am.gain); os.connect(fl); fl.connect(am); am.connect(g); g.connect(this.out); os.start(); o2.start(); lf.start();
       o.h = { g };
     }
     o.h.g.gain.setTargetAtTime(0.06 * v, c.currentTime, 0.08);
@@ -1754,15 +1789,9 @@ const SFX = {
       case 'coin': this.tone(660, 0.06, 'square', 0.06 * v, 990); break;
       case 'click': this.tone(880, 0.03, 'square', 0.04); break;
       case 'bad': this.tone(220, 0.15, 'square', 0.07, 160); break;
-      case 'bird': {   // três cantos sorteados: dois piados, trinado e assobio
-        const k = Math.floor(Math.random() * 3), pio = (f, f2, dur, at) => this.tone(f, dur, 'sine', 0.16 * v, f2, at);
-        if (k === 0) { pio(2600, 3600, 0.07, 0); pio(2800, 3900, 0.08, 0.11); }
-        else if (k === 1) for (let i = 0; i < 5; i++) pio(3500 - i * 60, 2900, 0.035, i * 0.055);
-        else { pio(3800, 2400, 0.12, 0); pio(2500, 3400, 0.1, 0.16); }
-        break;
-      }
-      case 'frog': this.tone(150, 0.09, 'square', 0.07 * v, 240); this.tone(200, 0.11, 'square', 0.06 * v, 120, 0.11); break;   // ri-bit
-      case 'splash': this.noise(0.2, 0.22 * v, 1400); this.tone(520, 0.09, 'sine', 0.1 * v, 180); break;                       // peixe pulando
+      case 'bird': this.render(0.12 * v, 0, null, this.birdTrill()); break;   // trinado de pulsos descendentes (medido de video de referencia)
+      case 'frog': { const n = 2 + Math.floor(Math.random() * 2), r = 0.92 + Math.random() * 0.2; for (let i = 0; i < n; i++) this.render(0.28 * v, i * 0.53 / r, r, this.frogCroak()); break; }   // 2-3 coaxos de ~0,12 s a cada 0,53 s
+      case 'splash': this.splash(v); break;
       case 'step': this.noise(0.05, 0.14 * v, 420, 'lowpass'); this.tone(95, 0.05, 'sine', 0.08 * v, 60); break;                // passo do porquinho
       case 'bell': [880, 1320, 1760].forEach((f, i) => this.tone(f, 1.1 - i * 0.25, 'sine', 0.12 / (i + 1))); break;
       case 'howl': {
