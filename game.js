@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.19 · 16/12/2026';
+const GAME_VERSION = 'v1.20 · 16/12/2026';
 const CHANGELOG = [
+  { v: 'v1.20', d: '16/12/2026', items: [
+    'Passos ainda mais baixos; sons do ambiente (abelha, sapo, peixe, passarinho, carrinho) agora ficam abaixo dos sons de ação (cortar, minerar, construir, regar)',
+  ] },
   { v: 'v1.19', d: '16/12/2026', items: [
     'Controle de volume nas Configurações e no menu de pausa (fica salvo)',
     'Passos de porquinho e de lobo bem mais baixos',
@@ -1804,7 +1807,7 @@ const SFX = {
       if (v <= 0.02) return;
       const L = SFX_ATLAS.carrinho, [s, d] = L[Math.floor(Math.random() * L.length)], src = c.createBufferSource(), g = c.createGain();
       src.buffer = this.AB; src.loop = true; src.loopStart = s; src.loopEnd = s + d; src.playbackRate.value = 0.95 + Math.random() * 0.1; g.gain.value = 0;
-      src.connect(g); g.connect(this.out); src.start(0, s + Math.random() * d); o.ch = { g, k: 0.4 };
+      src.connect(g); g.connect(this.out); src.start(0, s + Math.random() * d); o.ch = { g, k: 0.25 };
     }
     if (!o.ch) {
       if (v <= 0.02) return;
@@ -1826,7 +1829,7 @@ const SFX = {
       if (v <= 0.02) return;
       const L = SFX_ATLAS.abelha, [s, d] = L[Math.floor(Math.random() * L.length)], src = c.createBufferSource(), g = c.createGain();
       src.buffer = this.AB; src.loop = true; src.loopStart = s; src.loopEnd = s + d; src.playbackRate.value = 0.94 + Math.random() * 0.14; g.gain.value = 0;
-      src.connect(g); g.connect(this.out); src.start(0, s + Math.random() * d); o.h = { g, k: 0.25 };
+      src.connect(g); g.connect(this.out); src.start(0, s + Math.random() * d); o.h = { g, k: 0.15 };
     }
     if (!o.h) {
       if (v <= 0.02) return;
@@ -1844,14 +1847,15 @@ const SFX = {
     const now = this.ctx.currentTime; if (this.last[name] && now - this.last[name] < 0.06) return; this.last[name] = now;
     let v = 1;
     if (wx !== undefined) { const d = dist(wx, wy, Cam.x, Cam.y) * Cam.z; v = clamp(1.15 - d / 900, 0, 1); if (v <= 0.02) return; }
+    // NIVEIS: acoes (cortar/minerar/construir/regar/guardar) sao as mais altas; sons de ambiente e passos ficam bem abaixo delas (~1/3). Ao mexer, mantenha essa ordem.
     const rv = () => 0.85 + Math.random() * 0.3, rr = (a, b) => a + Math.random() * (b - a);   // variacao de volume e de altura, para nao soar igual
-    if (name === 'hammer' && this.smp('martelada', 0.55 * v * rv(), rr(0.95, 1.1))) return;
+    if (name === 'hammer' && this.smp('martelada', 0.7 * v * rv(), rr(0.95, 1.1))) return;
     if (name === 'store' && this.smp('armazem', 0.7 * v * rv(), rr(0.92, 1.08))) return;
-    if (name === 'step' && this.smp('passos', 0.35 * v * rv(), rr(1.08, 1.25))) return;       // porquinho: 1 passo a cada 0,22 s -> recorte de 0,2 s levemente acelerado
-    if (name === 'wstep' && this.smp('passos', 0.3 * v * rv(), rr(1.3, 1.5))) return;         // lobo: 1 passo a cada 0,15 s -> bem acelerado
-    if (name === 'frog' && this.smp('sapo', 0.5 * v * rv(), (o && o.rate) || rr(0.9, 1.12))) return;
-    if (name === 'splash' && this.smp('peixe', 0.6 * v * rv(), rr(0.92, 1.08))) return;
-    if (name === 'bird' && this.smp('passarinho', 0.5 * v * rv(), ((o && o.rate) || 1) * rr(0.96, 1.05))) return;
+    if (name === 'step' && this.smp('passos', 0.12 * v * rv(), rr(1.08, 1.25))) return;       // porquinho: 1 passo a cada 0,22 s -> recorte de 0,2 s levemente acelerado
+    if (name === 'wstep' && this.smp('passos', 0.1 * v * rv(), rr(1.3, 1.5))) return;         // lobo: 1 passo a cada 0,15 s -> bem acelerado
+    if (name === 'frog' && this.smp('sapo', 0.15 * v * rv(), (o && o.rate) || rr(0.9, 1.12))) return;
+    if (name === 'splash' && this.smp('peixe', 0.18 * v * rv(), rr(0.92, 1.08))) return;
+    if (name === 'bird' && this.smp('passarinho', 0.15 * v * rv(), ((o && o.rate) || 1) * rr(0.96, 1.05))) return;
     if (name === 'wstep') return;
     switch (name) {
       case 'chop': this.noise(0.07, 0.35 * v, 1800); this.tone(210, 0.06, 'triangle', 0.15 * v, 160); break;
