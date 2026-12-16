@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.14 · 16/12/2026';
+const GAME_VERSION = 'v1.15 · 16/12/2026';
 const CHANGELOG = [
+  { v: 'v1.15', d: '16/12/2026', items: [
+    'O zumbido da abelha agora é contínuo durante todo o voo (some quando ela pousa)',
+  ] },
   { v: 'v1.14', d: '16/12/2026', items: [
     'Novos sons: zumbido da abelha, coaxar do sapo, splash do peixe pulando e passos dos porquinhos',
   ] },
@@ -1714,6 +1717,20 @@ const SFX = {
     s.buffer = this.nb; f.type = type; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     s.connect(f); f.connect(g); g.connect(this.out); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
   },
+  // zumbido continuo da abelha: 1 oscilador (serra -> passa-baixa -> tremolo ~28 Hz) por abelha, ligado enquanto ela voa; volume pela distancia da camera
+  hum(o, on, wx, wy) {
+    const c = this.ctx; if (!c) return;
+    const v = on && this.on && c.state === 'running' ? clamp(1.15 - dist(wx, wy, Cam.x, Cam.y) * Cam.z / 900, 0, 1) : 0;
+    if (!o.h) {
+      if (v <= 0.02) return;
+      const os = c.createOscillator(), lf = c.createOscillator(), lg = c.createGain(), fl = c.createBiquadFilter(), am = c.createGain(), g = c.createGain();
+      os.type = 'sawtooth'; os.frequency.value = 170 + Math.random() * 30; fl.type = 'lowpass'; fl.frequency.value = 700;
+      lf.frequency.value = 26 + Math.random() * 6; lg.gain.value = 0.4; am.gain.value = 0.6; g.gain.value = 0;
+      lf.connect(lg); lg.connect(am.gain); os.connect(fl); fl.connect(am); am.connect(g); g.connect(this.out); os.start(); lf.start();
+      o.h = { g };
+    }
+    o.h.g.gain.setTargetAtTime(0.06 * v, c.currentTime, 0.08);
+  },
   play(name, wx, wy) {
     if (!this.on || !this.ctx || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime; if (this.last[name] && now - this.last[name] < 0.06) return; this.last[name] = now;
@@ -1744,7 +1761,6 @@ const SFX = {
         else { pio(3800, 2400, 0.12, 0); pio(2500, 3400, 0.1, 0.16); }
         break;
       }
-      case 'buzz': this.tone(185, 0.34, 'sawtooth', 0.05 * v, 165); this.tone(193, 0.34, 'sawtooth', 0.04 * v, 172); break;   // abelha
       case 'frog': this.tone(150, 0.09, 'square', 0.07 * v, 240); this.tone(200, 0.11, 'square', 0.06 * v, 120, 0.11); break;   // ri-bit
       case 'splash': this.noise(0.2, 0.22 * v, 1400); this.tone(520, 0.09, 'sine', 0.1 * v, 180); break;                       // peixe pulando
       case 'step': this.noise(0.05, 0.14 * v, 420, 'lowpass'); this.tone(95, 0.05, 'sine', 0.08 * v, 60); break;                // passo do porquinho
@@ -2996,7 +3012,7 @@ const Ambient = {
   critters(g, dt, V, dia) {
     this.q.length = 0;
     this.drawFrogs(g, dt);
-    if (dia <= 0) return;   // (drawSky zera aves e insetos de noite)
+    if (dia <= 0) { for (const b of this.bugs) if (b.h) SFX.hum(b, false); return; }   // (drawSky zera aves e insetos de noite)
     for (const b of this.birds) this.bird(g, dt, b, V, dia);
     this.drawBugs(g, dt, V, dia);
   },
@@ -3052,6 +3068,7 @@ const Ambient = {
   drawBugs(g, dt, V, dia) {
     for (let i = 0; i < this.bugs.length; i++) {
       const b = this.bugs[i], bee = b.img === 'bee', noite = this.recolher();
+      if (bee && b.sumido) SFX.hum(b, false);
       if (b.sumido) {                                    // na mata até de manhã; depois sai de uma árvore
         if (noite) continue;
         const m = this.mata({ x: rnd(V.x0, V.x1), y: rnd(V.y0, V.y1) }); if (!m) continue;
@@ -3075,7 +3092,7 @@ const Ambient = {
           b.x += (dx / d * v + -dy / d * o) * dt; b.y += (dy / d * v + dx / d * o) * dt; if (Math.abs(dx) > 2) b.d = dx < 0 ? -1 : 1;
         }
       } else { b.wait -= dt; if (b.wait <= 0) b.to = this.flor(b, V, bee ? 120 : 200); }
-      if (bee && b.to && (b.zum = (b.zum || 0) - dt) <= 0) { b.zum = rnd(0.45, 0.8); if (UI.screen !== 'start') SFX.play('buzz', b.x, b.y); }
+      if (bee) SFX.hum(b, !!b.to && UI.screen !== 'start', b.x, b.y);   // zumbido continuo so enquanto voa
       const voa = !!b.to, bate = Math.floor(this.t * (bee ? 22 : voa ? 9 : 2.5) + i) % (bee ? 2 : 4);
       const x = b.x, y = b.y + (voa ? Math.sin(this.t * 10 + i) * 2 : 3), fr = bee ? bate : b.base + [0, 1, 2, 1][bate], d = bee ? b.d : 1, img = b.img;
       this.q.push({ y: b.y + 8.5, draw: () => { g.globalAlpha = dia; this.frame(g, img, fr, 8, 8, x, y, d); g.globalAlpha = 1; } });   // y do chao (voa 8 px acima da flor)
