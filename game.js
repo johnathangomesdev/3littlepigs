@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.21 · 16/12/2026';
+const GAME_VERSION = 'v1.22 · 16/12/2026';
 const CHANGELOG = [
+  { v: 'v1.22', d: '16/12/2026', items: [
+    'Música: instrumento de corda (dedilhado e baixo) bem mais baixo, a flauta fica na frente',
+  ] },
   { v: 'v1.21', d: '16/12/2026', items: [
     'Música original em loop durante o jogo (6/8, flauta, dedilhado e percussão leve), com controle de volume da música nas Configurações e na pausa',
   ] },
@@ -1761,7 +1764,7 @@ const MUS = {
   play(ctx, dest, slot, t) {
     this.build();
     for (const [k, m, v] of this.ev[slot % this.N]) {
-      if (k === 'p' || k === 'b') { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = this.pluckBuf(ctx, m); g.gain.value = (k === 'p' ? 0.2 : 0.3) * v; s.connect(g); g.connect(dest); s.start(t); }
+      if (k === 'p' || k === 'b') { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = this.pluckBuf(ctx, m); g.gain.value = (k === 'p' ? 0.065 : 0.18) * v; s.connect(g); g.connect(dest); s.start(t); }
       else if (k === 'd') { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.14); g.gain.setValueAtTime(0.4 * v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25); o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.27); }
       else if (k === 'k') { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 1150; g.gain.setValueAtTime(v * 0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05); o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.06); }
       else if (k === 'l') this.lead(ctx, dest, t, m, v * this.SLOT);
