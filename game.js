@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.17 · 16/12/2026';
+const GAME_VERSION = 'v1.18 · 16/12/2026';
 const CHANGELOG = [
+  { v: 'v1.18', d: '16/12/2026', items: [
+    'Sons novos (gerados no ElevenLabs): abelha, sapo, peixe, passarinho, martelada, armazém, carrinho e passos',
+    'Passos de porquinho e de lobo na cadência da animação; sons do cenário em intervalos e alturas aleatórios',
+  ] },
   { v: 'v1.17', d: '16/12/2026', items: [
     'Novos sons de referência: martelada na obra, guardar recursos no armazém e carrinho de mão rolando; zumbido da abelha mais baixo',
   ] },
@@ -1702,15 +1706,25 @@ function portraitOf(id) {
 }
 
 /* =================================== 4. ÁUDIO ================================== */
+// v1.18: efeitos gerados no ElevenLabs (8 sons x 2 variacoes de 3 s), recortados e empacotados por tools/arte/sfx_elevenlabs_pack.py em assets/sfx/sfx.mp3; categoria -> lista de [inicio, duracao] em segundos. Sem o arquivo (ou file://) o jogo usa a sintese antiga.
+const SFX_ATLAS = {"martelada":[[0.0,0.21],[0.33,0.21],[0.66,0.21],[0.99,0.21],[1.32,0.21],[1.65,0.21],[1.98,0.21],[2.31,0.21],[2.64,0.21],[2.97,0.21],[3.3,0.21],[3.63,0.21],[3.96,0.21],[4.29,0.21]],"passos":[[4.62,0.2],[4.94,0.2],[5.26,0.2],[5.58,0.2],[5.9,0.2],[6.22,0.2],[6.54,0.2]],"armazem":[[6.86,0.96],[7.94,0.82]],"sapo":[[8.88,0.65],[9.65,0.63],[10.4,1.33],[11.85,0.3]],"peixe":[[12.27,1.15],[13.54,1.3]],"passarinho":[[14.96,1.98],[17.06,0.77],[17.95,1.67]],"abelha":[[19.74,2.45],[22.31,1.33]],"carrinho":[[23.76,1.45],[25.33,1.15]]};
 const SFX = {
-  ctx: null, out: null, on: true, last: {}, nb: null,
+  ctx: null, out: null, on: true, last: {}, nb: null, AB: null, li: {},
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     try {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
       this.out = this.ctx.createGain(); this.out.gain.value = 0.32; this.out.connect(this.ctx.destination);
       const len = this.ctx.sampleRate; this.nb = this.ctx.createBuffer(1, len, len); const d = this.nb.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      fetch('assets/sfx/sfx.mp3').then(r => r.arrayBuffer()).then(b => this.ctx.decodeAudioData(b)).then(b => { this.AB = b; }).catch(() => { /* sem arquivo: fica a sintese */ });
     } catch (e) { this.ctx = null; }
+  },
+  // toca um recorte aleatorio (nunca o mesmo duas vezes seguidas) da categoria; false se o arquivo ainda nao carregou
+  smp(cat, vol, rate, delay = 0) {
+    if (!this.AB) return false;
+    const L = SFX_ATLAS[cat]; let i = Math.floor(Math.random() * L.length); if (L.length > 1 && i === this.li[cat]) i = (i + 1) % L.length; this.li[cat] = i;
+    const c = this.ctx, src = c.createBufferSource(), g = c.createGain(); src.buffer = this.AB; src.playbackRate.value = rate; g.gain.value = vol;
+    src.connect(g); g.connect(this.out); src.start(c.currentTime + delay, L[i][0], L[i][1]); return true;
   },
   tone(f, dur, type = 'square', vol = 0.2, f2 = null, delay = 0) {
     const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
@@ -1776,6 +1790,12 @@ const SFX = {
   cartHum(o, on, wx, wy) {
     const c = this.ctx; if (!c) return;
     const v = on && this.on && c.state === 'running' ? clamp(1.15 - dist(wx, wy, Cam.x, Cam.y) * Cam.z / 900, 0, 1) : 0;
+    if (!o.ch && this.AB) {
+      if (v <= 0.02) return;
+      const L = SFX_ATLAS.carrinho, [s, d] = L[Math.floor(Math.random() * L.length)], src = c.createBufferSource(), g = c.createGain();
+      src.buffer = this.AB; src.loop = true; src.loopStart = s; src.loopEnd = s + d; src.playbackRate.value = 0.95 + Math.random() * 0.1; g.gain.value = 0;
+      src.connect(g); g.connect(this.out); src.start(0, s + Math.random() * d); o.ch = { g, k: 0.4 };
+    }
     if (!o.ch) {
       if (v <= 0.02) return;
       const s = c.createBufferSource(), hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), am = c.createGain(), lf = c.createOscillator(), lg = c.createGain(), g = c.createGain();
@@ -1784,14 +1804,20 @@ const SFX = {
       const cr = c.createOscillator(), cg = c.createGain(), vb = c.createOscillator(), vg = c.createGain(); cr.type = 'triangle'; cr.frequency.value = 540 + Math.random() * 60; vb.frequency.value = 1.3; vg.gain.value = 45; cg.gain.value = 0.22;
       vb.connect(vg); vg.connect(cr.frequency); cr.connect(cg); lg.connect(cg.gain);
       lf.connect(lg); lg.connect(am.gain); s.connect(hp); hp.connect(lp); lp.connect(am); am.connect(g); cg.connect(g); g.connect(this.out);
-      s.start(0, Math.random()); lf.start(); cr.start(); vb.start(); o.ch = { g };
+      s.start(0, Math.random()); lf.start(); cr.start(); vb.start(); o.ch = { g, k: 0.07 };
     }
-    o.ch.g.gain.setTargetAtTime(0.07 * v, c.currentTime, 0.1);
+    o.ch.g.gain.setTargetAtTime(o.ch.k * v, c.currentTime, 0.1);
   },
   // zumbido continuo da abelha: 1 oscilador (serra -> passa-baixa -> tremolo ~28 Hz) por abelha, ligado enquanto ela voa; volume pela distancia da camera
   hum(o, on, wx, wy) {
     const c = this.ctx; if (!c) return;
     const v = on && this.on && c.state === 'running' ? clamp(1.15 - dist(wx, wy, Cam.x, Cam.y) * Cam.z / 900, 0, 1) : 0;
+    if (!o.h && this.AB) {   // v1.18: laco do ElevenLabs (emenda em crossfade), ponto e altura aleatorios por abelha
+      if (v <= 0.02) return;
+      const L = SFX_ATLAS.abelha, [s, d] = L[Math.floor(Math.random() * L.length)], src = c.createBufferSource(), g = c.createGain();
+      src.buffer = this.AB; src.loop = true; src.loopStart = s; src.loopEnd = s + d; src.playbackRate.value = 0.94 + Math.random() * 0.14; g.gain.value = 0;
+      src.connect(g); g.connect(this.out); src.start(0, s + Math.random() * d); o.h = { g, k: 0.25 };
+    }
     if (!o.h) {
       if (v <= 0.02) return;
       const os = c.createOscillator(), lf = c.createOscillator(), lg = c.createGain(), fl = c.createBiquadFilter(), am = c.createGain(), g = c.createGain();
@@ -1799,15 +1825,24 @@ const SFX = {
       const o2 = c.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = os.frequency.value * 1.012; o2.connect(fl);   // 2a serra desafinada: batimento
       lf.frequency.value = 3.7; lg.gain.value = 0.25; am.gain.value = 0.75; g.gain.value = 0;
       lf.connect(lg); lg.connect(am.gain); os.connect(fl); fl.connect(am); am.connect(g); g.connect(this.out); os.start(); o2.start(); lf.start();
-      o.h = { g };
+      o.h = { g, k: 0.03 };
     }
-    o.h.g.gain.setTargetAtTime(0.03 * v, c.currentTime, 0.08);
+    o.h.g.gain.setTargetAtTime(o.h.k * v, c.currentTime, 0.08);
   },
-  play(name, wx, wy) {
+  play(name, wx, wy, o) {
     if (!this.on || !this.ctx || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime; if (this.last[name] && now - this.last[name] < 0.06) return; this.last[name] = now;
     let v = 1;
     if (wx !== undefined) { const d = dist(wx, wy, Cam.x, Cam.y) * Cam.z; v = clamp(1.15 - d / 900, 0, 1); if (v <= 0.02) return; }
+    const rv = () => 0.85 + Math.random() * 0.3, rr = (a, b) => a + Math.random() * (b - a);   // variacao de volume e de altura, para nao soar igual
+    if (name === 'hammer' && this.smp('martelada', 0.55 * v * rv(), rr(0.95, 1.1))) return;
+    if (name === 'store' && this.smp('armazem', 0.7 * v * rv(), rr(0.92, 1.08))) return;
+    if (name === 'step' && this.smp('passos', 1.0 * v * rv(), rr(1.08, 1.25))) return;       // porquinho: 1 passo a cada 0,22 s -> recorte de 0,2 s levemente acelerado
+    if (name === 'wstep' && this.smp('passos', 0.8 * v * rv(), rr(1.3, 1.5))) return;         // lobo: 1 passo a cada 0,15 s -> bem acelerado
+    if (name === 'frog' && this.smp('sapo', 0.5 * v * rv(), (o && o.rate) || rr(0.9, 1.12))) return;
+    if (name === 'splash' && this.smp('peixe', 0.6 * v * rv(), rr(0.92, 1.08))) return;
+    if (name === 'bird' && this.smp('passarinho', 0.5 * v * rv(), ((o && o.rate) || 1) * rr(0.96, 1.05))) return;
+    if (name === 'wstep') return;
     switch (name) {
       case 'chop': this.noise(0.07, 0.35 * v, 1800); this.tone(210, 0.06, 'triangle', 0.15 * v, 160); break;
       case 'pick': this.tone(1250, 0.05, 'triangle', 0.12 * v, 900); this.noise(0.04, 0.2 * v, 3500, 'highpass'); break;
@@ -2271,7 +2306,6 @@ class Pig {
     if (d > 0.5) this.view = Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? 'up' : 'down') : 'side';
     this.movingT = 0.08; this.walkT += dt;
     this.dustT = (this.dustT || 0) - dt;
-    this.stepT = (this.stepT || 0) - dt; if (this.stepT <= 0 && d > 0.5) { this.stepT = this.carry.amount ? 0.27 : 0.22; SFX.play('step', this.x, this.y); }
     if (this.dustT <= 0 && d > 0.5) { this.dustT = 0.13; const ux = dx / d, uy = dy / d; puff(this.x - ux * 9 + rnd(-3, 3), this.y + 9 - uy * 4, rnd(5, 7), rnd(0.35, 0.55), -ux * 14, -8); const pf = G.particles[G.particles.length - 1]; if (pf) pf.ground = 1; }
     if (d <= sp) { this.x = wx; this.y = wy; this.path.shift(); } else { this.x += dx / d * sp; this.y += dy / d * sp; }
     return this.path.length ? 'moving' : 'arrived';
@@ -2280,6 +2314,7 @@ class Pig {
     if (this.dead) { if (this.ch) SFX.cartHum(this, false); return; }
     this.hurtT = Math.max(0, this.hurtT - dt); this.atkCool -= dt; this.attackFx = Math.max(0, this.attackFx - dt); this.movingT -= dt; this.animT += dt;
     SFX.cartHum(this, !!this.cart && this.movingT > 0 && !this.inHouse && UI.screen !== 'start', this.x, this.y);
+    const sk = Math.floor(this.walkT * 4.5); if (this.movingT > 0 && sk !== this.sk) { this.sk = sk; if (!this.inHouse && !this.onTower && UI.screen !== 'start') SFX.play('step', this.x, this.y); }   // 1 passo a cada 2 quadros de perna (a animacao anda a 9 quadros/s)
     this.blinkT -= dt; if (this.blinkT < -0.12) this.blinkT = 2 + Math.random() * 3;
     if (this.cart) { const keep = this.job && (this.job.type === 'wood' || this.job.type === 'stone' || this.job.type === 'deliver' || (this.job.type === 'farm' && this.job.target && this.job.target.kind === 'pile')) && !this.inHouse && !this.onTower; this.cartIdle = keep ? 0 : (this.cartIdle || 0) + dt; if (this.cartIdle > CART.park || this.inHouse || this.onTower) this.parkCart(); }
     if (this.inHouse) return this.updateHouse(dt);
@@ -2777,6 +2812,7 @@ class Wolf {
   update(dt) {
     if (this.dead) { this.deadT += dt; return; }
     this.hurtT = Math.max(0, this.hurtT - dt); this.atkAnim = Math.max(0, this.atkAnim - dt); this.sinceHit += dt; this.atkT -= dt; this.movingT -= dt;
+    const sk = Math.floor(this.walkT / 0.15); if (this.movingT > 0 && sk !== this.sk) { this.sk = sk; if (UI.screen !== 'start') SFX.play('wstep', this.x, this.y); }   // 1 passo por quadro da pata (0,15 s)
     if (this.flee) {                                // amanheceu: foge para a floresta e some
       this.fleeT += dt; const a = Math.atan2(this.y - 22 * TILE, this.x - 32 * TILE);
       this.x += Math.cos(a) * this.speed * 1.4 * dt; this.y += Math.sin(a) * this.speed * 1.4 * dt; this.dir = Math.cos(a) < 0 ? -1 : 1; this.back = Math.sin(a) < -Math.abs(Math.cos(a)) * 0.6;
@@ -3103,7 +3139,7 @@ const Ambient = {
     this.chirp -= dt;
     if (this.chirp > 0 || Cam.z < 1 || UI.screen === 'start') return;
     const b = this.birds.find(b => b.x !== undefined && Math.abs(b.x - Cam.x) < (V.x1 - V.x0) / 4 && Math.abs(b.y - Cam.y) < (V.y1 - V.y0) / 4);
-    if (b) { SFX.play('bird', b.x, b.y); this.chirp = rnd(2.5, 5.5); }
+    if (b) { SFX.play('bird', b.x, b.y, { rate: [1, 1.04, 1.12, 0.92][b.id % 4] }); this.chirp = rnd(3, 9); }
   },
   // v0.96: borboletas e abelhas de flor em flor, sapos na beira dos lagos (só visual)
   bugs: [{ img: 'butterfly', base: 0, v: 26 }, { img: 'butterfly', base: 3, v: 30 }, { img: 'butterfly', base: 0, v: 22 }, { img: 'bee', base: 0, v: 48 }, { img: 'bee', base: 0, v: 56 }],
@@ -3195,7 +3231,9 @@ const Ambient = {
         if (perto.length) { f.from = [f.x, f.y]; f.to = perto[Math.floor(Math.random() * perto.length)]; f.d = f.to[0] < f.x ? -1 : 1; f.j = 0; }
         else f.wait = 3;
       }
-      const coa = f.wait % 2.6 < 0.7; if (coa && !f.coa && Math.random() < 0.6 && UI.screen !== 'start') SFX.play('frog', f.x, f.y); f.coa = coa;   // som no inicio de cada coaxar
+      f.cro = (f.cro === undefined ? rnd(1, 8) : f.cro) - dt; f.cw = Math.max(0, (f.cw || 0) - dt);   // coaxa em intervalos aleatorios (3-11 s), cada sapo com a sua altura
+      if (f.cro <= 0) { f.cro = rnd(3, 11); f.cw = 0.8; f.rate = f.rate || rnd(0.88, 1.15); if (UI.screen !== 'start') SFX.play('frog', f.x, f.y, { rate: f.rate }); }
+      const coa = f.cw > 0;
       const fx = f.x, fy = f.y, fd = f.d, fr = coa && Math.floor(this.t * 6) % 2 ? 1 : 0;
       this.q.push({ y: fy + 0.5, draw: () => this.frame(g, 'frog', fr, 8, 8, fx, fy, fd) });
     }
