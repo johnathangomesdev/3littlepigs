@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.13 · 16/12/2026';
+const GAME_VERSION = 'v1.14 · 16/12/2026';
 const CHANGELOG = [
+  { v: 'v1.14', d: '16/12/2026', items: [
+    'Novos sons: zumbido da abelha, coaxar do sapo, splash do peixe pulando e passos dos porquinhos',
+  ] },
   { v: 'v1.13', d: '16/12/2026', items: [
     'Indicadores em pixel art: gota de água (horta seca), estrela (prioridade) e exclamação (colheita pronta)',
   ] },
@@ -1741,6 +1744,10 @@ const SFX = {
         else { pio(3800, 2400, 0.12, 0); pio(2500, 3400, 0.1, 0.16); }
         break;
       }
+      case 'buzz': this.tone(185, 0.34, 'sawtooth', 0.05 * v, 165); this.tone(193, 0.34, 'sawtooth', 0.04 * v, 172); break;   // abelha
+      case 'frog': this.tone(150, 0.09, 'square', 0.07 * v, 240); this.tone(200, 0.11, 'square', 0.06 * v, 120, 0.11); break;   // ri-bit
+      case 'splash': this.noise(0.2, 0.22 * v, 1400); this.tone(520, 0.09, 'sine', 0.1 * v, 180); break;                       // peixe pulando
+      case 'step': this.noise(0.05, 0.14 * v, 420, 'lowpass'); this.tone(95, 0.05, 'sine', 0.08 * v, 60); break;                // passo do porquinho
       case 'bell': [880, 1320, 1760].forEach((f, i) => this.tone(f, 1.1 - i * 0.25, 'sine', 0.12 / (i + 1))); break;
       case 'howl': {
         const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
@@ -2181,6 +2188,7 @@ class Pig {
     if (d > 0.5) this.view = Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? 'up' : 'down') : 'side';
     this.movingT = 0.08; this.walkT += dt;
     this.dustT = (this.dustT || 0) - dt;
+    this.stepT = (this.stepT || 0) - dt; if (this.stepT <= 0 && d > 0.5) { this.stepT = this.carry.amount ? 0.27 : 0.22; SFX.play('step', this.x, this.y); }
     if (this.dustT <= 0 && d > 0.5) { this.dustT = 0.13; const ux = dx / d, uy = dy / d; puff(this.x - ux * 9 + rnd(-3, 3), this.y + 9 - uy * 4, rnd(5, 7), rnd(0.35, 0.55), -ux * 14, -8); const pf = G.particles[G.particles.length - 1]; if (pf) pf.ground = 1; }
     if (d <= sp) { this.x = wx; this.y = wy; this.path.shift(); } else { this.x += dx / d * sp; this.y += dy / d * sp; }
     return this.path.length ? 'moving' : 'arrived';
@@ -2965,13 +2973,13 @@ const Ambient = {
       const vx = Math.cos(f.a), vy = Math.sin(f.a) * 0.6, d = vx < 0 ? -1 : 1, x = Math.round(f.x), y = Math.round(f.y), q = [0, 1, 0, 2][Math.floor(this.t * 8 + f.v) % 4];
       f.vert = Math.abs(vy) > Math.abs(vx) * (f.vert ? 0.8 : 1.2);   // folga para não piscar entre de lado e cima/baixo
       f.jump -= dt;
-      if (f.jump < 0 && f.j < 0) { if (this.roomy(x - 14, y) && this.roomy(x + 14, y) && this.roomy(x, y - 16)) f.j = 0; else f.jump = 1; }   // só pula onde o arco cabe na água
+      if (f.jump < 0 && f.j < 0) { if (this.roomy(x - 14, y) && this.roomy(x + 14, y) && this.roomy(x, y - 16)) { f.j = 0; if (UI.screen !== 'start') SFX.play('splash', x, y); } else f.jump = 1; }   // só pula onde o arco cabe na água
       if (f.j >= 0) {   // pulo: corpo prateado em arco e anéis na água
         f.j += dt / 0.7; const h = Math.sin(f.j * Math.PI) * 18, jx = x + d * (f.j - 0.5) * 22, up = f.j < 0.5 ? -2 : 2;
         g.fillStyle = 'rgba(225,245,255,.8)'; const r = Math.round(4 + f.j * 14);
         g.fillRect(x - r, y, 4, 2); g.fillRect(x + r - 4, y, 4, 2); g.fillRect(x - 2, y - Math.round(r * 0.4), 4, 2); g.fillRect(x - 2, y + Math.round(r * 0.4), 4, 2);
         this.frame(g, 'fish', f.j < 0.55 ? 1 : 2, 11, 8, jx, y - h + 8, d);
-        if (f.j >= 1) { f.j = -1; f.jump = rnd(5, 14); }
+        if (f.j >= 1) { f.j = -1; f.jump = rnd(5, 14); if (UI.screen !== 'start') SFX.play('splash', x, y); }
       } else {   // nadando: meio transparente, abanando a cauda para o lado em que vai
         g.globalAlpha = 0.72;
         if (f.vert) this.frame(g, 'fish_v', q + (vy < 0 ? 0 : 3), 8, 11, x, y + 11, 1); else this.frame(g, 'fish', q, 11, 8, x, y + 8, d);
@@ -3067,6 +3075,7 @@ const Ambient = {
           b.x += (dx / d * v + -dy / d * o) * dt; b.y += (dy / d * v + dx / d * o) * dt; if (Math.abs(dx) > 2) b.d = dx < 0 ? -1 : 1;
         }
       } else { b.wait -= dt; if (b.wait <= 0) b.to = this.flor(b, V, bee ? 120 : 200); }
+      if (bee && b.to && (b.zum = (b.zum || 0) - dt) <= 0) { b.zum = rnd(0.45, 0.8); if (UI.screen !== 'start') SFX.play('buzz', b.x, b.y); }
       const voa = !!b.to, bate = Math.floor(this.t * (bee ? 22 : voa ? 9 : 2.5) + i) % (bee ? 2 : 4);
       const x = b.x, y = b.y + (voa ? Math.sin(this.t * 10 + i) * 2 : 3), fr = bee ? bate : b.base + [0, 1, 2, 1][bate], d = bee ? b.d : 1, img = b.img;
       this.q.push({ y: b.y + 8.5, draw: () => { g.globalAlpha = dia; this.frame(g, img, fr, 8, 8, x, y, d); g.globalAlpha = 1; } });   // y do chao (voa 8 px acima da flor)
@@ -3101,7 +3110,8 @@ const Ambient = {
         if (perto.length) { f.from = [f.x, f.y]; f.to = perto[Math.floor(Math.random() * perto.length)]; f.d = f.to[0] < f.x ? -1 : 1; f.j = 0; }
         else f.wait = 3;
       }
-      const fx = f.x, fy = f.y, fd = f.d, fr = f.wait % 2.6 < 0.7 && Math.floor(this.t * 6) % 2 ? 1 : 0;
+      const coa = f.wait % 2.6 < 0.7; if (coa && !f.coa && Math.random() < 0.6 && UI.screen !== 'start') SFX.play('frog', f.x, f.y); f.coa = coa;   // som no inicio de cada coaxar
+      const fx = f.x, fy = f.y, fd = f.d, fr = coa && Math.floor(this.t * 6) % 2 ? 1 : 0;
       this.q.push({ y: fy + 0.5, draw: () => this.frame(g, 'frog', fr, 8, 8, fx, fy, fd) });
     }
   },
