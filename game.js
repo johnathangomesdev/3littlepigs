@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.16 · 16/12/2026';
+const GAME_VERSION = 'v1.17 · 16/12/2026';
 const CHANGELOG = [
+  { v: 'v1.17', d: '16/12/2026', items: [
+    'Novos sons de referência: martelada na obra, guardar recursos no armazém e carrinho de mão rolando; zumbido da abelha mais baixo',
+  ] },
   { v: 'v1.16', d: '16/12/2026', items: [
     'Sons de abelha, sapo, peixe e passarinho refeitos a partir de vídeos de referência (medidos por espectrograma)',
   ] },
@@ -1751,6 +1754,40 @@ const SFX = {
     s.connect(f); f.connect(g); g.connect(this.out); s.start(t, Math.random() * 0.4); s.stop(t + 0.6);
     this.tone(380 + Math.random() * 120, 0.09, 'sine', 0.09 * v, 900, 0.04);
   },
+  // martelada (video de referencia: 1 a cada ~0,375 s): clique de banda larga que cai ~20 dB em 10 ms, depois cauda de ruido 0,2-4 kHz (centroide ~1,3-1,9 kHz) cujo agudo morre primeiro (passa-baixa 6 kHz -> 0,6 kHz em ~50 ms) + madeira: toque 234 Hz e ressonancias 1,6/2,3/3,4 kHz
+  hammerHit(k) {
+    const sr = this.ctx.sampleRate; let y = 0; const w = 0.95 + 0.05 * k;
+    return this.bufOf('hm' + k, 0.3, (t, i) => {
+      const a = 1 - Math.exp(-6.2832 * (600 + 5400 * Math.exp(-t / 0.045)) / sr); y += a * ((Math.random() * 2 - 1) - y);
+      const e = 0.55 * Math.exp(-t / 0.004) + 0.35 * Math.exp(-t / 0.07), S = 6.2832 * t * w;
+      return e * y * Math.sqrt((2 - a) / a) * 0.6 + (i < 3 ? (Math.random() * 2 - 1) * 1.2 : 0) + 0.5 * Math.exp(-t / 0.03) * Math.sin(S * 234) + Math.exp(-t / 0.011) * (0.15 * Math.sin(S * 1600) + 0.12 * Math.sin(S * 2300) + 0.1 * Math.sin(S * 3400));
+    });
+  },
+  // guardar no armazem (video de referencia): 3 baques de caixa de madeira (ruido passa-baixa 900 -> 250 Hz + toque 160 -> 90 Hz) e farfalhar de objetos (estalos esparsos que rareiam ao longo de ~0,5 s)
+  storeThud() {
+    const sr = this.ctx.sampleRate; let y = 0, cr = 0;
+    return this.bufOf('store', 0.55, t => {
+      let s = 0; for (const [t0, A] of [[0, 1], [0.17, 0.75], [0.31, 0.55]]) if (t >= t0) { const u = t - t0, a = 1 - Math.exp(-6.2832 * (250 + 650 * Math.exp(-u / 0.04)) / sr); y += a * ((Math.random() * 2 - 1) - y); s += A * Math.exp(-u / 0.05) * (y * Math.sqrt((2 - a) / a) * 0.5 + 0.6 * Math.sin(6.2832 * (90 + 70 * Math.exp(-u / 0.03)) * u)); }
+      if (Math.random() < 0.004 * Math.exp(-t / 0.3)) cr = (0.3 + Math.random() * 0.7) * (Math.random() < 0.5 ? -1 : 1); cr *= 0.88;
+      return s + cr * (Math.random() * 2 - 1) * 0.9;
+    });
+  },
+  // carro de mao rolando (video de referencia: ruido claro 1-8 kHz, centroide ~2,3 kHz, pulsando ~1 Hz com rangidos de madeira em 300-900 Hz): ruido em laco -> passa-faixa -> AM 1,1 Hz + 1 rangido triangular ~560 Hz com vibrato; liga enquanto o porquinho empurra o carro andando
+  cartHum(o, on, wx, wy) {
+    const c = this.ctx; if (!c) return;
+    const v = on && this.on && c.state === 'running' ? clamp(1.15 - dist(wx, wy, Cam.x, Cam.y) * Cam.z / 900, 0, 1) : 0;
+    if (!o.ch) {
+      if (v <= 0.02) return;
+      const s = c.createBufferSource(), hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), am = c.createGain(), lf = c.createOscillator(), lg = c.createGain(), g = c.createGain();
+      s.buffer = this.nb; s.loop = true; hp.type = 'highpass'; hp.frequency.value = 1000; lp.type = 'lowpass'; lp.frequency.value = 7000;
+      am.gain.value = 0.7; lf.frequency.value = 0.9 + Math.random() * 0.4; lg.gain.value = 0.3; g.gain.value = 0;
+      const cr = c.createOscillator(), cg = c.createGain(), vb = c.createOscillator(), vg = c.createGain(); cr.type = 'triangle'; cr.frequency.value = 540 + Math.random() * 60; vb.frequency.value = 1.3; vg.gain.value = 45; cg.gain.value = 0.22;
+      vb.connect(vg); vg.connect(cr.frequency); cr.connect(cg); lg.connect(cg.gain);
+      lf.connect(lg); lg.connect(am.gain); s.connect(hp); hp.connect(lp); lp.connect(am); am.connect(g); cg.connect(g); g.connect(this.out);
+      s.start(0, Math.random()); lf.start(); cr.start(); vb.start(); o.ch = { g };
+    }
+    o.ch.g.gain.setTargetAtTime(0.07 * v, c.currentTime, 0.1);
+  },
   // zumbido continuo da abelha: 1 oscilador (serra -> passa-baixa -> tremolo ~28 Hz) por abelha, ligado enquanto ela voa; volume pela distancia da camera
   hum(o, on, wx, wy) {
     const c = this.ctx; if (!c) return;
@@ -1764,7 +1801,7 @@ const SFX = {
       lf.connect(lg); lg.connect(am.gain); os.connect(fl); fl.connect(am); am.connect(g); g.connect(this.out); os.start(); o2.start(); lf.start();
       o.h = { g };
     }
-    o.h.g.gain.setTargetAtTime(0.06 * v, c.currentTime, 0.08);
+    o.h.g.gain.setTargetAtTime(0.03 * v, c.currentTime, 0.08);
   },
   play(name, wx, wy) {
     if (!this.on || !this.ctx || this.ctx.state !== 'running') return;
@@ -1774,7 +1811,8 @@ const SFX = {
     switch (name) {
       case 'chop': this.noise(0.07, 0.35 * v, 1800); this.tone(210, 0.06, 'triangle', 0.15 * v, 160); break;
       case 'pick': this.tone(1250, 0.05, 'triangle', 0.12 * v, 900); this.noise(0.04, 0.2 * v, 3500, 'highpass'); break;
-      case 'hammer': this.tone(170, 0.06, 'square', 0.1 * v, 120); this.noise(0.05, 0.25 * v, 700, 'lowpass'); break;
+      case 'hammer': this.render(0.3 * v, 0, 0.93 + Math.random() * 0.17, this.hammerHit(Math.floor(Math.random() * 3))); break;
+      case 'store': this.render(0.4 * v, 0, 0.92 + Math.random() * 0.16, this.storeThud()); break;
       case 'farm': this.noise(0.12, 0.18 * v, 900, 'lowpass'); break;
       case 'shoot': this.tone(820, 0.13, 'sawtooth', 0.08 * v, 180); this.noise(0.05, 0.15 * v, 2500); break;
       case 'hit': this.noise(0.08, 0.3 * v, 500, 'lowpass'); this.tone(140, 0.07, 'square', 0.08 * v, 90); break;
@@ -2239,8 +2277,9 @@ class Pig {
     return this.path.length ? 'moving' : 'arrived';
   }
   update(dt) {
-    if (this.dead) return;
+    if (this.dead) { if (this.ch) SFX.cartHum(this, false); return; }
     this.hurtT = Math.max(0, this.hurtT - dt); this.atkCool -= dt; this.attackFx = Math.max(0, this.attackFx - dt); this.movingT -= dt; this.animT += dt;
+    SFX.cartHum(this, !!this.cart && this.movingT > 0 && !this.inHouse && UI.screen !== 'start', this.x, this.y);
     this.blinkT -= dt; if (this.blinkT < -0.12) this.blinkT = 2 + Math.random() * 3;
     if (this.cart) { const keep = this.job && (this.job.type === 'wood' || this.job.type === 'stone' || this.job.type === 'deliver' || (this.job.type === 'farm' && this.job.target && this.job.target.kind === 'pile')) && !this.inHouse && !this.onTower; this.cartIdle = keep ? 0 : (this.cartIdle || 0) + dt; if (this.cartIdle > CART.park || this.inHouse || this.onTower) this.parkCart(); }
     if (this.inHouse) return this.updateHouse(dt);
@@ -2530,7 +2569,7 @@ class Pig {
     if (Clock.isNight()) return this.abortJob();
     if (!this.walk(dt, j)) return;
     const t = this.carry.type, a = this.carry.amount, d = j.target && !j.target.removed ? j.target : G.camp;
-    if (t && a) { const put = storeRes(t, a, d.cx, d.ty * TILE); this.stats.gathered += put; if (put) floatText(d.cx, d.ty * TILE - 4, `+${put} ${RES_NAMES[t]}`, '#d8ffb0', 12); SFX.play('coin', this.x, this.y); }
+    if (t && a) { const put = storeRes(t, a, d.cx, d.ty * TILE); this.stats.gathered += put; if (put) floatText(d.cx, d.ty * TILE - 4, `+${put} ${RES_NAMES[t]}`, '#d8ffb0', 12); SFX.play('store', d.cx, d.ty * TILE); }
     if (this.carry.straw) { const put = storeRes('straw', this.carry.straw, d.cx, d.ty * TILE - 14); if (put) floatText(d.cx, d.ty * TILE - 18, `+${put} palha`, '#f6dc86', 12); }
     this.carry = { type: null, amount: 0 }; this.finishJob();
   }
