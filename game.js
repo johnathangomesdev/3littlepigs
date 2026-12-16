@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.25 · 16/12/2026';
+const GAME_VERSION = 'v1.26 · 16/12/2026';
 const CHANGELOG = [
+  { v: 'v1.26', d: '16/12/2026', items: [
+    'A câmera fica presa ao mapa: não dá mais para ver fora das bordas (o zoom mínimo faz o mapa preencher a tela)',
+    'Os lobos só começam a aparecer depois que a névoa cobre o mapa',
+  ] },
   { v: 'v1.25', d: '16/12/2026', items: [
     'Música de combate: quando lobos atacam a vila, a trilha muda para uma versão sombria e urgente (tambores de guerra, cordas em staccato, metais e sopros) e volta à calma depois',
   ] },
@@ -3668,6 +3672,8 @@ function nearestWell(x, y) { let best = null, bd = Infinity; for (const b of G.b
 function nearestHouse(x, y) { let best = null, bd = Infinity; for (const b of G.buildings) if (houseOk(b)) { const d = dist(x, y, b.cx, b.cy); if (d < bd) { bd = d; best = b; } } return best; }
 // Névoa da noite: lobo só é visto (e só vira alvo de torre) dentro da luz de alguma torre pronta.
 function fogOn() { return Clock.darkness() > 0.3; }
+// v1.26: a nevoa cobre o mapa por inteiro quando darkness >= 0.55 (fog = (d - 0.25) / 0.3 chega a 1, ~19:13); os lobos da onda so comecam a aparecer a partir dai
+function fogCovered() { return Clock.darkness() >= 0.55; }
 function towerLightR(b) { return towerRange(b) * TOWER_LIGHT; }
 function wolfSeen(w) {
   if (!fogOn()) return true;
@@ -3801,12 +3807,12 @@ const Clock = {
 };
 
 const Waves = {
-  active: false, t: 0, queue: [], total: 0, killed: 0, num: 0, mult: { hp: 1, dmg: 1 },
-  reset() { this.active = false; this.t = 0; this.queue = []; this.total = 0; this.killed = 0; this.num = 0; },
+  active: false, started: false, t: 0, queue: [], total: 0, killed: 0, num: 0, mult: { hp: 1, dmg: 1 },
+  reset() { this.active = false; this.started = false; this.t = 0; this.queue = []; this.total = 0; this.killed = 0; this.num = 0; },
   sizeOf(n) { const w = waveDef(n); return w ? w.groups.reduce((s, g) => s + g.n, 0) : 0; },
   start(n) {
     const w = waveDef(n); if (!w) return;
-    this.num = n; this.active = true; this.t = 0; this.killed = 0; this.mult = { hp: w.hp, dmg: w.dmg }; this.queue = [];
+    this.num = n; this.active = true; this.started = false; this.t = 0; this.killed = 0; this.mult = { hp: w.hp, dmg: w.dmg }; this.queue = [];
     const byDir = {};
     for (const g of w.groups) { const d = byDir[g.from] || (byDir[g.from] = {}); d[g.type] = (d[g.type] || 0) + g.n; }
     for (const [from, d] of Object.entries(byDir)) {          // intercala os tipos na mesma leva: o ataque chega misturado
@@ -3819,6 +3825,7 @@ const Waves = {
   },
   update(dt) {
     if (!this.active) return;
+    if (!this.started) { if (!fogCovered()) return; this.started = true; }   // a onda e anunciada ao anoitecer, mas os lobos so entram com o mapa coberto de nevoa
     this.t += dt;
     while (this.queue.length && this.queue[0].t <= this.t) {
       const s = this.queue.shift(), e = World.entrances[s.from];
@@ -4209,12 +4216,14 @@ const Actions = {
 const Cam = {
   x: WORLD_W / 2, y: WORLD_H / 2, z: 1.2,
   reset() { this.x = 32 * TILE; this.y = 22 * TILE; this.z = clamp(Math.min(R.W / (24 * TILE), R.H / (15 * TILE)), 0.7, 1.7); this.clampPos(); },
+  // v1.26: a camera nunca mostra o que esta fora do mapa: o zoom minimo faz o mapa preencher a tela e a posicao e presa as bordas
+  minZ() { return Math.max(0.5, R.W / WORLD_W, R.H / WORLD_H); },
   clampPos() {
+    this.z = Math.max(this.z, this.minZ());
     const hw = R.W / 2 / this.z, hh = R.H / 2 / this.z;
-    this.x = WORLD_W > 2 * hw ? clamp(this.x, hw - 60, WORLD_W - hw + 60) : WORLD_W / 2;
-    this.y = WORLD_H > 2 * hh ? clamp(this.y, hh - 80, WORLD_H - hh + 60) : WORLD_H / 2;
+    this.x = clamp(this.x, hw, WORLD_W - hw); this.y = clamp(this.y, hh, WORLD_H - hh);
   },
-  zoomAt(sx, sy, f) { const a = R.s2w(sx, sy); this.z = clamp(this.z * f, 0.5, 2.8); const b = R.s2w(sx, sy); this.x += a.x - b.x; this.y += a.y - b.y; this.clampPos(); },
+  zoomAt(sx, sy, f) { const a = R.s2w(sx, sy); this.z = clamp(this.z * f, this.minZ(), 2.8); const b = R.s2w(sx, sy); this.x += a.x - b.x; this.y += a.y - b.y; this.clampPos(); },
 };
 const Input = {
   keys: {}, mouse: { x: 0, y: 0, wx: 0, wy: 0, pan: false, lx: 0, ly: 0 },
@@ -4329,6 +4338,7 @@ const R = {
     this.t += rdt;
     const g = this.g; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1f3319'; g.fillRect(0, 0, this.cv.width, this.cv.height);
     if (!World.ground) return;
+    Cam.clampPos();
     this.worldXf();
     const a = this.s2w(0, 0), b = this.s2w(this.W, this.H), V = { x0: a.x - 80, y0: a.y - 60, x1: b.x + 80, y1: b.y + 160 };
     const inV = (x, y) => x > V.x0 && x < V.x1 && y > V.y0 && y < V.y1;
