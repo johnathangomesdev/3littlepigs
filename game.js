@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.20 · 16/12/2026';
+const GAME_VERSION = 'v1.21 · 16/12/2026';
 const CHANGELOG = [
+  { v: 'v1.21', d: '16/12/2026', items: [
+    'Música original em loop durante o jogo (6/8, flauta, dedilhado e percussão leve), com controle de volume da música nas Configurações e na pausa',
+  ] },
   { v: 'v1.20', d: '16/12/2026', items: [
     'Passos ainda mais baixos; sons do ambiente (abelha, sapo, peixe, passarinho, carrinho) agora ficam abaixo dos sons de ação (cortar, minerar, construir, regar)',
   ] },
@@ -1713,6 +1716,80 @@ function portraitOf(id) {
 }
 
 /* =================================== 4. ÁUDIO ================================== */
+// v1.21: MUSICA original em loop (6/8, ~93 BPM, La dorico, 32 compassos = ~41 s). Flauta (melodia), dedilhado Karplus-Strong, baixo, tambor e bloco leves.
+// Emenda do loop: o compasso 32 e E maior (G# sensivel) e o 1 comeca em La; o agendador nunca reinicia o relogio e a reverb/caudas atravessam a emenda.
+const MUS = {
+  SLOT: 60 / 93 / 3, N: 192, vol: (() => { try { const v = parseFloat(localStorage.getItem('tlp_music')); return v >= 0 && v <= 1 ? v : 0.6; } catch (e) { return 0.6; } })(),
+  CH: ['Am', 'Am', 'G', 'D', 'Am', 'C', 'G', 'Em', 'C', 'G', 'D', 'Am', 'C', 'D', 'G', 'Em', 'Am', 'Am', 'G', 'D', 'Am', 'C', 'G', 'Em', 'C', 'D', 'Em', 'Em', 'G', 'D', 'Em', 'E'],
+  CHORD: { Am: [57, 3], G: [55, 4], D: [50, 4], Em: [52, 3], C: [48, 4], E: [52, 4] },   // [raiz, intervalo da terca]
+  // melodia: por compasso, [slot (colcheia 0-5), nota MIDI, duracao em colcheias]
+  ML: [
+    [[0, 81, 3], [3, 76, 1], [4, 74, 1], [5, 72, 1]], [[0, 76, 2], [2, 79, 2], [4, 76, 2]], [[0, 74, 3], [3, 71, 1], [4, 74, 2]], [[0, 78, 3], [3, 76, 1], [4, 74, 2]],
+    [[0, 72, 2], [2, 74, 1], [3, 76, 3]], [[0, 79, 3], [3, 76, 1], [4, 72, 2]], [[0, 74, 2], [2, 71, 1], [3, 74, 1], [4, 79, 2]], [[0, 76, 6]],
+    [[0, 79, 2], [2, 81, 2], [4, 79, 2]], [[0, 79, 3], [3, 78, 1], [4, 76, 1], [5, 74, 1]], [[0, 74, 2], [2, 78, 2], [4, 81, 2]], [[0, 81, 3], [3, 79, 3]],
+    [[0, 76, 1], [1, 79, 1], [2, 81, 2], [4, 79, 1], [5, 76, 1]], [[0, 78, 2], [2, 74, 1], [3, 78, 1], [4, 76, 2]], [[0, 74, 3], [3, 71, 1], [4, 67, 1], [5, 71, 1]], [[0, 76, 3]],
+    [[0, 81, 3], [3, 74, 1], [4, 72, 1], [5, 71, 1]], [[0, 72, 2], [2, 76, 2], [4, 79, 2]], [[0, 79, 3], [3, 76, 1], [4, 74, 2]], [[0, 74, 2], [2, 78, 1], [3, 76, 1], [4, 74, 2]],
+    [[0, 72, 1], [1, 74, 1], [2, 76, 2], [4, 81, 2]], [[0, 79, 2], [2, 76, 2], [4, 72, 2]], [[0, 71, 2], [2, 74, 2], [4, 71, 2]], [[0, 76, 4], [4, 74, 2]],
+    [[0, 72, 3], [3, 76, 3]], [[0, 74, 3], [3, 78, 3]], [[0, 76, 2], [2, 79, 2], [4, 76, 2]], [[0, 74, 2], [2, 76, 4]],
+    [[0, 79, 3], [3, 74, 3]], [[0, 78, 2], [2, 74, 2], [4, 78, 2]], [[0, 76, 2], [2, 74, 1], [3, 71, 3]], [[0, 71, 3], [3, 80, 3]],
+  ],
+  ev: null,
+  build() {   // eventos por colcheia: [tipo, nota, duracao/velocidade]
+    if (this.ev) return; this.ev = Array.from({ length: this.N }, () => []);
+    this.CH.forEach((c, b) => {
+      const [r, t] = this.CHORD[c], arp = [r, r + 7, r + 12 + t, r + 12, r + 12 + t, r + 7];
+      for (let s = 0; s < 6; s++) {
+        const e = this.ev[b * 6 + s]; e.push(['p', arp[s], s === 0 ? 1 : 0.7]);
+        if (s === 0) { e.push(['b', r - 12, 1]); e.push(['d', 0, 0.55]); } if (s === 3) { e.push(['b', r - 12, 0.6]); e.push(['d', 0, 0.3]); } if (s === 2 || s === 5) e.push(['k', 0, 0.18]);
+      }
+      for (const [s, m, d] of this.ML[b]) this.ev[b * 6 + s].push(['l', m, d]);
+    });
+  },
+  nbuf(ctx) { if (!ctx._mn) { const b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; ctx._mn = b; } return ctx._mn; },
+  bus(ctx, dest) {   // entrada unica -> seco + reverb curta
+    const inp = ctx.createGain(), dry = ctx.createGain(), wet = ctx.createGain(), cv = ctx.createConvolver(), n = Math.floor(ctx.sampleRate * 1.8), ir = ctx.createBuffer(1, n, ctx.sampleRate), d = ir.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.45));
+    cv.buffer = ir; dry.gain.value = 0.85; wet.gain.value = 0.3; inp.connect(dry); dry.connect(dest); inp.connect(cv); cv.connect(wet); wet.connect(dest); return inp;
+  },
+  pluckBuf(ctx, midi) {   // Karplus-Strong em cache por nota
+    ctx._mp = ctx._mp || {}; if (ctx._mp[midi]) return ctx._mp[midi];
+    const sr = ctx.sampleRate, N = Math.round(sr / (440 * Math.pow(2, (midi - 69) / 12))), len = Math.floor(sr * 1.5), b = ctx.createBuffer(1, len, sr), o = b.getChannelData(0), ln = new Float32Array(N);
+    for (let i = 0; i < N; i++) ln[i] = Math.random() * 2 - 1; for (let i = 0, p = 0; i < len; i++) { o[i] = ln[p]; ln[p] = (ln[p] + ln[(p + 1) % N]) * 0.4985; p = (p + 1) % N; }
+    let mx = 0; for (let i = 0; i < len; i++) mx = Math.max(mx, Math.abs(o[i])); const f = Math.floor(sr * 0.1); for (let i = 0; i < len; i++) o[i] = o[i] / mx * (i > len - f ? (len - i) / f : 1);
+    return ctx._mp[midi] = b;
+  },
+  play(ctx, dest, slot, t) {
+    this.build();
+    for (const [k, m, v] of this.ev[slot % this.N]) {
+      if (k === 'p' || k === 'b') { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = this.pluckBuf(ctx, m); g.gain.value = (k === 'p' ? 0.2 : 0.3) * v; s.connect(g); g.connect(dest); s.start(t); }
+      else if (k === 'd') { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.14); g.gain.setValueAtTime(0.4 * v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25); o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.27); }
+      else if (k === 'k') { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 1150; g.gain.setValueAtTime(v * 0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05); o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.06); }
+      else if (k === 'l') this.lead(ctx, dest, t, m, v * this.SLOT);
+    }
+  },
+  lead(ctx, dest, t, midi, dur) {   // flauta: fundamental + 2o/3o fracos, ataque suave, vibrato que entra depois, um pouco de sopro
+    const f = 440 * Math.pow(2, (midi - 69) / 12), g = ctx.createGain(), end = t + dur * 0.94, lf = ctx.createOscillator(), lg = ctx.createGain();
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.2, t + 0.06); g.gain.setValueAtTime(0.2, Math.max(t + 0.07, end - 0.05)); g.gain.linearRampToValueAtTime(0, end + 0.1);
+    lf.frequency.value = 5.2; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.006, t + 0.35); lf.connect(lg);
+    for (const [h, a] of [[1, 1], [2, 0.2], [3, 0.05]]) { const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.value = f * h; og.gain.value = a; lg.connect(o.frequency); o.connect(og); og.connect(g); o.start(t); o.stop(end + 0.15); }
+    const ns = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), ng = ctx.createGain(); ns.buffer = this.nbuf(ctx); bp.type = 'bandpass'; bp.frequency.value = f * 2; bp.Q.value = 2; ng.gain.value = 0.05; ns.connect(bp); bp.connect(ng); ng.connect(g);
+    ns.start(t, Math.random() * 0.5); ns.stop(end + 0.15); lf.start(t); lf.stop(end + 0.15); g.connect(dest);
+  },
+  // tempo real: agenda 0,3 s a frente; o relogio (nextT) nunca volta, entao o fim do compasso 32 emenda no 1 sem pausa
+  bus0: null, nextT: 0, slot: 0, running: false,
+  tick() {
+    const c = SFX.ctx, ok = c && c.state === 'running' && SFX.on && this.vol > 0 && UI.screen !== 'start';
+    if (!ok) { if (this.running) { this.running = false; if (this.bus0) this.bus0.gain.setTargetAtTime(0, c.currentTime, 0.15); } return; }
+    if (!this.bus0 || this.bus0.context !== c) { this.bus0 = this.bus(c, SFX.out); this.running = false; }
+    if (!this.running) { this.running = true; this.slot = 0; this.nextT = c.currentTime + 0.15; }
+    this.bus0.gain.setTargetAtTime(this.vol * 0.7, c.currentTime, 0.1);
+    while (this.nextT < c.currentTime + 0.3) { this.play(c, this.bus0, this.slot, this.nextT); this.slot = (this.slot + 1) % this.N; this.nextT += this.SLOT; }
+  },
+  setVol(v) {
+    this.vol = clamp(v, 0, 1); try { localStorage.setItem('tlp_music', String(this.vol)); } catch (e) { /* sem armazenamento */ }
+    for (const s of document.querySelectorAll('.mus-slider')) s.value = Math.round(this.vol * 100);
+  },
+};
 // v1.18: efeitos gerados no ElevenLabs (8 sons x 2 variacoes de 3 s), recortados e empacotados por tools/arte/sfx_elevenlabs_pack.py em assets/sfx/sfx.mp3; categoria -> lista de [inicio, duracao] em segundos. Sem o arquivo (ou file://) o jogo usa a sintese antiga.
 const SFX_ATLAS = {"martelada":[[0.0,0.21],[0.33,0.21],[0.66,0.21],[0.99,0.21],[1.32,0.21],[1.65,0.21],[1.98,0.21],[2.31,0.21],[2.64,0.21],[2.97,0.21],[3.3,0.21],[3.63,0.21],[3.96,0.21],[4.29,0.21]],"passos":[[4.62,0.2],[4.94,0.2],[5.26,0.2],[5.58,0.2],[5.9,0.2],[6.22,0.2],[6.54,0.2]],"armazem":[[6.86,0.96],[7.94,0.82]],"sapo":[[8.88,0.65],[9.65,0.63],[10.4,1.33],[11.85,0.3]],"peixe":[[12.27,1.15],[13.54,1.3]],"passarinho":[[14.96,1.98],[17.06,0.77],[17.95,1.67]],"abelha":[[19.74,2.45],[22.31,1.33]],"carrinho":[[23.76,1.45],[25.33,1.15]]};
 const SFX = {
@@ -5689,7 +5766,9 @@ const Cursor = {
 function boot() {
   showVersion();
   document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('vol-slider')) SFX.setVol(e.target.value / 100); });
-  SFX.setVol(SFX.vol);   // poe o valor salvo nos controles de volume
+  document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('mus-slider')) MUS.setVol(e.target.value / 100); });
+  SFX.setVol(SFX.vol); MUS.setVol(MUS.vol);   // poe o valor salvo nos controles de volume
+  setInterval(() => MUS.tick(), 50);   // musica em loop (so toca no jogo, nao no menu inicial)
   buildIcons();
   R.init(); UI.init(); Input.init(); Cursor.init();
   const qs = new URLSearchParams(location.search);
