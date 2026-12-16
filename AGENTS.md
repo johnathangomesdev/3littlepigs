@@ -77,6 +77,7 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 
 ## 7. Histórico (o que mudou e como)
 
+- **v1.10:** `jogar.html` = cópia do `index.html` sem `#dev-btn`/`#dev-panel`/dica F2 e com `window.NO_DEV = true` antes do `game.js`; `DEV.act` sai cedo e `boot()` ignora `?autotest/bottest/wolftest` quando `NO_DEV`. **Ao mudar o `index.html` (HUD/telas), repita a mudança no `jogar.html`.**
 - **v1.09:** `wallShadow`/`WALL_SH`: cerca e portão não usam a silhueta do sprite na sombra; varrem a área do chão (+ braços pela `fenceMask`) na direção do sol, numa camada só, então emenda entre blocos.
 - **v1.08:** armazém de pedra = 3x2 (3 de largura, 2 de altura, pedido do usuário; o 4x3 da v1.07 estava grande). Salve com 4x3 encolhe ao carregar.
 - **v1.07:** `TIER_FP`/`fpOf`: armazém de pedra ocupa 4x3 (colisão, prévia, obra direta e melhoria, que cresce como as casas via `growRect`/`growHouse`; salve antigo cresce ao carregar se couber). Barra de cima: bestas/catapultas = estoque + montadas.

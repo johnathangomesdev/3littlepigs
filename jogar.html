@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Piglets Must Live</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <!-- HUD: canto superior esquerdo (medalhão do porquinho + exército) -->
+  <div id="hud-tl">
+    <i class="rod r1"></i><i class="chain c1"></i><i class="chain c2"></i>
+    <i class="rod r2"></i><i class="chain c3"></i><i class="chain c4"></i>
+    <div id="clock-plank" class="parch"><b id="c-time">07:00</b></div>
+    <button id="medal" data-act="avatar" title="Seu avatar (clique para trocar)"><span id="medal-img"></span></button>
+    <canvas id="sky" width="52" height="52" title="Relógio da vila"></canvas>
+    <div id="date-sign" class="parch"><b>Dia <span id="c-day">1</span></b></div>
+    <div id="avatar-pick" class="parch hidden"><b>Seu avatar</b><div class="avatar-grid"></div></div>
+  </div>
+
+  <!-- HUD: faixa central (vila, recursos, porquinhos/armas e onda) -->
+  <header id="topbar" class="parch">
+    <div class="res" title="Madeira"><img data-icon="wood" alt=""><span id="r-wood">0</span></div>
+    <div class="res" title="Pedra"><img data-icon="stone" alt=""><span id="r-stone">0</span></div>
+    <div class="res" title="Comida"><img data-icon="food" alt=""><span id="r-food">0</span></div>
+    <div class="res" title="Palha"><img data-icon="straw" alt=""><span id="r-straw">0</span></div>
+    <div class="sep"></div>
+    <div class="res" title="Porquinhos vivos"><img data-icon="pig" alt=""><span id="r-pigs">3</span></div>
+    <div class="res" title="Bestas construídas"><img data-icon="xbow" alt=""><span id="r-xbow">1</span></div>
+    <div class="res" title="Catapultas construídas"><img data-icon="cata" alt=""><span id="r-cata">0</span></div>
+    <div class="sep"></div>
+    <div id="wavebox">
+      <div class="wave-n">Onda <b id="w-num">1</b>/<span id="w-total">11</span> <span id="w-state" class="badge day">Pacífico</span></div>
+    </div>
+  </header>
+
+  <!-- HUD: canto superior direito (velocidade, som, menu) -->
+  <div id="speedbox">
+    <button class="rbtn" data-act="speed" data-v="0" title="Pausar (Espaço)"><img data-icon="pause" alt=""></button>
+    <button class="rbtn" data-act="speed" data-v="1" title="Velocidade normal"><img data-icon="play" alt=""></button>
+    <button class="rbtn" data-act="speed" data-v="2" title="Velocidade 2x"><img data-icon="ff" alt=""></button>
+    <button class="rbtn" data-act="speed" data-v="3" title="Velocidade 3x"><img data-icon="fff" alt=""></button>
+    <button class="rbtn" id="btn-sound" data-act="sound" title="Som (M)"><img data-icon="sound" alt=""></button>
+    <button class="rbtn" data-act="menu" title="Configurações (Esc)"><img data-icon="gear" alt=""></button>
+  </div>
+
+  <section id="panel-main" class="panel parch hidden"></section>
+  <section id="panel-select" class="panel parch hidden"></section>
+  <div id="buildbar" class="parch hidden"></div>
+  <!-- HUD: doca de construção (embaixo, no centro) -->
+  <div id="dock"></div>
+  <div id="toasts"></div>
+  <div id="banner"></div>
+
+  <!-- Menu principal: cena dos porquinhos construindo + placas penduradas numa haste de ferro -->
+  <div id="screen-start" class="overlay">
+    <canvas id="menu-bg"></canvas>
+    <h1 id="menu-title"><span>Piglets</span><small>Must Live</small></h1>
+    <nav id="menu-hang">
+      <i class="mrod"></i>
+      <div id="menu-main" class="signs">
+        <div class="mlink"><i></i><i></i></div><button class="msign" data-act="menu-play">Jogar</button>
+        <div class="mlink"><i></i><i></i></div><button class="msign" id="menu-load" data-act="menu-load" disabled title="Ainda não há jogo salvo">Carregar</button>
+        <div class="mlink"><i></i><i></i></div><button class="msign" data-act="menu-config">Configurações</button>
+        <div class="mlink"><i></i><i></i></div><button class="msign" data-act="menu-exit">Sair</button>
+      </div>
+      <div id="menu-modes" class="signs hidden">
+        <div class="mlink"><i></i><i></i></div><button class="msign" id="menu-normal" data-act="play">Novo jogo</button>
+        <div class="mlink"><i></i><i></i></div><button class="msign" data-act="play" data-mode="endless">Modo Infinito</button>
+        <div class="mlink"><i></i><i></i></div><button class="msign" data-act="menu-back">Voltar</button>
+      </div>
+    </nav>
+    <section id="menu-config" class="parch hidden">
+      <h2>Configurações</h2>
+      <div class="btnrow"><button class="btn" id="cfg-sound" data-act="sound">Som: ligado</button><button class="btn" data-act="fullscreen">Tela cheia</button></div>
+      <h3>Seu avatar</h3>
+      <div class="avatar-grid" id="start-avatars"></div>
+      <h3>Cor do cursor</h3>
+      <div class="cur-grid"></div>
+      <label class="cur-label">Outra cor <input type="color" class="cur-free"></label>
+      <h3>Controles</h3>
+      <div class="help">
+        <div><b>WASD / setas</b> mover câmera</div>
+        <div><b>Roda do mouse</b> zoom</div>
+        <div><b>Clique</b> selecionar e mandar ir</div>
+        <div><b>Botão direito</b> arrastar mapa</div>
+        <div><b>Espaço</b> pausar · <b>1-3</b> velocidade</div>
+        <div><b>Enter</b> confirmar · <b>Esc</b> cancelar</div>
+      </div>
+      <div id="changelog"></div>
+      <div class="btnrow"><button class="btn" data-act="menu-back">Voltar</button></div>
+    </section>
+    <section id="menu-bye" class="parch hidden">
+      <h2>Até a próxima!</h2>
+      <p>Obrigado por jogar. Pode fechar esta aba.</p>
+      <div class="btnrow"><button class="btn" data-act="menu-back">Voltar ao menu</button></div>
+    </section>
+  </div>
+
+  <!-- Pausa -->
+  <div id="screen-pause" class="overlay hidden">
+    <div class="card wood small">
+      <div class="title sm">Pausado</div>
+      <div class="col">
+        <button class="btn big" data-act="resume">Continuar</button>
+        <button class="btn big" data-act="restart">Reiniciar</button>
+        <button class="btn big" data-act="tomenu">Tela inicial</button>
+      </div>
+      <h3>Cor do cursor</h3>
+      <div class="cur-grid"></div>
+      <label class="cur-label">Outra cor <input type="color" class="cur-free"></label>
+    </div>
+  </div>
+
+  <!-- Cartas (roguelike) -->
+  <div id="screen-cards" class="overlay hidden">
+    <div class="card wood">
+      <div class="title sm" id="cards-title">Escolha uma carta</div>
+      <div id="cards-row"></div>
+      <p class="muted">Cada carta tem um bônus (verde) e um custo (vermelho) que valem até o fim da partida.</p>
+    </div>
+  </div>
+
+  <!-- Fim de jogo -->
+  <div id="screen-end" class="overlay hidden">
+    <div class="card wood small">
+      <div class="title sm" id="end-title">Vitória!</div>
+      <p id="end-text"></p>
+      <div class="col">
+        <button class="btn big" data-act="restart">Jogar novamente</button>
+        <button class="btn big" data-act="tomenu">Tela inicial</button>
+      </div>
+    </div>
+  </div>
+  <div id="game-version"></div>
+  <pre id="testlog" hidden></pre>
+</div>
+<script>window.NO_DEV = true;</script>
+<script src="game.js"></script>
+</body>
+</html>

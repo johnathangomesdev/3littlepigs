@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.09 · 14/12/2026';
+const GAME_VERSION = 'v1.10 · 16/12/2026';
 const CHANGELOG = [
+  { v: 'v1.10', d: '16/12/2026', items: [
+    'Nova página jogar.html: o mesmo jogo, sem o modo DEV (para outras pessoas jogarem)',
+  ] },
   { v: 'v1.09', d: '14/12/2026', items: [
     'A sombra do muro agora é contínua entre os trechos, inclusive nos cantos e portões',
   ] },
@@ -4913,6 +4916,7 @@ const DEV = {
     UI.el('dev-from').onchange = e => { this.from = e.target.value; };
   },
   act(a) {
+    if (window.NO_DEV) return; // jogar.html: sem modo DEV
     if (a === 'dev') { this.open = !this.open; if (!this.open) this.clickSpawn = false; }
     else if (!G.started) return;
     else if (a === 'dev-spawn') this.spawn();
@@ -5518,9 +5522,9 @@ function boot() {
   if (qs.has('seed')) Game.fixedSeed = +qs.get('seed') || 1;
   Game.newGame();
   UI.showScreen('start');
-  if (qs.has('autotest')) return runAutotest(+qs.get('autotest') || 1500, qs.has('shot'));
-  if (qs.has('bottest')) return runBotTest((qs.get('bottest') || '1,2,3').split(',').map(Number));
-  if (qs.has('wolftest')) return runWolfTest();
+  if (window.NO_DEV) { /* jogar.html: sem testes/robô */ } else if (qs.has('autotest')) return runAutotest(+qs.get('autotest') || 1500, qs.has('shot'));
+  else if (qs.has('bottest')) return runBotTest((qs.get('bottest') || '1,2,3').split(',').map(Number));
+  else if (qs.has('wolftest')) return runWolfTest();
   let last = performance.now();
   function frame(now) {
     const rdt = Math.min(0.1, (now - last) / 1000); last = now;
