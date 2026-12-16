@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.23 · 16/12/2026';
+const GAME_VERSION = 'v1.24 · 16/12/2026';
 const CHANGELOG = [
+  { v: 'v1.24', d: '16/12/2026', items: [
+    'Música mais longa e variada (90 s): arpejo contínuo de cordas dedilhadas, harpa e flauta pastoral com apojaturas e crescendos; segue lenta, calma e sem bateria',
+  ] },
   { v: 'v1.23', d: '16/12/2026', items: [
     'Música remixada: ambiente de vila medieval, mais lenta e tranquila, com violão dedilhado, harpa suave e flauta de madeira; sem bateria',
   ] },
@@ -1722,35 +1725,47 @@ function portraitOf(id) {
 }
 
 /* =================================== 4. ÁUDIO ================================== */
-// v1.23: MUSICA ambiente de vila medieval (remix da v1.21): 6/8 a 64 BPM (pulso pontuado), La dorico, 32 compassos = 60 s em loop.
-// Timbres acusticos: violao/alaude dedilhado quente (Karplus-Strong + passa-baixa), harpa suave (aditiva, ressoa), flauta de madeira macia (ataque lento, sopro). Sem bateria. Reverb de sala natural.
-// Melodia em frases de 2-4 compassos com respiro (pausas) que evoluem: motivo -> resposta -> frase mais alta -> variacao -> descida final.
-// Emenda do loop: o compasso 32 e E maior (G# sensivel) e o 1 comeca em La; o agendador nunca reinicia o relogio e a reverb/caudas atravessam a emenda.
+// v1.24: MUSICA ambiente de vila medieval: 6/8 a 64 BPM (pulso pontuado), La dorico, 48 compassos = 90 s em loop. SEM bateria.
+// Cordas acusticas: violao/alaude em arpejo suave continuo (2 padroes que se alternam) + harpa; flauta de madeira pastoral: apojaturas, crescendo nas notas longas, respiros.
+// Forma: A (1-8) motivo, B (9-16) frase mais alta, A' (17-24) variacao, C (25-32) ponte baixa e fluida, D (33-40) oitava acima, E (41-48) descida final.
+// Emenda do loop: o compasso 48 e E maior (G# sensivel, flauta segura 5 colcheias) e o 1 comeca em La; o agendador nunca reinicia o relogio e a reverb/caudas atravessam a emenda.
 const MUS = {
-  SLOT: 60 / 64 / 3, N: 192, vol: (() => { try { const v = parseFloat(localStorage.getItem('tlp_music')); return v >= 0 && v <= 1 ? v : 0.6; } catch (e) { return 0.6; } })(),
-  CH: ['Am', 'Am', 'G', 'G', 'C', 'C', 'Em', 'Em', 'Am', 'Am', 'D', 'D', 'G', 'G', 'Em', 'Em', 'Am', 'Am', 'G', 'G', 'C', 'D', 'Em', 'Em', 'C', 'C', 'D', 'D', 'Em', 'Em', 'E', 'E'],
+  SLOT: 60 / 64 / 3, N: 288, vol: (() => { try { const v = parseFloat(localStorage.getItem('tlp_music')); return v >= 0 && v <= 1 ? v : 0.6; } catch (e) { return 0.6; } })(),
+  CH: ['Am', 'Am', 'G', 'G', 'C', 'C', 'Em', 'Em', 'Am', 'Am', 'D', 'D', 'G', 'G', 'Em', 'Em', 'Am', 'Am', 'G', 'G', 'C', 'D', 'Em', 'Em',
+    'C', 'C', 'G', 'G', 'D', 'D', 'Em', 'Em', 'Am', 'Am', 'G', 'G', 'C', 'C', 'D', 'D', 'C', 'C', 'D', 'D', 'Em', 'Em', 'E', 'E'],
   CHORD: { Am: [57, 3], G: [55, 4], D: [50, 4], Em: [52, 3], C: [48, 4], E: [52, 4] },   // [raiz, intervalo da terca]
-  // melodia: por compasso, [colcheia (0-5), nota MIDI, duracao em colcheias]; compassos sem notas ou com sobra = respiro
+  // melodia: por compasso, [colcheia (0-5), nota MIDI, duracao em colcheias, apojatura opcional (MIDI)]; sobra = respiro
   ML: [
-    [[0, 81, 3], [3, 76, 2]], [[0, 74, 2], [2, 72, 4]], [[0, 74, 3], [3, 71, 2]], [[0, 71, 4]],
-    [[0, 72, 2], [2, 76, 3]], [[0, 79, 4]], [[0, 78, 3], [3, 76, 2]], [[0, 74, 3]],
-    [[0, 81, 3], [3, 79, 2]], [[0, 76, 2], [2, 79, 2], [4, 76, 1]], [[0, 78, 3], [3, 74, 3]], [[0, 78, 2], [2, 81, 4]],
+    // A
+    [[0, 81, 3], [3, 76, 2]], [[0, 74, 2], [2, 72, 4, 74]], [[0, 74, 3], [3, 71, 2]], [[0, 71, 4, 72]],
+    [[0, 72, 2], [2, 76, 3, 74]], [[0, 79, 4]], [[0, 78, 3], [3, 76, 2]], [[0, 74, 3]],
+    // B
+    [[0, 81, 3], [3, 79, 2]], [[0, 76, 2], [2, 79, 2], [4, 76, 1]], [[0, 78, 3], [3, 74, 3]], [[0, 78, 2], [2, 81, 4, 83]],
     [[0, 79, 3], [3, 76, 2]], [[0, 74, 4]], [[0, 76, 2], [2, 79, 2], [4, 76, 2]], [[0, 76, 3]],
+    // A'
     [[0, 76, 2], [2, 79, 1], [3, 76, 2]], [[0, 74, 2], [2, 72, 2], [4, 71, 1]], [[0, 74, 3], [3, 71, 2]], [[0, 67, 2], [2, 71, 2], [4, 74, 2]],
     [[0, 79, 3], [3, 76, 2]], [[0, 78, 3], [3, 74, 2]], [[0, 76, 4]], [[0, 71, 2]],
+    // C: ponte, registro grave, fluida
+    [[0, 72, 2], [2, 74, 2], [4, 76, 2]], [[0, 79, 3], [3, 76, 2, 77]], [[0, 74, 2], [2, 76, 2], [4, 74, 2]], [[0, 71, 4]],
+    [[0, 74, 2], [2, 78, 2], [4, 74, 2]], [[0, 76, 3], [3, 74, 2]], [[0, 76, 2], [2, 74, 2], [4, 71, 2]], [[0, 71, 3]],
+    // D: oitava acima
+    [[0, 81, 3], [3, 79, 2]], [[0, 76, 2], [2, 81, 2], [4, 79, 2]], [[0, 79, 3], [3, 74, 2]], [[0, 79, 2], [2, 83, 4, 81]],
+    [[0, 81, 3], [3, 79, 2]], [[0, 76, 4], [4, 72, 1]], [[0, 78, 3], [3, 81, 2]], [[0, 78, 4]],
+    // E: descida final
     [[0, 72, 3], [3, 76, 2]], [[0, 79, 2], [2, 76, 2], [4, 72, 2]], [[0, 74, 3], [3, 78, 2]], [[0, 81, 3]],
     [[0, 79, 2], [2, 76, 2], [4, 74, 2]], [[0, 71, 4]], [[0, 76, 3], [3, 71, 2]], [[0, 80, 5]],
   ],
   ev: null,
-  build() {   // eventos por colcheia: [tipo, nota, duracao/velocidade]  p = violao, b = baixo dedilhado, h = harpa, l = flauta
+  build() {   // eventos por colcheia: [tipo, nota, duracao/velocidade, apojatura]  p = violao, b = baixo dedilhado, h = harpa, l = flauta
     if (this.ev) return; this.ev = Array.from({ length: this.N }, () => []);
+    const VEL = [1, 0.5, 0.62, 0.8, 0.5, 0.62];
     this.CH.forEach((c, b) => {
-      const [r, t] = this.CHORD[c];
-      for (const [s, n, v] of [[0, r, 1], [2, r + 12 + t, 0.6], [3, r + 12, 0.75], [5, r + 7, 0.55]]) this.ev[b * 6 + s].push(['p', n, v]);   // arpejo com pausas (colcheias 1 e 4 em silencio)
+      const [r, t] = this.CHORD[c], arp = b % 2 ? [r, r + 7, r + 12 + t, r + 19, r + 12 + t, r + 7] : [r, r + 7, r + 12 + t, r + 12, r + 12 + t, r + 7];   // arpejo continuo; compassos impares sobem ate a quinta de cima
+      for (let s = 0; s < 6; s++) this.ev[b * 6 + s].push(['p', arp[s], VEL[s]]);
       this.ev[b * 6].push(['b', r - 12, 1]);
       if (b % 4 === 0) [r + 12, r + 19, r + 24 + t, r + 31].forEach((n, i) => this.ev[b * 6 + i].push(['h', n, 0.8 - i * 0.1]));   // harpa sobe o acorde no comeco de cada frase
       else if (b % 4 === 2) { this.ev[b * 6 + 1].push(['h', r + 24, 0.55]); this.ev[b * 6 + 4].push(['h', r + 24 + t, 0.45]); }   // e responde com duas notas
-      for (const [s, m, d] of this.ML[b]) this.ev[b * 6 + s].push(['l', m, d]);
+      for (const [s, m, d, gr] of this.ML[b]) this.ev[b * 6 + s].push(['l', m, d, gr]);
     });
   },
   nbuf(ctx) { if (!ctx._mn) { const b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; ctx._mn = b; } return ctx._mn; },
@@ -1772,10 +1787,11 @@ const MUS = {
   },
   play(ctx, dest, slot, t) {
     this.build(); const st = dest._str || dest, fl = dest._fl || dest;
-    for (const [k, m, v] of this.ev[slot % this.N]) {
-      if (k === 'p' || k === 'b') { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = this.pluckBuf(ctx, m); g.gain.value = (k === 'p' ? 0.075 : 0.14) * v; s.connect(g); g.connect(st); s.start(t); }
-      else if (k === 'h') this.harp(ctx, dest, t, m, v);
-      else if (k === 'l') this.lead(ctx, fl, t, m, v * this.SLOT);
+    for (const [k, m, v, gr] of this.ev[slot % this.N]) {
+      const j = (Math.random() - 0.5) * 0.024;   // humaniza: +-12 ms
+      if (k === 'p' || k === 'b') { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = this.pluckBuf(ctx, m); g.gain.value = (k === 'p' ? 0.085 : 0.14) * v; s.connect(g); g.connect(st); s.start(t + (k === 'p' ? j : 0)); }
+      else if (k === 'h') this.harp(ctx, dest, t + j, m, v);
+      else if (k === 'l') { if (gr) this.lead(ctx, fl, t - 0.11, gr, 0.11, 0.6); this.lead(ctx, fl, t + Math.max(0, j), m, v * this.SLOT, 1); }
     }
   },
   harp(ctx, dest, t, midi, v) {   // harpa: parciais 1-4 com ataque curto e ressonancia de ~2 s
@@ -1783,15 +1799,17 @@ const MUS = {
     for (const [h, a, tau] of [[1, 1, 1], [2, 0.3, 0.6], [3, 0.1, 0.4], [4, 0.04, 0.3]]) { const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.value = f * h; og.gain.setValueAtTime(a, t); og.gain.exponentialRampToValueAtTime(0.001, t + 2.4 * tau); o.connect(og); og.connect(g); o.start(t); o.stop(t + 2.5); }
     g.connect(dest);
   },
-  lead(ctx, dest, t, midi, dur) {   // flauta de madeira macia: quase senoidal, ataque lento, sopro suave, vibrato discreto que entra depois
-    const f = 440 * Math.pow(2, (midi - 69) / 12), g = ctx.createGain(), end = t + dur * 0.95, lf = ctx.createOscillator(), lg = ctx.createGain();
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.14); g.gain.setValueAtTime(0.16, Math.max(t + 0.15, end - 0.1)); g.gain.linearRampToValueAtTime(0, end + 0.22);
+  lead(ctx, dest, t, midi, dur, vel) {   // flauta de madeira pastoral: quase senoidal, ataque lento, sopro suave, notas longas fazem crescendo e recuam; vel < 1 = apojatura
+    const f = 440 * Math.pow(2, (midi - 69) / 12), g = ctx.createGain(), end = t + dur * 0.95, lf = ctx.createOscillator(), lg = ctx.createGain(), pk = 0.16 * vel, a = Math.min(0.14, dur * 0.4);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(pk, t + a);
+    if (dur > 1.1) { g.gain.linearRampToValueAtTime(pk * 1.25, t + dur * 0.55); g.gain.linearRampToValueAtTime(pk * 0.85, end - 0.1); } else g.gain.setValueAtTime(pk, Math.max(t + a + 0.01, end - 0.1));
+    g.gain.linearRampToValueAtTime(0, end + 0.22);
     lf.frequency.value = 4.8; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.004, t + 0.6); lf.connect(lg);
-    for (const [h, a] of [[1, 1], [2, 0.12], [3, 0.02]]) { const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.value = f * h; og.gain.value = a; lg.connect(o.frequency); o.connect(og); og.connect(g); o.start(t); o.stop(end + 0.25); }
+    for (const [h, am] of [[1, 1], [2, 0.12], [3, 0.02]]) { const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.value = f * h; og.gain.value = am; lg.connect(o.frequency); o.connect(og); og.connect(g); o.start(t); o.stop(end + 0.25); }
     const ns = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), ng = ctx.createGain(); ns.buffer = this.nbuf(ctx); bp.type = 'bandpass'; bp.frequency.value = f * 2; bp.Q.value = 1.5; ng.gain.value = 0.06; ns.connect(bp); bp.connect(ng); ng.connect(g);
-    ns.start(t, Math.random() * 0.5); ns.stop(end + 0.25); lf.start(t); lf.stop(end + 0.25); g.connect(dest);
+    ns.start(Math.max(0, t), Math.random() * 0.5); ns.stop(end + 0.25); lf.start(t); lf.stop(end + 0.25); g.connect(dest);
   },
-  // tempo real: agenda 0,3 s a frente; o relogio (nextT) nunca volta, entao o fim do compasso 32 emenda no 1 sem pausa
+  // tempo real: agenda 0,3 s a frente; o relogio (nextT) nunca volta, entao o fim do compasso 48 emenda no 1 sem pausa
   bus0: null, nextT: 0, slot: 0, running: false,
   tick() {
     const c = SFX.ctx, ok = c && c.state === 'running' && SFX.on && this.vol > 0 && UI.screen !== 'start';
