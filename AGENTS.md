@@ -77,6 +77,7 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 
 ## 7. Histórico (o que mudou e como)
 
+- **v1.11:** `Fauna.flor()` (abelhas/borboletas) agora ignora flores a <20 px (não repete a flor onde já está) e em 30% das escolhas, ou sem flor no raio (abelha 120, borboleta 200), vai para qualquer flor da tela — antes ficavam presas no canteiro mais próximo. Passarinhos: `birds` ganhou `img` por ave; novos `assets/props/bird_red.png` e `bird_yellow.png` = `bird.png` com troca de paleta (corpo azul 75,147,214 / escuro 47,95,158 / bico 245,160,48), pré-carregados na lista de `PROP_IMG`; 4 pássaros no total. **Regra: depois de qualquer mudança, atualizar este AGENTS.md (seção 7) junto com GAME_VERSION/CHANGELOG.**
 - **v1.10:** `jogar.html` = cópia do `index.html` sem `#dev-btn`/`#dev-panel`/dica F2 e com `window.NO_DEV = true` antes do `game.js`; `DEV.act` sai cedo e `boot()` ignora `?autotest/bottest/wolftest` quando `NO_DEV`. **Ao mudar o `index.html` (HUD/telas), repita a mudança no `jogar.html`.**
 - **v1.09:** `wallShadow`/`WALL_SH`: cerca e portão não usam a silhueta do sprite na sombra; varrem a área do chão (+ braços pela `fenceMask`) na direção do sol, numa camada só, então emenda entre blocos.
 - **v1.08:** armazém de pedra = 3x2 (3 de largura, 2 de altura, pedido do usuário; o 4x3 da v1.07 estava grande). Salve com 4x3 encolhe ao carregar.

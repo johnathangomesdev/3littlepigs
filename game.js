@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.10 · 16/12/2026';
+const GAME_VERSION = 'v1.11 · 16/12/2026';
 const CHANGELOG = [
+  { v: 'v1.11', d: '16/12/2026', items: [
+    'Abelhas e borboletas não ficam mais presas num canteiro: de vez em quando voam para flores de outros lugares',
+    'Mais 2 passarinhos: vermelho e amarelo',
+  ] },
   { v: 'v1.10', d: '16/12/2026', items: [
     'Nova página jogar.html: o mesmo jogo, sem o modo DEV (para outras pessoas jogarem)',
   ] },
@@ -754,7 +758,7 @@ function mk(A, ax, ay, outline, flash) { return { cv: A.render(outline === undef
 // Sprites prontos em PNG (assets/props, gerados com o agent-sprite-forge): âncora = centro do pé (última linha antes do contorno).
 // Enquanto a imagem não carrega, propSpr devolve null e o jogo usa o desenho procedural antigo.
 const PROP_IMG = {};
-for (const n of ['tree0', 'tree1', 'tree2', 'tree3', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf', 'butterfly', 'bee', 'frog', 'rabbit', 'bird', 'fish', 'fish_v']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
+for (const n of ['tree0', 'tree1', 'tree2', 'tree3', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf', 'butterfly', 'bee', 'frog', 'rabbit', 'bird', 'bird_red', 'bird_yellow', 'fish', 'fish_v']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
 for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2', 'well',
   'fence_sticks', 'fence_wood', 'fence_stone', 'gate_sticks', 'gate', 'gate_stone', 'farm', 'farm_straw', 'lamp', 'lighthouse']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
 // Lagos: forma sorteada a cada partida e desenhada com o autotile de água (assets/ground/water.png: Wang de cantos,
@@ -2928,7 +2932,7 @@ const Fauna = {
 };
 
 const Ambient = {
-  ponds: null, fish: [], birds: [{ id: 0 }, { id: 1 }], clouds: null,
+  ponds: null, fish: [], birds: [{ id: 0, img: 'bird' }, { id: 1, img: 'bird' }, { id: 2, img: 'bird_red' }, { id: 3, img: 'bird_yellow' }], clouds: null,
   // água COMO DESENHADA (autotile de cantos): um canto é água se os 4 ladrilhos em volta são; a margem passa no meio do quadrado
   water(x, y) {
     const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE), wat = (i, j) => World.inb(i, j) && World.tiles[World.idx(i, j)] === T_WATER;
@@ -3019,8 +3023,10 @@ const Ambient = {
   },
   flor(from, V, raio) {
     const list = (World.flowers || []).filter(([x, y]) => x > V.x0 && x < V.x1 && y > V.y0 && y < V.y1 && !this.ocupado(x, y - 6, y) && !this.sobCopa(x, y));
-    const perto = list.filter(([x, y]) => Math.hypot(x - from.x, y - from.y) < raio);
-    const src = perto.length ? perto : list;
+    // 30% das vezes (e sempre que nao ha flor por perto) vai para qualquer flor da tela; antes ficava preso no canteiro mais proximo. Nunca repete a flor onde ja esta.
+    const longe = list.filter(([x, y]) => Math.hypot(x - from.x, y - from.y) > 20);
+    const perto = longe.filter(([x, y]) => Math.hypot(x - from.x, y - from.y) < raio);
+    const src = perto.length && Math.random() > 0.3 ? perto : longe.length ? longe : list;
     return src.length ? src[Math.floor(Math.random() * src.length)] : null;
   },
   drawBugs(g, dt, V, dia) {
@@ -3138,7 +3144,7 @@ const Ambient = {
     if (b.x < V.x0 - 700 || b.x > V.x1 + 700 || b.y < V.y0 - 600 || b.y > V.y1 + 600) { b.x = undefined; b.to = null; return; }   // ficou longe da câmera: reaparece por perto
     g.globalAlpha = dia;
     if (b.to) { g.fillStyle = 'rgba(10,30,20,.25)'; g.fillRect(Math.round(b.x) - 6, Math.round(b.gy) - 2, 12, 3); }
-    this.frame(g, 'bird', b.to ? [4, 5, 6, 5][Math.floor(this.t / 0.09 + b.id) % 4] : this.birdIdle(this.t + b.id * 0.7), 8, 8, b.x, b.y + 2, b.d);
+    this.frame(g, b.img || 'bird', b.to ? [4, 5, 6, 5][Math.floor(this.t / 0.09 + b.id) % 4] : this.birdIdle(this.t + b.id * 0.7), 8, 8, b.x, b.y + 2, b.d);
     g.globalAlpha = 1;
   },
   t: 0,
