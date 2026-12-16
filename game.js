@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.24 · 16/12/2026';
+const GAME_VERSION = 'v1.25 · 16/12/2026';
 const CHANGELOG = [
+  { v: 'v1.25', d: '16/12/2026', items: [
+    'Música de combate: quando lobos atacam a vila, a trilha muda para uma versão sombria e urgente (tambores de guerra, cordas em staccato, metais e sopros) e volta à calma depois',
+  ] },
   { v: 'v1.24', d: '16/12/2026', items: [
     'Música mais longa e variada (90 s): arpejo contínuo de cordas dedilhadas, harpa e flauta pastoral com apojaturas e crescendos; segue lenta, calma e sem bateria',
   ] },
@@ -1769,11 +1772,11 @@ const MUS = {
     });
   },
   nbuf(ctx) { if (!ctx._mn) { const b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; ctx._mn = b; } return ctx._mn; },
-  bus(ctx, dest) {   // entrada unica -> seco + reverb de sala (reflexoes iniciais + cauda de 2,4 s que perde o agudo primeiro)
+  bus(ctx, dest, wetAmt = 0.42) {   // entrada unica -> seco + reverb de sala (reflexoes iniciais + cauda de 2,4 s que perde o agudo primeiro)
     const sr = ctx.sampleRate, inp = ctx.createGain(), dry = ctx.createGain(), wet = ctx.createGain(), cv = ctx.createConvolver(), n = Math.floor(sr * 2.4), ir = ctx.createBuffer(1, n, sr), d = ir.getChannelData(0);
     let y = 0; for (let i = 0; i < n; i++) { const t = i / sr; y += (0.6 - 0.52 * Math.min(1, t / 1.6)) * ((Math.random() * 2 - 1) - y); d[i] = y * Math.exp(-t / 0.7) * Math.min(1, t / 0.02); }
     for (const [tt, a] of [[0.011, 0.5], [0.017, -0.4], [0.026, 0.35], [0.038, -0.3], [0.047, 0.25]]) d[Math.floor(tt * sr)] += a;
-    cv.buffer = ir; dry.gain.value = 0.8; wet.gain.value = 0.42; inp.connect(dry); dry.connect(dest); inp.connect(cv); cv.connect(wet); wet.connect(dest);
+    cv.buffer = ir; dry.gain.value = 0.8; wet.gain.value = wetAmt; inp.connect(dry); dry.connect(dest); inp.connect(cv); cv.connect(wet); wet.connect(dest);
     const lp = ctx.createBiquadFilter(), lf = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1700; lp.connect(inp); lf.type = 'lowpass'; lf.frequency.value = 2600; lf.connect(inp);
     inp._str = lp; inp._fl = lf; return inp;   // _str: cordas (calor), _fl: flauta
   },
@@ -1811,19 +1814,106 @@ const MUS = {
   },
   // tempo real: agenda 0,3 s a frente; o relogio (nextT) nunca volta, entao o fim do compasso 48 emenda no 1 sem pausa
   bus0: null, nextT: 0, slot: 0, running: false,
-  tick() {
-    const c = SFX.ctx, ok = c && c.state === 'running' && SFX.on && this.vol > 0 && UI.screen !== 'start';
-    if (!ok) { if (this.running) { this.running = false; if (this.bus0) this.bus0.gain.setTargetAtTime(0, c.currentTime, 0.15); } return; }
-    if (!this.bus0 || this.bus0.context !== c) { this.bus0 = this.bus(c, SFX.out); this.running = false; }
+  K: 0.7, wet: 0.42, hold: 0,
+  // liga/desliga esta faixa com fade (calma e combate alternam); ao ligar, comeca do compasso 1
+  run(c, on) {
+    if (!on) { if (this.running) { this.running = false; if (this.bus0 && c) this.bus0.gain.setTargetAtTime(0, c.currentTime, 0.5); } return; }
+    if (!this.bus0 || this.bus0.context !== c) { this.bus0 = this.bus(c, SFX.out, this.wet); this.bus0.gain.value = 0; this.running = false; }
     if (!this.running) { this.running = true; this.slot = 0; this.nextT = c.currentTime + 0.15; }
-    this.bus0.gain.setTargetAtTime(this.vol * 0.7, c.currentTime, 0.1);
+    this.bus0.gain.setTargetAtTime(MUS.vol * this.K, c.currentTime, 0.5);
     while (this.nextT < c.currentTime + 0.3) { this.play(c, this.bus0, this.slot, this.nextT); this.slot = (this.slot + 1) % this.N; this.nextT += this.SLOT; }
   },
-  setVol(v) {
+  tick() {   // chamado a cada 50 ms: combate enquanto houver lobo vivo (+5 s), senao a trilha calma
+    const c = SFX.ctx, ok = c && c.state === 'running' && SFX.on && this.vol > 0 && UI.screen !== 'start';
+    if (!ok) { MUS.run(c, false); MUSB.run(c, false); return; }
+    if (Waves.alive() > 0) MUS.hold = 5; else MUS.hold = Math.max(0, MUS.hold - 0.05);
+    const bat = MUS.hold > 0; MUS.run(c, !bat); MUSB.run(c, bat);
+  },  setVol(v) {
     this.vol = clamp(v, 0, 1); try { localStorage.setItem('tlp_music', String(this.vol)); } catch (e) { /* sem armazenamento */ }
     for (const s of document.querySelectorAll('.mus-slider')) s.value = Math.round(this.vol * 100);
   },
 };
+// v1.25: MUSICA DE COMBATE (a vila e atacada): remix da trilha da vila — o motivo A5-E5-D5-C5-B4 (compassos 1-4 da vila) volta reconhecivel, agora em La menor sombrio.
+// 120 BPM (pulso pontuado, 6/8, 32 compassos = 32 s em loop), sem cordas calmas/harpa: percussao de guerra (tambores graves + tons tribais), cordas em spiccato (ostinato),
+// metais graves (swell) e sopros dramaticos (flauta forte + palheta). Compasso 8, 16, 24 e 32 trazem virada de tambores; o 32 (E maior, G# sensivel) volta ao 1 (Am).
+// Herda de MUS (bus, nbuf, estado de loop) — por isso declara os proprios bus0/nextT/slot/running/ev. Alterna com a calma em MUS.tick (lobos vivos => combate; +5 s de sobra).
+const MUSB = Object.assign(Object.create(MUS), {
+  SLOT: 60 / 120 / 3, N: 192, K: 0.75, wet: 0.28, bus0: null, nextT: 0, slot: 0, running: false, ev: null,
+  CH: ['Am', 'Am', 'F', 'F', 'Dm', 'Dm', 'E', 'E', 'Am', 'Am', 'G', 'G', 'F', 'F', 'E', 'E', 'Dm', 'Dm', 'Am', 'Am', 'F', 'F', 'E', 'E', 'Am', 'F', 'G', 'Am', 'Dm', 'F', 'E', 'E'],
+  CHORD: { Am: [57, 3], F: [53, 4], G: [55, 4], Dm: [50, 3], E: [52, 4] },
+  ML: [
+    [[0, 81, 3], [3, 76, 2], [5, 74, 1]], [[0, 72, 3], [3, 71, 2], [5, 72, 1]], [[0, 77, 3], [3, 74, 2], [5, 72, 1]], [[0, 72, 2], [2, 69, 4]],
+    [[0, 74, 3], [3, 77, 2], [5, 74, 1]], [[0, 81, 3], [3, 77, 3]], [[0, 76, 2], [2, 80, 2], [4, 83, 2]], [[0, 81, 5]],
+    [[0, 84, 3], [3, 81, 2], [5, 79, 1]], [[0, 76, 2], [2, 79, 2], [4, 81, 2]], [[0, 83, 3], [3, 79, 3]], [[0, 74, 2], [2, 79, 2], [4, 83, 2]],
+    [[0, 84, 3], [3, 81, 2], [5, 77, 1]], [[0, 77, 3], [3, 81, 3]], [[0, 80, 2], [2, 83, 2], [4, 80, 2]], [[0, 76, 5]],
+    [[0, 81, 3], [3, 77, 2], [5, 74, 1]], [[0, 72, 3], [3, 74, 3]], [[0, 81, 3], [3, 76, 2], [5, 74, 1]], [[0, 72, 3], [3, 71, 2], [5, 72, 1]],
+    [[0, 77, 2], [2, 81, 2], [4, 84, 2]], [[0, 84, 4], [4, 81, 2]], [[0, 83, 2], [2, 80, 2], [4, 76, 2]], [[0, 80, 5]],
+    [[0, 81, 3], [3, 76, 2], [5, 74, 1]], [[0, 77, 3], [3, 74, 2], [5, 72, 1]], [[0, 79, 3], [3, 74, 2], [5, 71, 1]], [[0, 72, 3], [3, 76, 3]],
+    [[0, 74, 2], [2, 77, 2], [4, 81, 2]], [[0, 84, 3], [3, 81, 3]], [[0, 83, 2], [2, 80, 2], [4, 83, 2]], [[0, 80, 5]],
+  ],
+  build() {   // [tipo, nota/freq, velocidade, duracao em colcheias]  d = tambor, k = estalo, sp = spiccato, br = metal, w = flauta, rd = palheta
+    if (this.ev) return; this.ev = Array.from({ length: this.N }, () => []);
+    const DR = [[95, 1], [120, 0.3], [175, 0.55], [95, 0.9], [120, 0.3], [190, 0.6]], FILL = [230, 210, 190, 170, 150, 130], SV = [1, 0.5, 0.65, 0.9, 0.5, 0.65];
+    this.CH.forEach((c, b) => {
+      const [r] = this.CHORD[c], fill = b % 8 === 7, intense = (b >= 8 && b < 16) || b >= 24, e = s => this.ev[b * 6 + s];
+      for (let s = 0; s < 6; s++) {
+        if (fill) e(s).push(['d', FILL[s], 0.5 + s * 0.1]); else e(s).push(['d', DR[s][0], DR[s][1]]);
+        if (b % 2 && (s === 1 || s === 4)) e(s).push(['k', 0, 0.3]);
+        e(s).push(['sp', [r, r + 7, r + 12, r, r + 7, r + 12][s], SV[s]]);
+      }
+      e(0).push(['br', r - 12, fill ? 1 : 0.8, 5]); if (!fill && b % 2 === 0) e(3).push(['br', r - 5, 0.55, 1]);
+      for (const [s, m, d] of this.ML[b]) { e(s).push(['w', m, 1, d]); if (intense) e(s).push(['rd', m - 12, 0.6, d]); }
+    });
+  },
+  play(ctx, dest, slot, t) {
+    this.build();
+    for (const [k, m, v, d] of this.ev[slot % this.N]) {
+      const j = (Math.random() - 0.5) * 0.012;
+      if (k === 'd') this.drum(ctx, dest, t + j, m, v);
+      else if (k === 'k') this.clack(ctx, dest, t + j, v);
+      else if (k === 'sp') this.spic(ctx, dest, t + j, m, v);
+      else if (k === 'br') this.brass(ctx, dest, t, m, d * this.SLOT, v);
+      else if (k === 'w') this.wind(ctx, dest, t, m, d * this.SLOT, v);
+      else if (k === 'rd') this.reed(ctx, dest, t, m, d * this.SLOT, v);
+    }
+  },
+  drum(ctx, dest, t, f0, v) {   // tambor de guerra: seno que cai de pitch + baque de pele (ruido passa-baixa)
+    const o = ctx.createOscillator(), g = ctx.createGain(), dur = f0 < 130 ? 0.4 : 0.22;
+    o.frequency.setValueAtTime(f0 * 1.6, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.55, t + 0.12); g.gain.setValueAtTime(0.5 * v, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.02);
+    const ns = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), ng = ctx.createGain(); ns.buffer = this.nbuf(ctx); lp.type = 'lowpass'; lp.frequency.value = f0 < 130 ? 500 : 1400;
+    ng.gain.setValueAtTime(0.3 * v, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.06); ns.connect(lp); lp.connect(ng); ng.connect(dest); ns.start(t, Math.random() * 0.5); ns.stop(t + 0.08);
+  },
+  clack(ctx, dest, t, v) {   // osso/madeira tribal: estalo curto de ruido passa-faixa
+    const ns = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); ns.buffer = this.nbuf(ctx); bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 3;
+    g.gain.setValueAtTime(0.35 * v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05); ns.connect(bp); bp.connect(g); g.connect(dest); ns.start(t, Math.random() * 0.5); ns.stop(t + 0.07);
+  },
+  spic(ctx, dest, t, midi, v) {   // cordas em spiccato: 2 serras desafinadas, ataque seco, decaimento curto
+    const f = 440 * Math.pow(2, (midi - 69) / 12), g = ctx.createGain(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200; lp.Q.value = 1;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.07 * v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    for (const dt of [-6, 6]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = dt; o.connect(lp); o.start(t); o.stop(t + 0.14); }
+    lp.connect(g); g.connect(dest);
+  },
+  brass(ctx, dest, t, midi, dur, v) {   // metais graves: 2 serras + sub quadrada, filtro que abre no ataque (swell)
+    const f = 440 * Math.pow(2, (midi - 69) / 12), g = ctx.createGain(), lp = ctx.createBiquadFilter(), end = t + dur * 0.97; lp.type = 'lowpass'; lp.Q.value = 2;
+    lp.frequency.setValueAtTime(320, t); lp.frequency.linearRampToValueAtTime(1300, t + 0.18); lp.frequency.linearRampToValueAtTime(650, end);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.11 * v, t + 0.09); g.gain.setValueAtTime(0.11 * v, Math.max(t + 0.1, end - 0.05)); g.gain.linearRampToValueAtTime(0, end + 0.12);
+    for (const [ty, dt, a] of [['sawtooth', -7, 1], ['sawtooth', 7, 1], ['square', 0, 0.5]]) { const o = ctx.createOscillator(), og = ctx.createGain(); o.type = ty; o.frequency.value = f; o.detune.value = dt; og.gain.value = a; o.connect(og); og.connect(lp); o.start(t); o.stop(end + 0.15); }
+    lp.connect(g); g.connect(dest);
+  },
+  wind(ctx, dest, t, midi, dur, v) {   // flauta dramatica: harmonicos fortes (sobressoprada), ataque rapido, vibrato largo, sopro audivel
+    const f = 440 * Math.pow(2, (midi - 69) / 12), g = ctx.createGain(), end = t + dur * 0.92, lf = ctx.createOscillator(), lg = ctx.createGain();
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.15 * v, t + 0.04); g.gain.setValueAtTime(0.15 * v, Math.max(t + 0.05, end - 0.06)); g.gain.linearRampToValueAtTime(0, end + 0.08);
+    lf.frequency.value = 5.8; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.007, t + 0.2); lf.connect(lg);
+    for (const [h, a] of [[1, 1], [2, 0.5], [3, 0.22], [4, 0.08]]) { const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.value = f * h; og.gain.value = a; lg.connect(o.frequency); o.connect(og); og.connect(g); o.start(t); o.stop(end + 0.1); }
+    const ns = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), ng = ctx.createGain(); ns.buffer = this.nbuf(ctx); bp.type = 'bandpass'; bp.frequency.value = f * 2; bp.Q.value = 1.2; ng.gain.value = 0.1; ns.connect(bp); bp.connect(ng); ng.connect(g);
+    ns.start(t, Math.random() * 0.5); ns.stop(end + 0.1); lf.start(t); lf.stop(end + 0.1); g.connect(dest);
+  },
+  reed(ctx, dest, t, midi, dur, v) {   // palheta grave (tipo charamela/gaita) uma oitava abaixo da melodia
+    const f = 440 * Math.pow(2, (midi - 69) / 12), o = ctx.createOscillator(), bp = ctx.createBiquadFilter(), g = ctx.createGain(), end = t + dur * 0.92; o.type = 'sawtooth'; o.frequency.value = f;
+    bp.type = 'bandpass'; bp.frequency.value = Math.min(2400, f * 3); bp.Q.value = 2.5; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.1 * v, t + 0.05); g.gain.setValueAtTime(0.1 * v, Math.max(t + 0.06, end - 0.05)); g.gain.linearRampToValueAtTime(0, end + 0.08);
+    o.connect(bp); bp.connect(g); g.connect(dest); o.start(t); o.stop(end + 0.1);
+  },
+});
 // v1.18: efeitos gerados no ElevenLabs (8 sons x 2 variacoes de 3 s), recortados e empacotados por tools/arte/sfx_elevenlabs_pack.py em assets/sfx/sfx.mp3; categoria -> lista de [inicio, duracao] em segundos. Sem o arquivo (ou file://) o jogo usa a sintese antiga.
 const SFX_ATLAS = {"martelada":[[0.0,0.21],[0.33,0.21],[0.66,0.21],[0.99,0.21],[1.32,0.21],[1.65,0.21],[1.98,0.21],[2.31,0.21],[2.64,0.21],[2.97,0.21],[3.3,0.21],[3.63,0.21],[3.96,0.21],[4.29,0.21]],"passos":[[4.62,0.2],[4.94,0.2],[5.26,0.2],[5.58,0.2],[5.9,0.2],[6.22,0.2],[6.54,0.2]],"armazem":[[6.86,0.96],[7.94,0.82]],"sapo":[[8.88,0.65],[9.65,0.63],[10.4,1.33],[11.85,0.3]],"peixe":[[12.27,1.15],[13.54,1.3]],"passarinho":[[14.96,1.98],[17.06,0.77],[17.95,1.67]],"abelha":[[19.74,2.45],[22.31,1.33]],"carrinho":[[23.76,1.45],[25.33,1.15]]};
 const SFX = {
