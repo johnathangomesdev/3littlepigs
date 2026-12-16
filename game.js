@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.12 · 16/12/2026';
+const GAME_VERSION = 'v1.13 · 16/12/2026';
 const CHANGELOG = [
+  { v: 'v1.13', d: '16/12/2026', items: [
+    'Indicadores em pixel art: gota de água (horta seca), estrela (prioridade) e exclamação (colheita pronta)',
+  ] },
   { v: 'v1.12', d: '16/12/2026', items: [
     'Borboletas, abelhas, passarinhos e sapos agora respeitam a profundidade (y): ficam atrás de pedras, árvores e construções que estão mais à frente',
   ] },
@@ -761,7 +764,7 @@ function mk(A, ax, ay, outline, flash) { return { cv: A.render(outline === undef
 // Sprites prontos em PNG (assets/props, gerados com o agent-sprite-forge): âncora = centro do pé (última linha antes do contorno).
 // Enquanto a imagem não carrega, propSpr devolve null e o jogo usa o desenho procedural antigo.
 const PROP_IMG = {};
-for (const n of ['tree0', 'tree1', 'tree2', 'tree3', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf', 'butterfly', 'bee', 'frog', 'rabbit', 'bird', 'bird_red', 'bird_yellow', 'fish', 'fish_v']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
+for (const n of ['tree0', 'tree1', 'tree2', 'tree3', 'rock0', 'rock1', 'rock2', 'rock0s', 'rock1s', 'rock2s', 'sheaf', 'butterfly', 'bee', 'frog', 'rabbit', 'bird', 'bird_red', 'bird_yellow', 'ind_drop', 'ind_star', 'ind_bang', 'fish', 'fish_v']) { const im = new Image(); im.src = 'assets/props/' + n + '.png'; PROP_IMG[n] = im; }
 for (const n of ['house_straw', 'house_wood', 'house_brick', 'tower0', 'tower1', 'tower2', 'storage0', 'storage1', 'storage2', 'well',
   'fence_sticks', 'fence_wood', 'fence_stone', 'gate_sticks', 'gate', 'gate_stone', 'farm', 'farm_straw', 'lamp', 'lighthouse']) { const im = new Image(); im.src = 'assets/buildings/' + n + '.png'; PROP_IMG[n] = im; }
 // Lagos: forma sorteada a cada partida e desenhada com o autotile de água (assets/ground/water.png: Wang de cantos,
@@ -4169,7 +4172,8 @@ const R = {
     g.restore(); g.globalAlpha = 1;
   },
   bubble(x, y, txt, col) {
-    const g = this.g, bob = Math.sin(this.t * 4) * 2; g.fillStyle = '#24151c'; g.fillRect(x - 8, y - 16 + bob, 16, 14); g.fillStyle = col; g.fillRect(x - 6, y - 14 + bob, 12, 10);
+    const g = this.g, bob = Math.sin(this.t * 4) * 2, ic = { '\u{1F4A7}': 'ind_drop', '!': 'ind_bang', '\u2605': 'ind_star' }[txt];
+    if (ic && imgReady(ic)) { const im = PROP_IMG[ic], s = 2; g.drawImage(im, Math.round(x - im.naturalWidth * s / 2), Math.round(y - 2 + bob - im.naturalHeight * s), im.naturalWidth * s, im.naturalHeight * s); return; }   // v1.13: pixel art (assets/props/ind_*.png); o desenho abaixo e so reserva g.fillStyle = '#24151c'; g.fillRect(x - 8, y - 16 + bob, 16, 14); g.fillStyle = col; g.fillRect(x - 6, y - 14 + bob, 12, 10);
     g.font = '14px "Jersey 15"'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(txt === '💧' ? '~' : txt, x, y - 6 + bob); g.fillStyle = '#fff'; g.fillText(txt === '💧' ? '~' : txt, x, y - 6 + bob); g.textAlign = 'start';
   },
   houseSprite(b) { const dl = b.complete ? b.dmgLvl : 0; return b.ruined ? sprite('ruins' + b.style, () => mk(artRuins(b.style), 24, 30)) : (bldSpr('house_' + b.style, dl) || sprite(`house|${b.style}|${dl}`, () => mk(artHouse(b.style, dl), 24, 60))); },
