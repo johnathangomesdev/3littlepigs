@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.11 · 16/12/2026';
+const GAME_VERSION = 'v1.12 · 16/12/2026';
 const CHANGELOG = [
+  { v: 'v1.12', d: '16/12/2026', items: [
+    'Borboletas, abelhas, passarinhos e sapos agora respeitam a profundidade (y): ficam atrás de pedras, árvores e construções que estão mais à frente',
+  ] },
   { v: 'v1.11', d: '16/12/2026', items: [
     'Abelhas e borboletas não ficam mais presas num canteiro: de vez em quando voam para flores de outros lugares',
     'Mais 2 passarinhos: vermelho e amarelo',
@@ -2978,6 +2981,14 @@ const Ambient = {
     for (const [x, y, r] of [[18, 20, 14], [32, 15, 15], [46, 21, 13], [26, 24, 11], [40, 25, 10]]) for (let j = -r; j <= r; j++) { const w = Math.floor(Math.sqrt(r * r - j * j)); if (y + Math.round(j * 0.7) < 36) g.fillRect(x - w, y + Math.round(j * 0.7), w * 2, 1); }
     return c;
   },
+  q: [],   // bichos do quadro, desenhados pela fila de profundidade do render
+  critters(g, dt, V, dia) {
+    this.q.length = 0;
+    this.drawFrogs(g, dt);
+    if (dia <= 0) return;   // (drawSky zera aves e insetos de noite)
+    for (const b of this.birds) this.bird(g, dt, b, V, dia);
+    this.drawBugs(g, dt, V, dia);
+  },
   drawSky(g, dt, V, dia) {
     if (dia <= 0) { for (const b of [...this.birds, ...this.bugs]) { b.sumido = true; b.x = undefined; b.to = null; } return; }
     const c = this.clouds || (this.clouds = this.cloudSprite()), passo = 500, vento = this.t * 17;
@@ -2989,8 +3000,6 @@ const Ambient = {
       g.drawImage(c, Math.round(x), Math.round(y), 64 * s, 36 * s);
     }
     g.globalAlpha = 1;
-    for (const b of this.birds) this.bird(g, dt, b, V, dia);
-    this.drawBugs(g, dt, V, dia);
     this.piar(dt, V);
   },
   // canto: quando há um pássaro no meio da tela, com zoom de perto
@@ -3056,9 +3065,8 @@ const Ambient = {
         }
       } else { b.wait -= dt; if (b.wait <= 0) b.to = this.flor(b, V, bee ? 120 : 200); }
       const voa = !!b.to, bate = Math.floor(this.t * (bee ? 22 : voa ? 9 : 2.5) + i) % (bee ? 2 : 4);
-      g.globalAlpha = dia;
-      this.frame(g, b.img, bee ? bate : b.base + [0, 1, 2, 1][bate], 8, 8, b.x, b.y + (voa ? Math.sin(this.t * 10 + i) * 2 : 3), bee ? b.d : 1);
-      g.globalAlpha = 1;
+      const x = b.x, y = b.y + (voa ? Math.sin(this.t * 10 + i) * 2 : 3), fr = bee ? bate : b.base + [0, 1, 2, 1][bate], d = bee ? b.d : 1, img = b.img;
+      this.q.push({ y: b.y + 8.5, draw: () => { g.globalAlpha = dia; this.frame(g, img, fr, 8, 8, x, y, d); g.globalAlpha = 1; } });   // y do chao (voa 8 px acima da flor)
     }
   },
   // sapos: ficam na margem, coaxam e de vez em quando pulam para outro ponto dela
@@ -3080,7 +3088,7 @@ const Ambient = {
       if (f.j >= 0) {
         f.j += dt / 0.4; const k = Math.min(1, f.j);
         const x = lerp(f.from[0], f.to[0], k), y = lerp(f.from[1], f.to[1], k) - Math.sin(k * Math.PI) * 14;
-        this.frame(g, 'frog', 2, 8, 8, x, y, f.d);
+        const d = f.d; this.q.push({ y: lerp(f.from[1], f.to[1], k) + 0.5, draw: () => this.frame(g, 'frog', 2, 8, 8, x, y, d) });
         if (k >= 1) { f.j = -1; [f.x, f.y] = f.to; f.wait = rnd(3, 9); }
         continue;
       }
@@ -3090,7 +3098,8 @@ const Ambient = {
         if (perto.length) { f.from = [f.x, f.y]; f.to = perto[Math.floor(Math.random() * perto.length)]; f.d = f.to[0] < f.x ? -1 : 1; f.j = 0; }
         else f.wait = 3;
       }
-      this.frame(g, 'frog', f.wait % 2.6 < 0.7 && Math.floor(this.t * 6) % 2 ? 1 : 0, 8, 8, f.x, f.y, f.d);
+      const fx = f.x, fy = f.y, fd = f.d, fr = f.wait % 2.6 < 0.7 && Math.floor(this.t * 6) % 2 ? 1 : 0;
+      this.q.push({ y: fy + 0.5, draw: () => this.frame(g, 'frog', fr, 8, 8, fx, fy, fd) });
     }
   },
   // quadro i (w×h de arte) da tira de um bicho, apoiado em (x, y) e virado para d
@@ -3142,10 +3151,13 @@ const Ambient = {
       }
     }
     if (b.x < V.x0 - 700 || b.x > V.x1 + 700 || b.y < V.y0 - 600 || b.y > V.y1 + 600) { b.x = undefined; b.to = null; return; }   // ficou longe da câmera: reaparece por perto
-    g.globalAlpha = dia;
-    if (b.to) { g.fillStyle = 'rgba(10,30,20,.25)'; g.fillRect(Math.round(b.x) - 6, Math.round(b.gy) - 2, 12, 3); }
-    this.frame(g, b.img || 'bird', b.to ? [4, 5, 6, 5][Math.floor(this.t / 0.09 + b.id) % 4] : this.birdIdle(this.t + b.id * 0.7), 8, 8, b.x, b.y + 2, b.d);
-    g.globalAlpha = 1;
+    const x = b.x, y = b.y, gy = b.gy, d = b.d, voa = !!b.to, img = b.img || 'bird', fr = voa ? [4, 5, 6, 5][Math.floor(this.t / 0.09 + b.id) % 4] : this.birdIdle(this.t + b.id * 0.7);
+    this.q.push({ y: gy + 0.5, draw: () => {   // entra na fila de profundidade (y) junto com pedras, arvores e porquinhos
+      g.globalAlpha = dia;
+      if (voa) { g.fillStyle = 'rgba(10,30,20,.25)'; g.fillRect(Math.round(x) - 6, Math.round(gy) - 2, 12, 3); }
+      this.frame(g, img, fr, 8, 8, x, y + 2, d);
+      g.globalAlpha = 1;
+    } });
   },
   t: 0,
 };
@@ -3970,7 +3982,7 @@ const R = {
     const a = this.s2w(0, 0), b = this.s2w(this.W, this.H), V = { x0: a.x - 80, y0: a.y - 60, x1: b.x + 80, y1: b.y + 160 };
     const inV = (x, y) => x > V.x0 && x < V.x1 && y > V.y0 && y < V.y1;
     g.drawImage(World.ground, 0, 0, WORLD_W, WORLD_H);
-    Ambient.t = this.t; Ambient.drawFish(g, rdt); Ambient.drawFrogs(g, rdt);
+    Ambient.t = this.t; Ambient.drawFish(g, rdt);
     // camada plana
     for (const bd of G.buildings) if (bd.type === 'road' && inV(bd.cx, bd.cy)) this.drawRoad(bd);
     for (const bd of G.buildings) if (bd.type === 'farm') this.drawFarm(bd);
@@ -3986,6 +3998,8 @@ const R = {
     for (const t of G.torches) L.push([t.y, 5, t]);
     if (G.camp) L.push([G.camp.bottom - 6, 6, G.camp]);
     if (G.rabbit) L.push([G.rabbit.y + 8, 8, G.rabbit]);
+    Ambient.critters(g, rdt, V, clamp(1 - Clock.darkness() / 0.3, 0, 1));
+    for (const c of Ambient.q) L.push([c.y, 9, c]);
     L.sort((p, q) => p[0] - q[0]);
     this.drawCastShadows(L);
     for (const p of G.particles) if (p.ground) this.drawPuff(g, p, clamp(p.life / p.max, 0, 1));
@@ -3995,6 +4009,7 @@ const R = {
       else if (k === 6) this.drawCamp(e);
       else if (k === 7) this.drawPile(e);
       else if (k === 8) Fauna.draw(g, e);
+      else if (k === 9) e.draw();
       else this.drawTorch(e);
     }
     // projéteis
