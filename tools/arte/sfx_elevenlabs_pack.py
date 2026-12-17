@@ -24,6 +24,14 @@ ONE = {   # categoria -> lista de (arquivo, ini, fim)
  # v1.36
  'pedraimpacto': [('impacto_pedra_1',0.05,1.5),('impacto_pedra_2',0.08,1.4)],
  'flechaimpacto': [('impacto_flecha_1',0.03,0.55),('impacto_flecha_1',1.74,2.05),('impacto_flecha_2',0.5,0.95)],
+ # v1.37 (4o item = fade-out em s): jingles e gritos de dor de cada lobo (so o 1o grito, ~0,8 s)
+ 'vitoria': [('vitoria_1',0.0,2.2,0.2),('vitoria_2',0.0,2.2,0.2)],
+ 'derrota': [('derrota_1',0.05,2.75,0.25),('derrota_2',0.0,2.4,0.25)],
+ 'dano_lobo': [('dano_lobo_1',0.0,0.8,0.08),('dano_lobo_2',0.0,0.9,0.08)],
+ 'dano_arqueiro': [('dano_arqueiro_1',0.03,0.8,0.08),('dano_arqueiro_2',0.02,0.8,0.08)],
+ 'dano_alfa': [('dano_alfa_1',0.0,1.3,0.12),('dano_alfa_2',0.0,1.3,0.12)],
+ 'dano_veloz': [('dano_veloz_1',0.0,0.8,0.08),('dano_veloz_2',0.01,0.8,0.08)],
+ 'dano_forte': [('dano_forte_1',0.11,0.65,0.06),('dano_forte_2',0.05,0.5,0.06)],
 }
 LOOP = {'abelha': [('abelha_2',0.2,2.9),('abelha_1',0.62,2.2)], 'carrinho': [('carrinho_2',0.6,2.3),('carrinho_1',1.08,2.48)]}
 XF = int(0.25*SR); out = []; atlas = {}; cur = 0; GAP = np.zeros(int(0.12*SR)); cache = {}
@@ -34,9 +42,9 @@ def put(cat, y, loop):
     global cur
     atlas.setdefault(cat, []).append([round(cur/SR,3), round(len(y)/SR,3)]); out.append(y); out.append(GAP); cur += len(y)+len(GAP)
 for cat, L in ONE.items():
-    for n,a,b in L:
-        y = get(n)[int(a*SR):int(b*SR)].copy(); y /= np.abs(y).max()+1e-9; y *= 0.9
-        f = int(0.004*SR); fo = int(0.012*SR); y[:f] *= np.linspace(0,1,f); y[-fo:] *= np.linspace(1,0,fo); put(cat, y, False)
+    for t in L:
+        n,a,b = t[:3]; y = get(n)[int(a*SR):int(b*SR)].copy(); y /= np.abs(y).max()+1e-9; y *= 0.9
+        f = int(0.004*SR); fo = int((t[3] if len(t) > 3 else 0.012)*SR); y[:f] *= np.linspace(0,1,f); y[-fo:] *= np.linspace(1,0,fo); put(cat, y, False)
 for cat, L in LOOP.items():
     for n,a,b in L:
         x = get(n)[int(a*SR):int(b*SR)].copy(); x *= 0.12/(np.sqrt((x**2).mean())+1e-9)
