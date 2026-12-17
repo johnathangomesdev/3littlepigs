@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.46 · 17/12/2026';
+const GAME_VERSION = 'v1.47 · 17/12/2026';
 const CHANGELOG = [
+  { v: 'v1.47', d: '17/12/2026', items: [
+    'Cartas usando a arte nova em PNG (papel antigo, faixa do nome e caixas de bônus/custo por raridade)',
+  ] },
   { v: 'v1.46', d: '17/12/2026', items: [
     'Cartas com cara de papel antigo (bordas rasgadas, manchas e sombra nas pontas) e nome dentro de uma faixa com pontas cortadas',
   ] },
@@ -4089,11 +4092,12 @@ const Cards = {
     const ICON = { speed: '👟', gather: '⛏️', build: '🔨', repair: '🔧', farm: '🌱', combat: '⚔️', hp: '❤️', carry: '🎒', food: '🍗' };
     UI.el('cards-row').innerHTML = this.hand.map((c, i) => {
       const faces = (c.pig ? [c.pig] : G.pigs.filter(p => !p.dead)).map(p => `<img class="rc-face" src="${pigFaceUrl(p.def.id)}" alt="">`).join('');
-      return `<div class="rcard-wrap ${c.rar.r}"><div class="rcard ${c.rar.r}" data-act="card" data-i="${i}">
-      <div class="rc-art" style="background-image:url(assets/cards/${c.art}.png)"><div class="rc-badge ${c.pig ? '' : 'multi'}" title="${c.pig ? c.pig.name : 'Todos os porquinhos'}">${faces}</div></div>
-      <div class="rc-name">${c.name}</div>
-      <div class="rc-box"><div class="rc-up"><i>${ICON[c.up.k] || ''}</i><span>${c.upTxt}</span></div><div class="rc-down"><i>${ICON[c.down.k] || ''}</i><span>${c.downTxt}</span></div></div>
-      <div class="rc-rar"><b>${c.rar.name}</b></div></div></div>`; }).join('');
+      return `<div class="cx-wrap ${c.rar.r}"><div class="cx ${c.rar.r}" data-act="card" data-i="${i}">
+      <div class="cx-art" style="background-image:url(assets/cards/${c.art}.png)"><div class="cx-badge ${c.pig ? '' : 'multi'}" title="${c.pig ? c.pig.name : 'Todos os porquinhos'}">${faces}</div></div>
+      <div class="cx-name"><span>${c.name}</span></div>
+      <div class="cx-up"><i>${ICON[c.up.k] || ''}</i><span>${c.upTxt}</span></div>
+      <div class="cx-down"><i>${ICON[c.down.k] || ''}</i><span>${c.downTxt}</span></div>
+      <div class="cx-rar">${c.rar.name}</div></div></div>`; }).join('');
     const rb = UI.el('cards-reroll'); rb.disabled = this.rerolled; rb.classList.toggle('used', this.rerolled);
   },
   reroll() { if (this.rerolled || !this.hand.length) return; this.rerolled = true; this.hand = this.roll(); this.render(); SFX.play('bell'); },
