@@ -76,6 +76,7 @@
     <section id="menu-config" class="parch hidden">
       <h2>Configurações</h2>
       <div class="btnrow"><button class="btn" id="cfg-sound" data-act="sound">Som: ligado</button><button class="btn" data-act="fullscreen">Tela cheia</button></div>
+      <div class="btnrow"><button class="btn" data-act="tut-reset">Rever tutorial</button></div>
       <label class="cur-label">Volume <input type="range" class="vol-slider" min="0" max="100" value="100" aria-label="Volume"></label>
       <label class="cur-label">Música <input type="range" class="mus-slider" min="0" max="100" value="60" aria-label="Música"></label>
       <h3>Seu avatar</h3>
@@ -145,6 +146,17 @@
   <div id="dev-panel" class="wood hidden"></div>
   <div id="game-version"></div>
   <pre id="testlog" hidden></pre>
+</div>
+<!-- Tutorial guiado (fora do #app para não herdar o texto branco com contorno) -->
+<div id="guide-ring"></div>
+<div id="guide-box">
+  <div class="g-title"></div>
+  <div class="g-text"></div>
+  <div class="g-row">
+    <button class="g-skip" type="button">Pular tutorial</button>
+    <span class="g-step"></span>
+    <button class="g-next" type="button">Próximo ▶</button>
+  </div>
 </div>
 <script src="game.js"></script>
 </body>

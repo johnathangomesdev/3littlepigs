@@ -528,3 +528,37 @@ html[data-cur="cross"] #game { cursor: var(--cur-cross), crosshair !important; }
 .cur-label { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; }
 .cur-free { width: 44px; height: 28px; padding: 0; border: 3px solid #24150c; background: none; }
 #screen-pause h3 { margin: 10px 0 2px; font-size: 20px; }
+
+
+/* ---------- v1.30: tutorial guiado em pergaminho (mesmo estilo do HealerHero). Fica fora do #app: texto em tinta marrom ---------- */
+@font-face { font-family: 'MedievalSharp'; src: url("assets/fonts/MedievalSharp-Regular.woff2") format('woff2'); font-display: swap; }
+@font-face { font-family: 'IM Fell English'; src: url("assets/fonts/IMFellEnglish-Regular.woff2") format('woff2'); font-style: normal; font-display: swap; }
+@font-face { font-family: 'IM Fell English'; src: url("assets/fonts/IMFellEnglish-Italic.woff2") format('woff2'); font-style: italic; font-display: swap; }
+#guide-ring { position: fixed; z-index: 99990; pointer-events: none; display: none; border: 3px solid #facc15; border-radius: 10px;
+  box-shadow: 0 0 18px rgba(250, 204, 21, .9); animation: guideBlink .9s ease-in-out infinite; }
+#guide-ring.dim { box-shadow: 0 0 0 9999px rgba(2, 4, 10, .68), 0 0 18px rgba(250, 204, 21, .9); }
+#guide-ring.no-target { border-color: transparent; animation: none; box-shadow: none; }
+#guide-ring.dim.no-target { box-shadow: 0 0 0 9999px rgba(2, 4, 10, .68); }
+@keyframes guideBlink {
+  0%, 100% { border-color: #facc15; }
+  50% { border-color: rgba(250, 204, 21, .25); }
+}
+#guide-box { position: fixed; z-index: 99991; display: none; left: 50%; translate: -50% 0; box-sizing: border-box;
+  width: min(clamp(420px, 44vw, 720px), calc(100vw - 32px)); padding: .35em .9em .25em;
+  border: clamp(14px, 2.2vh, 22px) solid transparent; border-image: url("assets/ui/ui-parchment.png") 70 fill / clamp(14px, 2.2vh, 22px) stretch;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .7)); color: #3b2412; text-shadow: none; letter-spacing: 0;
+  font-family: 'IM Fell English', Georgia, serif; font-weight: 400; font-size: clamp(15px, 2.4vh, 24px); line-height: 1.32; animation: guideIn .22s ease-out; }
+@keyframes guideIn { from { opacity: 0; scale: .94; } to { opacity: 1; scale: 1; } }
+#guide-box .g-title { font-family: 'MedievalSharp', 'IM Fell English', Georgia, serif; font-size: 1.3em; color: #7a1f0f; margin-bottom: .2em; text-shadow: 0 1px 0 rgba(255, 240, 200, .6); }
+#guide-box .g-text b { color: #8a2a08; font-weight: 400; text-decoration: underline; text-decoration-color: rgba(138, 42, 8, .35); }
+/* o texto "se escreve" da esquerda para a direita (máscara que desliza) */
+#guide-box .g-text.ink { -webkit-mask-image: linear-gradient(90deg, #000 40%, transparent 60%); mask-image: linear-gradient(90deg, #000 40%, transparent 60%);
+  -webkit-mask-size: 250% 100%; mask-size: 250% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; animation: inkWrite 1.2s ease-out both; }
+@keyframes inkWrite { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+#guide-box .g-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: .7em; }
+#guide-box .g-step { font-style: italic; color: #6b4a2e; font-size: .8em; }
+#guide-box button { font-family: 'MedievalSharp', 'IM Fell English', Georgia, serif; font-size: 1em; cursor: pointer; border-radius: 9px; }
+#guide-box .g-next { padding: .4em 1.1em; background: linear-gradient(180deg, #8a5a2b, #5c3613); border: 2px solid #3b2412; color: #fbe7b8; box-shadow: 0 2px 0 #2a170a; }
+#guide-box .g-next:active { translate: 0 2px; filter: brightness(1.2); }
+#guide-box .g-skip { padding: .3em .4em; background: none; border: none; font-family: 'IM Fell English', Georgia, serif; font-style: italic; color: #6b4a2e; font-size: .85em; }
+@media (max-height: 500px) { #guide-box { padding: 7px 12px; font-size: 12.5px; width: min(520px, calc(100vw - 32px)); } #guide-box .g-title { font-size: 1.2em; } #guide-box .g-row { margin-top: 5px; } #guide-box .g-next { padding: 3px 14px; } }

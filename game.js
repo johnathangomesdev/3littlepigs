@@ -23,8 +23,15 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.28 · 17/12/2026';
+const GAME_VERSION = 'v1.30 · 17/12/2026';
 const CHANGELOG = [
+  { v: 'v1.30', d: '17/12/2026', items: [
+    'Tutorial guiado em pergaminho: a tela escurece e mostra onde clicar. Ensina o armazém de palha, a prioridade dos porquinhos, a prioridade da obra, a torre e, na primeira noite, a Defesa',
+    'Todo passo tem "Próximo" (para quem já sabe) e dá para pular o tutorial; em Configurações há "Rever tutorial"',
+  ] },
+  { v: 'v1.29', d: '17/12/2026', items: [
+    'Lista de novidades sem as notas do modo de testes',
+  ] },
   { v: 'v1.28', d: '17/12/2026', items: [
     'No canto de cima, a placa do dia e o avatar trocaram de lugar',
     'Cerejeira nova: copa em guarda-chuva rosa, tronco marrom aparecendo embaixo',
@@ -460,12 +467,6 @@ const CHANGELOG = [
   { v: 'v0.14', d: '05/12/2026', items: [
     'Árvores novas em pixel art: carvalho, pinheiro e macieira',
     'Pedras novas: 3 tipos (com musgo, dupla e rachada), e elas aparecem quebradas depois de meio mineradas',
-  ] },
-  { v: 'v0.13', d: '03/12/2026', items: [
-    'Modo DEV (botão DEV no canto inferior esquerdo ou F2)',
-    'Spawnar lobos: escolha o tipo (comum, veloz, forte, Alfa, arqueiro), quantos e de onde, ou solte com um clique no mapa',
-    'Robô que joga sozinho: prioridades, casas, hortas, armazém, torres com besta, melhorias, reparo urgente e escolha de cartas',
-    'Atalhos de teste: +100 recursos, pular para a noite, matar lobos, velocidade 5x/10x',
   ] },
   { v: 'v0.12', d: '03/12/2026', items: [
     'Todo porquinho precisa de casa: sem casa (ou com a casa em ruínas) fica Sem teto, −10% em todas as atividades e na velocidade',
@@ -3965,7 +3966,7 @@ const Game = {
       pigs: [], wolves: [], buildings: [], bmap: new Map(), nodes: [], piles: [], projectiles: [], particles: [], texts: [], graves: [], torches: [],
       wave: 1, waveCleared: false, quiet: false, kills: 0, selected: null, msgT: {}, bites: {}, endless: !!endless, rabbit: null, rabbitDay: 0,
     });
-    Clock.reset(); Waves.reset(); Build.cancel();
+    Clock.reset(); Waves.reset(); Build.cancel(); Tut.disable();
     G.seed = Game.fixedSeed || ((Math.random() * 2147483646) | 0) + 1;   // mapa novo a cada partida (?seed=N fixa o mapa)
     World.gen(G.seed);
     // começo: uma clareira na floresta, a fogueira (não guarda nada) e um armazém de palha ao lado
@@ -4036,7 +4037,7 @@ const Game = {
         if (p.dead || p.inHouse || p.onTower || !p.job) continue;
         if (!['home', 'repair', 'defend', 'guard'].includes(p.job.type)) { p.abortJob(); p.thinkT = rnd(0, 0.4); }
       }
-      Waves.start(G.wave);
+      Waves.start(G.wave); Tut.onNight();
     } else if (np === 'day') {
       Clock.day++; G.quiet = false;
       for (const p of G.pigs) p.forcedTower = null;           // amanheceu: quem foi mandado para a torre está liberado
@@ -4884,7 +4885,8 @@ const UI = {
       case 'menu-config': this.menuView('menu-config'); break;
       case 'menu-back': this.menuView('menu-main'); break;
       case 'menu-exit': window.close(); this.menuView('menu-bye'); break;   // o navegador só fecha abas abertas por script
-      case 'menu-load': SFX.init(); if (Save.load()) { this.showScreen(null); G.running = true; G.paused = false; this.toast('Jogo carregado.', 'good'); } break;
+      case 'tut-reset': Tut.resetSaved(); { const b = document.querySelector('[data-act="tut-reset"]'); if (b) b.textContent = 'Tutorial volta no próximo jogo ✓'; } break;
+      case 'menu-load': SFX.init(); if (Save.load()) { Tut.disable(); this.showScreen(null); G.running = true; G.paused = false; this.toast('Jogo carregado.', 'good'); } break;
       case 'fullscreen': if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); break;
       case 'avatar': this.el('avatar-pick').classList.toggle('hidden'); break;
       case 'setavatar': AVATAR = d.id; try { localStorage.setItem('tlp_avatar', d.id); } catch (e) { /* sem armazenamento */ } this.showAvatar(); this.el('avatar-pick').classList.add('hidden'); break;
@@ -4915,8 +4917,8 @@ const UI = {
       case 'speed': this.setSpeed(+d.v); break;
       case 'sound': SFX.on = !SFX.on; this.el('btn-sound').classList.toggle('on', !SFX.on); this.el('btn-sound').querySelector('img').src = ICON[SFX.on ? 'sound' : 'mute']; this.el('cfg-sound').textContent = 'Som: ' + (SFX.on ? 'ligado' : 'desligado'); break;
       case 'menu': if (G.started && !G.over) this.showScreen('pause'); break;
-      case 'play': SFX.init(); if (!G.started || G.over || (d.mode === 'endless') !== !!G.endless) Game.newGame(d.mode === 'endless'); this.showScreen(null); G.running = true; G.paused = false; this.introBanner(); break;
-      case 'restart': SFX.init(); Game.newGame(G.endless); this.showScreen(null); G.running = true; G.paused = false; this.introBanner(); break;
+      case 'play': { SFX.init(); const fresh = !G.running || G.over || (d.mode === 'endless') !== !!G.endless; if (!G.started || G.over || (d.mode === 'endless') !== !!G.endless) Game.newGame(d.mode === 'endless'); this.showScreen(null); G.running = true; G.paused = false; if (fresh) { this.introBanner(); Tut.begin(); } break; }
+      case 'restart': SFX.init(); Game.newGame(G.endless); this.showScreen(null); G.running = true; G.paused = false; this.introBanner(); Tut.begin(); break;
       case 'resume': this.showScreen(null); G.paused = false; break;
       case 'card': Cards.pick(+d.i); break;
       case 'tomenu': Save.write(); this.showScreen('start'); G.paused = true; break;
@@ -5904,6 +5906,154 @@ const Cursor = {
   },
 };
 
+/* ============================ TUTORIAL GUIADO (v1.30) ============================ */
+// Na 1ª partida: o jogo congela, a tela escurece e só o botão certo fica aceso e piscando, com uma explicação num
+// pergaminho. Dia 1: armazém de palha nível 1 → prioridade de um porquinho → prioridade da obra → torre nível 1 → besta.
+// Na 1ª noite com lobo (onda 1): prioridade de Defesa para o Valente. Todo passo tem "Próximo" (quem já sabe pula) e
+// o guia inteiro pode ser pulado. Modos do passo: modal (escurece + congela + trava o resto), clear (congela, sem escurecer,
+// o mapa fica livre) e wait (o jogo anda, nada é travado). Passo com `done` termina sozinho; `needs` falso = passo pulado.
+const Tut = {
+  KEY: 'tlp_tut_v1', off: false, enabled: false, nightDone: false, key: null, idx: 0, ctx: {}, frozen: false, flows: null,
+  el(id) { return document.getElementById(id); },
+  isDone() { try { return localStorage.getItem(this.KEY) === '1'; } catch (e) { return false; } },
+  markDone() { try { localStorage.setItem(this.KEY, '1'); } catch (e) { /* sem armazenamento */ } },
+  resetSaved() { try { localStorage.removeItem(this.KEY); } catch (e) { /* sem armazenamento */ } },
+  begin() { this.stop(); this.nightDone = false; this.enabled = !this.off && !G.endless && !this.isDone(); if (this.enabled) this.start('day'); },
+  stop() { this.key = null; this.frozen = false; this.hide(); },
+  disable() { this.stop(); this.enabled = false; },
+  start(key) { this.key = key; this.idx = 0; this.ctx = { seen: new Set(G.buildings.map(b => b.id)) }; this.enter(); },
+  onNight() { if (this.enabled && !this.nightDone && G.wave === 1 && !G.endless) { this.nightDone = true; this.start('night'); } },
+  // ---------- ajudantes dos passos ----------
+  q: sel => document.querySelector(sel),
+  pig: id => G.pigs.find(p => p.def.id === id),
+  newB(type) { return G.buildings.find(b => b.type === type && !b.removed && !this.ctx.seen.has(b.id)); },
+  chip(pigId, task) { const p = this.pig(pigId); return p && this.q(`#panel-main [data-act="prio-cycle"][data-id="${p.id}"][data-task="${task}"]`); },
+  gift(res) {   // começo humilde (0 de madeira): a aula empresta só o que falta
+    const got = []; for (const k in res) if ((G.res[k] || 0) < res[k]) { G.res[k] = res[k]; got.push(`${res[k]} ${RES_NAMES[k]}`); }
+    if (got.length) UI.toast(`Para a aula, você ganhou: ${got.join(' e ')}.`, 'good');
+  },
+  spot(type, near) {   // um lugar livre perto de `near` para o quadrado-sugestão
+    const [w, h] = fpOf(type, Build.tier);
+    for (let r = 0; r < 14; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const tx = near.tx + dx, ty = near.ty + dy; if (Build.canPlace(type, tx, ty, true)) return { tx, ty, w, h };
+    }
+    return null;
+  },
+  spotRing() { const s = this.ctx.spot; return s ? [{ world: { x: s.tx * TILE, y: s.ty * TILE, w: s.w * TILE, h: s.h * TILE } }] : []; },
+  bRing(b) { const tall = { storage: 34, tower: 64 }[b.type] || 0; return [{ world: { x: b.tx * TILE, y: b.ty * TILE - tall, w: b.w * TILE, h: b.h * TILE + tall } }]; },
+  // ---------- os passos ----------
+  build() {
+    const T = this, tabBtn = i => T.q(`#dock .dtab[data-act="tab"][data-i="${i}"]`), slotBtn = (t, k) => T.q(`#dock .slot[data-act="build"][data-type="${t}"][data-tier="${k}"]`);
+    const confirmBtn = () => T.q('#buildbar [data-act="build-confirm"]'), prioTab = () => T.q('#dock .dtab[data-act="panel"][data-p="prio"]');
+    const tabOpen = i => () => UI.tab === i && !UI.dockShut && UI.panel !== 'pigs' && UI.panel !== 'prio';
+    const placeStep = (type, title, text) => ({ title, text, mode: 'clear', map: true, keepBuild: true, needs: () => Build.type === type, onEnter() { T.ctx.spot = T.spot(type, { tx: CAMP.tx + (type === 'tower' ? 6 : 3), ty: CAMP.ty + (type === 'tower' ? -1 : 4) }); }, targets: () => T.spotRing(), done: () => Build.pending.length > 0 });
+    const confirmStep = type => ({ title: 'Confirmar', mode: 'modal', map: true, keepBuild: true, keys: ['enter'], text: 'Gostou do lugar? Aperte o <b>✔</b> (ou a tecla Enter) para marcar a obra. Quer mudar? Clique em outro ponto do mapa.', needs: () => Build.pending.length > 0 || !!T.newB(type), targets: () => [confirmBtn()], done: () => !!T.newB(type) });
+    return [
+      { title: 'Bem-vindo à vila!', mode: 'modal', text: 'Três porquinhos, uma clareira e muitos lobos famintos.<br>Vou mostrar o essencial: <b>construir</b>, <b>dar prioridades</b> e <b>defender a vila</b>.<br>Se já sabe tudo isso, toque em <b>Próximo</b> quando quiser.' },
+      { title: 'Construir', mode: 'modal', text: 'Tudo o que você constrói fica na <b>barra de baixo</b>. Abra a aba <b>Produção</b>.', targets: () => [tabBtn(1)], done: tabOpen(1) },
+      { title: 'Armazém de palha', mode: 'modal', keepBuild: true, text: 'Este é o <b>Armazém de palha (nível 1)</b>: ele guarda a madeira, a pedra e a comida da vila. Clique nele para escolher.', onEnter() { Build.cancel(); T.gift({ wood: 12, straw: 4 }); }, targets: () => [slotBtn('storage', 0)], done: () => Build.type === 'storage' && Build.tier === 0 },
+      placeStep('storage', 'Escolha o lugar', 'Agora <b>clique no mapa</b> onde quer o armazém. O quadrado piscando é uma sugestão.'),
+      confirmStep('storage'),
+      { title: 'Obra marcada!', mode: 'modal', text: 'A obra apareceu no mapa. Quem constrói é quem tem a tarefa <b>Construção</b> ligada.<br>Agora você vai escolher <b>quem faz o quê</b>.', needs: () => !!T.newB('storage') },
+      { title: 'Prioridades', mode: 'modal', text: 'Abra a aba <b>Prioridades</b>.', targets: () => [prioTab()], done: () => UI.panel === 'prio' },
+      { title: 'A tabela', mode: 'modal', text: 'Cada linha é um porquinho e cada coluna é uma tarefa. Clicar num quadradinho troca o nível: <b>Desligada, Baixa, Normal, Alta</b>.<br>Quanto mais alta, mais cedo ele faz aquela tarefa.', ensure() { if (UI.panel !== 'prio') UI.openPanel('prio'); }, targets: () => [T.q('#panel-main')] },
+      { title: 'Escolha o porquinho', mode: 'modal', text: 'O <b>Esperto</b> prefere a horta e quase não constrói. Clique no quadrado de <b>Construção</b> dele (o martelo) até ficar <b>Alta</b>.', ensure() { if (UI.panel !== 'prio') UI.openPanel('prio'); }, targets: () => [T.chip('esperto', 'build')], done: () => !T.pig('esperto') || T.pig('esperto').prio.build >= 3 },
+      { title: 'Selecione a obra', mode: 'clear', map: true, text: 'Agora clique na <b>obra no mapa</b> para selecioná-la.', needs: () => { const b = T.newB('storage'); return !!b && !b.complete; }, onEnter() { UI.openPanel(null); }, targets: () => { const b = T.newB('storage'); return b ? T.bRing(b) : []; }, done: () => G.selected === T.newB('storage') },
+      { title: 'Obra com prioridade', mode: 'modal', text: 'Clique em <b>☆ Prioridade</b>. Quem constrói vai fazer <b>esta obra antes de todas as outras</b>. Útil quando a noite está chegando!', needs: () => { const b = T.newB('storage'); return !!b && !b.complete && G.selected === b; }, targets: () => [T.q('#panel-select [data-act="bprio"]')], done: () => { const b = T.newB('storage'); return !b || b.prio || b.complete; } },
+      { title: 'Mão na massa!', mode: 'wait', text: 'O jogo voltou a andar: veja os porquinhos construindo o armazém (uma <b>★</b> aparece sobre a obra). Quando ele ficar pronto, seguimos.', needs: () => { const b = T.newB('storage'); return !!b && !b.complete; }, done: () => { const b = T.newB('storage'); return !b || b.complete; } },
+      { title: 'Defesa', mode: 'modal', text: 'À noite os lobos atacam! Vamos construir uma <b>torre</b> para defender a vila.', onEnter() { Build.cancel(); Actions.deselect(); } },
+      { title: 'Defesa', mode: 'modal', text: 'Abra a aba <b>Defesa</b>.', targets: () => [tabBtn(2)], done: tabOpen(2) },
+      { title: 'Torre de gravetos', mode: 'modal', keepBuild: true, text: 'Esta é a <b>Torre de gravetos (nível 1)</b>. Clique nela para escolher.', onEnter() { T.gift({ wood: 18, straw: 3 }); }, targets: () => [slotBtn('tower', 0)], done: () => Build.type === 'tower' && Build.tier === 0 },
+      placeStep('tower', 'Escolha o lugar', 'Clique no mapa onde quer a torre. Perto da fogueira é um bom lugar: os lobos vêm de todos os lados.'),
+      confirmStep('tower'),
+      { title: 'Montando a torre', mode: 'wait', text: 'Os porquinhos estão montando a torre. Quando ela ficar pronta, seguimos.', needs: () => { const b = T.newB('tower'); return !!b && !b.complete; }, done: () => { const b = T.newB('tower'); return !b || b.complete; } },
+      { title: 'Selecione a torre', mode: 'clear', map: true, text: 'A torre ficou pronta! Clique nela para selecioná-la.', needs: () => { const b = T.newB('tower'); return !!b && b.complete; }, onEnter() { UI.openPanel(null); }, targets: () => { const b = T.newB('tower'); return b ? T.bRing(b) : []; }, done: () => G.selected === T.newB('tower') },
+      { title: 'Instale a besta', mode: 'modal', text: 'Uma torre sem arma não atira. Clique em <b>Besta</b> para instalar a que você já tem guardada.', needs: () => { const b = T.newB('tower'); return !!b && b.complete && G.selected === b && !b.posts.some(p => p.crossbow); }, targets: () => [T.q('#panel-select [data-act="equip"]')], done: () => { const b = T.newB('tower'); return !b || b.posts.some(p => p.crossbow); } },
+      { title: 'Muito bem!', mode: 'modal', text: 'Agora é esperar a noite. Quando o primeiro lobo vier, eu volto para ensinar <b>quem defende a torre</b>.', onEnter() { Build.cancel(); } },
+    ];
+  },
+  night() {
+    const T = this;
+    return [
+      { title: 'Anoiteceu!', mode: 'modal', text: 'Um <b>lobo</b> vem aí! Só quem tem a tarefa <b>Defesa</b> sobe na torre e atira com a besta.<br>Para a aula, desliguei a Defesa do <b>Valente</b>: vamos ligá-la.', onEnter() { Build.cancel(); const v = T.pig('valente'); if (v && v.prio.defend > 0) Actions.setPrio(v, 'defend', 0); } },
+      { title: 'Prioridades', mode: 'modal', text: 'Abra a aba <b>Prioridades</b>.', targets: () => [T.q('#dock .dtab[data-act="panel"][data-p="prio"]')], done: () => UI.panel === 'prio' },
+      { title: 'Defesa para o Valente', mode: 'modal', text: 'Clique no quadrado de <b>Defesa</b> do <b>Valente</b> (o escudo) até ficar <b>Alta</b>. Ele é o mais corajoso: tem +30% de dano com a besta.', ensure() { if (UI.panel !== 'prio') UI.openPanel('prio'); }, targets: () => [T.chip('valente', 'defend')], done: () => !T.pig('valente') || T.pig('valente').prio.defend >= 3 },
+      { title: 'Pronto!', mode: 'modal', onEnter() { UI.openPanel(null); }, text: () => G.buildings.some(b => b.type === 'tower' && b.complete && b.posts.some(p => p.crossbow)) ? 'O <b>Valente</b> vai subir na torre e disparar contra o lobo. Boa sorte, e que a vila sobreviva!' : 'O <b>Valente</b> está pronto para defender, mas falta uma <b>torre com besta</b>. Construa uma depressa!' },
+    ];
+  },
+  // ---------- motor ----------
+  step() { return this.flows[this.key][this.idx]; },
+  enter() {
+    this.flows = { day: this.build(), night: this.night() };
+    const f = this.flows[this.key];
+    while (this.idx < f.length) { const s = f[this.idx]; if ((s.needs && !s.needs()) || (s.done && s.done())) { this.idx++; continue; } break; }
+    if (this.idx >= f.length) return this.finish();
+    const s = f[this.idx];
+    if (!s.keepBuild) Build.cancel();   // sair do modo de construção: senão o clique no mapa marcaria outra obra em vez de selecionar
+    this.frozen = s.mode !== 'wait';
+    if (s.onEnter) s.onEnter();
+    const box = this.el('guide-box'), txt = box.querySelector('.g-text');
+    box.querySelector('.g-title').textContent = s.title;
+    txt.innerHTML = typeof s.text === 'function' ? s.text() : s.text;
+    txt.classList.remove('ink'); void txt.offsetWidth; txt.classList.add('ink');   // o texto "se escreve" a cada passo
+    box.querySelector('.g-step').textContent = `Passo ${this.idx + 1} de ${f.length}`;
+    box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
+    box.style.display = 'block'; this.place(s);
+  },
+  next() { if (!this.key) return; this.idx++; this.enter(); },
+  finish() { const k = this.key; Build.cancel(); this.stop(); if (k === 'night') { this.markDone(); this.enabled = false; } },
+  skipAll() { this.disable(); this.markDone(); UI.toast('Tutorial pulado. Para rever: Configurações → Rever tutorial.'); },
+  hide() { const b = this.el('guide-box'), r = this.el('guide-ring'); if (b) b.style.display = 'none'; if (r) r.style.display = 'none'; },
+  rectOf(t) {
+    if (t.world) { const a = R.w2s(t.world.x, t.world.y); return { l: a.x, t: a.y, r: a.x + t.world.w * Cam.z, b: a.y + t.world.h * Cam.z }; }
+    if (!t.getClientRects || !t.getClientRects().length) return null;
+    const q = t.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom };
+  },
+  place(s) {
+    const box = this.el('guide-box'), ring = this.el('guide-ring'), rs = (s.targets ? s.targets() : []).filter(Boolean).map(t => this.rectOf(t)).filter(Boolean);
+    const dim = s.mode === 'modal';
+    ring.classList.toggle('dim', dim); ring.classList.toggle('no-target', !rs.length);
+    ring.style.display = (rs.length || dim) ? 'block' : 'none';
+    const H = innerHeight, h = box.offsetHeight;
+    if (!rs.length) {
+      Object.assign(ring.style, { left: '50%', top: '50%', width: '0px', height: '0px' });
+      box.style.translate = '-50% 0'; box.style.top = (s.mode === 'wait' ? 70 : Math.max(8, (H - h) / 2)) + 'px';
+      return;
+    }
+    const l = Math.min(...rs.map(r => r.l)), t = Math.min(...rs.map(r => r.t)), r = Math.max(...rs.map(r => r.r)), b = Math.max(...rs.map(r => r.b)), pad = 5;
+    Object.assign(ring.style, { left: (l - pad) + 'px', top: (t - pad) + 'px', width: (r - l + pad * 2) + 'px', height: (b - t + pad * 2) + 'px' });
+    box.style.translate = '-50% 0';
+    box.style.top = ((t + b) / 2 > H / 2 ? Math.max(4, t - pad - h - 8) : Math.min(H - h - 4, b + pad + 8)) + 'px';   // acima do destaque se ele está embaixo, senão abaixo
+  },
+  tick() {
+    if (!this.key) return;
+    const box = this.el('guide-box'), ring = this.el('guide-ring');
+    if (UI.screen || !G.running || G.over) { box.style.display = 'none'; ring.style.display = 'none'; return; }   // menu aberto: o guia espera
+    const s = this.step(); if (!s) return;
+    if (s.ensure) s.ensure();
+    if (s.done && s.done()) { this.idx++; this.enter(); return; }
+    if (typeof s.text === 'function') { const h = s.text(), t = box.querySelector('.g-text'); if (t.innerHTML !== h) t.innerHTML = h; }
+    box.style.display = 'block'; this.place(s);
+  },
+  // trava tudo o que não é o destaque (e o mapa, nos passos que usam o mapa); passo "wait" não trava nada
+  block(e) {
+    if (!this.key || UI.screen) return; const s = this.step(); if (!s || s.mode === 'wait') return;
+    const allowed = [this.el('guide-box'), ...((s.allow ? s.allow() : (s.targets ? s.targets() : [])) || [])].filter(x => x instanceof Element);
+    if (allowed.some(a => a.contains(e.target)) || (s.map && e.target === R.cv)) return;
+    e.preventDefault(); e.stopPropagation();
+  },
+  init() {
+    for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click', 'dblclick', 'contextmenu']) window.addEventListener(ev, e => this.block(e), { capture: true, passive: false });
+    window.addEventListener('keydown', e => {
+      if (!this.key || UI.screen) return; const s = this.step(); if (!s || s.mode === 'wait' || (s.keys && s.keys.includes(e.key.toLowerCase()))) return;
+      e.preventDefault(); e.stopPropagation();
+    }, { capture: true });
+    this.el('guide-box').querySelector('.g-next').onclick = () => this.next();
+    this.el('guide-box').querySelector('.g-skip').onclick = () => this.skipAll();
+  },
+};
+
 function boot() {
   showVersion();
   document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('vol-slider')) SFX.setVol(e.target.value / 100); });
@@ -5911,8 +6061,9 @@ function boot() {
   SFX.setVol(SFX.vol); MUS.setVol(MUS.vol);   // poe o valor salvo nos controles de volume
   setInterval(() => MUS.tick(), 50);   // musica em loop (so toca no jogo, nao no menu inicial)
   buildIcons();
-  R.init(); UI.init(); Input.init(); Cursor.init();
+  R.init(); UI.init(); Input.init(); Cursor.init(); Tut.init();
   const qs = new URLSearchParams(location.search);
+  Tut.off = qs.has('autotest') || qs.has('bottest') || qs.has('wolftest') || qs.has('notut');   // testes automáticos e ?notut não têm tutorial
   if (qs.has('seed')) Game.fixedSeed = +qs.get('seed') || 1;
   Game.newGame();
   UI.showScreen('start');
@@ -5923,8 +6074,8 @@ function boot() {
   function frame(now) {
     const rdt = Math.min(0.1, (now - last) / 1000); last = now;
     Input.updateCamera(rdt);
-    if (G.running && !G.paused && !G.over && !UI.screen) { for (let i = 0; i < G.speed; i++) Game.update(Math.min(rdt, 0.05)); Save.tick(rdt); }
-    R.draw(rdt); UI.tick(rdt);
+    if (G.running && !G.paused && !G.over && !UI.screen && !Tut.frozen) { for (let i = 0; i < G.speed; i++) Game.update(Math.min(rdt, 0.05)); Save.tick(rdt); }
+    R.draw(rdt); UI.tick(rdt); Tut.tick();
     if (UI.screen === 'start') Menu.draw(rdt);
     requestAnimationFrame(frame);
   }

@@ -75,8 +75,72 @@ Leia antes de mexer. Registre aqui **toda** mudança publicada: o que foi altera
 - **`?bottest=1,2,3,...` (v0.35):** `runBotTest` joga o robô até o fim em cada semente de mapa (`Game.fixedSeed`) e escreve resultado, dia em que a muralha fechou, fugas, trocas, mordidas por alvo e notas diárias (nível torre/arma, peças faltando, madeira, pedra). Use 20 sementes em 2 Edge paralelos (portas e perfis separados); ainda há sorteio fora da semente, então rode 2×. v0.34 (robô antigo) 18-20/20; v0.35 17-19/20 (36/40).
 - Aberto via `file://`, o navegador bloqueia `getImageData` em PNG: `damagedCanvas` tem `try/catch` (fica sem rachaduras).
 
+## 6b. Checklist de lançamento (demo) — o que tem e o que falta
+
+Legenda: `[x]` pronto · `[~]` parcial · `[ ]` falta · `[?]` não verificado · `[-]` não se aplica (navegador). **Ao terminar um item, marque aqui e registre na seção 7.** Última conferência: v1.29 (17/12/2026), feita lendo o código (nenhuma partida completa jogada).
+
+**Primeiros minutos e gancho**
+- [x] Proposta clara e início direto na ação (Novo jogo cai no dia 1, sem cutscene)
+- [x] Core loop logo cedo: coletar → construir → defender → carta → evoluir
+- [x] Silhuetas distintas (porquinhos, 3 lobos, torres, casas)
+- [x] Tutorial guiado em pergaminho (v1.30): armazém de palha, prioridade do porquinho e da obra, torre nível 1 + besta, e Defesa na 1ª noite (módulo `Tut`)
+- [x] Pular o tutorial: "Próximo" em todo passo, "Pular tutorial" e "Rever tutorial" nas Configurações
+- [ ] Dicas guiadas para o resto do jogo (horta, poço, melhorar casas/torres, cartas) — usar o mesmo `Tut`
+
+**Estrutura, duração e ritmo**
+- [x] Duração ~35-55 min (11 noites em 22 dias, `MIN_PER_SEC` 4,8; 2x/3x e avanço das noites tranquilas encurtam)
+- [x] Arco: desafio crescente → clímax (Lobo Alfa na noite 11)
+- [ ] Gancho final (cliffhanger) depois da vitória
+- [x] Reinício sem atrito (Jogar novamente, Reiniciar na pausa, Tela inicial)
+- [x] Variedade controlada: besta, catapulta, 3 níveis de torre, 3 porquinhos, cartas roguelike
+
+**Game feel e juice**
+- [x] Sons procedurais/ElevenLabs, números de dano, poeira de passo, tremor de construção/árvore, animações (12 princípios)
+- [ ] Hitstop em golpes fortes
+- [ ] Flash de dano no porquinho/lobo
+- [ ] Tremor de câmera sutil (e, junto, a opção de reduzir/desligar nas configurações)
+- [~] Sinalização de perigo: uivo + banner no anoitecer, aviso de onda e do Alfa; falta telegrafar golpe forte
+- [ ] Momento "clipável" realçado (chegada/queda do Alfa com câmera, slow-motion ou som próprio)
+
+**Rejogabilidade**
+- [x] Mapa sorteado, cartas por onda, Modo Infinito com recorde (`tlp_endless_best`)
+- [ ] Meta-progressão leve ou teaser bloqueado (silhuetas de bichos/chefes futuros, desafio extra)
+
+**UX, UI e QoL**
+- [x] Menu vivo (cena animada, Jogar em destaque), tela cheia, pausa (Espaço/Esc), toque no celular
+- [x] Volume geral + música separados
+- [ ] Volume de efeitos separado do geral
+- [ ] Opção de reduzir tremor (só faz sentido depois do tremor de câmera)
+- [ ] Inglês (hoje só português); revisar textos que cortam fora da caixa em telas pequenas
+- [ ] Suporte a gamepad com ícones
+- [-] Resolução, V-Sync, janela sem bordas
+
+**Polimento técnico**
+- [x] Build pública limpa: `jogar.html` (`NO_DEV`) sem botão DEV, F2, robô ou autotest; `index.html` é a versão de desenvolvimento
+- [x] A lista de novidades (`CHANGELOG`) não cita mais o modo DEV (entrada v0.13 removida na v1.29)
+- [x] Salvamento: automático a cada amanhecer, ao pausar/ir ao menu e ao fechar a aba (`Save.write`)
+- [ ] Aviso de que o save vale (ou não) para o jogo completo
+- [x] Versão no canto da tela
+- [?] Performance em PC mais fraco e em 16:9/16:10/celular
+- [?] Música e sons sem problema de direitos (música é original e sintetizada; conferir a licença dos sons do ElevenLabs e das referências)
+
+**Conversão, feedback e marketing**
+- [~] Tela final: mostra estatísticas (lobos, porquinhos vivos, dias) e agradece; falta prévia do jogo completo
+- [ ] Prévia do que terá no jogo completo (novos chefes, áreas, modos) — precisa do plano do usuário
+- [ ] Call to Action com link da loja/projeto (wishlist, seguir) — precisa do link do usuário
+- [ ] Canal de feedback e bugs em 1 clique (menu e tela final) — precisa do canal (Discord, formulário, e-mail ou GitHub Issues)
+- [x] Sem login, sem DRM, abre direto no navegador
+
+**Ordem sugerida do que falta:** tela final (prévia + CTA + feedback) → dicas guiadas → hitstop/flash/tremor + opção de reduzir → volume de efeitos → inglês → teaser de meta-progressão → gamepad.
+
 ## 7. Histórico (o que mudou e como)
 
+- **v1.30:** **tutorial guiado** (objeto `Tut`, `game.js` logo antes de `boot()`; marcação `#guide-ring`/`#guide-box` no fim do `index.html` e do `jogar.html`, FORA do `#app` para não herdar o texto branco com contorno; CSS no fim do `style.css`). Estilo copiado do HealerHero: moldura `assets/ui/ui-parchment.png`, fontes MedievalSharp e IM Fell English em `assets/fonts/*.woff2` (OFL, baixadas do Google Fonts), texto que "se escreve" (máscara `ink`), destaque piscando (`#guide-ring`, `.dim` escurece o resto com `box-shadow` de 9999 px).
+  - **Como funciona:** `Tut.flows` = `build()` (dia 1: armazém de palha nível 1 → lugar no mapa → ✔ → aba Prioridades → Esperto/Construção = Alta → selecionar a obra → ☆ Prioridade → espera a obra → torre nível 1 → lugar → ✔ → espera → selecionar a torre → instalar a Besta) e `night()` (1ª noite com lobo, `Tut.onNight()` chamado em `Game.onPhase` logo depois de `Waves.start`: desliga a Defesa do Valente e ensina a ligar em Alta). Cada passo: `title`, `text` (string ou função), `mode` (`modal` = escurece + congela + trava tudo que não é o destaque; `clear` = congela, mapa livre, sem escurecer; `wait` = o jogo anda e nada é travado), `targets()` (elementos do DOM ou `{world:{x,y,w,h}}` em px de mundo, ex. a obra no mapa), `allow()`, `map` (libera cliques no canvas), `keys`, `needs()` (falso = passo pulado), `done()` (verdadeiro = passo termina sozinho, também ao entrar), `ensure()`, `onEnter()`, `keepBuild`. Sem `keepBuild`, entrar no passo faz `Build.cancel()` (o modo de construção continua ligado depois do ✔ e o clique no mapa marcaria outra obra em vez de selecionar). **Todo passo tem "Próximo"** (pula; os passos seguintes que dependem do que foi pulado se pulam sozinhos via `needs`) e "Pular tutorial" encerra tudo.
+  - **Congelar:** `frame()` não roda `Game.update` com `Tut.frozen`. Trava de entrada: listeners em captura em `window` (`Tut.block`; o jogo trata `pointerdown` direto, por isso trava `pointerdown/mousedown/touchstart/click/dblclick/contextmenu` e o `keydown`).
+  - **Estado:** `localStorage['tlp_tut_v1'] = '1'` quando termina ou é pulado; só roda em partida nova do modo normal (`UI.act('play')` com `fresh`, `restart`); `Tut.disable()` em `Game.newGame` e ao carregar save. `?notut`, `?autotest`, `?bottest` e `?wolftest` desligam (`Tut.off`). A madeira inicial é 0: `Tut.gift()` completa 12 madeira + 4 palha (armazém) e 18 madeira + 3 palha (torre) e avisa num toast.
+  - **Testes:** headless com Edge, chamando `UI.act`, `Tut.tick()` e `Game.update(0.05)` em laço; o fluxo inteiro (dia 1 → noite 1) passa com `errors=0` e o lobo nasce depois. Para abrir o `--dump-dom` com caminho com espaços, passe a URL com `%20` (`Start-Process` quebra em vários alvos).
+- **v1.29:** seção 6b nova (checklist de lançamento: o que tem e o que falta). Primeiro item feito: tirada do `CHANGELOG` (`game.js`) a entrada v0.13, que só descrevia o modo DEV/robô (a lista aparece para o jogador no menu).
 - **v1.28 (arte):** `assets/props/tree3.png` (cerejeira, 32x48, mesma âncora) refeita no agent-sprite-forge pela rota Antigravity (`agy.exe` fica em `C:\Users\jelias\.gemini\bin`, fora do PATH: ponha no PATH antes de `route_media.py`): `pixel_look.py ask-cast` (régua = árvore antiga, referência do usuário `.forge/sakura/ref_sakura.png`) → `tools/arte/patch_prompt.py` + frase "no wider than the first figure" → `route_media.py image` → `pixel_look.py cast --colors 16` (41x44) → `tools/arte/narrow.py … 36 44` → colada em canvas 36x48 com a arte nas linhas 2-45 (âncora igual às outras árvores). Árvore antiga: `.forge/sakura/tree3_atual.png`. `tools/arte/sakura_forge.py` (versão desenhada por código) ficou só de reserva.
 - **v1.28:** placa do dia (`#date-sign`) e avatar (`#medal`) trocaram de lugar: bloco no fim do `style.css` (depois da regra v0.92). Dia: left 120/top 96, pendurado na haste `.r2` pelas correntes do próprio `::before/::after`; avatar: left 14/top 112, preso ao círculo pelas `.c3/.c4` (agora left 22/66, top 98, z 4). `#hud-tl` 184 px de altura, `#avatar-pick` top 186.
 - **v1.27:** abas da doca sem texto: `UI.dockHtml` (`game.js`) tira o nome do `.dtab` e põe `title` + `aria-label` (tooltip nativo). Só ícones de 32 px, altura 46 já fixa no CSS.
