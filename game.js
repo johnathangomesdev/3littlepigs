@@ -23,8 +23,13 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.31 · 17/12/2026';
+const GAME_VERSION = 'v1.32 · 17/12/2026';
 const CHANGELOG = [
+  { v: 'v1.32', d: '17/12/2026', items: [
+    'Golpes fortes têm impacto: o jogo para um instante e a tela treme (queda do Lobo Alfa, morte de um porquinho, construção destruída, pedra da catapulta)',
+    'Configurações: o tremor de tela pode ser reduzido ou desligado',
+    'Volume dos efeitos separado do volume geral e da música',
+  ] },
   { v: 'v1.31', d: '17/12/2026', items: [
     'Links para mandar feedback e reportar bugs e para seguir o projeto no YouTube e no X, no menu e na tela final',
     'A vitória ganhou um gancho e uma prévia do jogo completo',
@@ -1834,7 +1839,7 @@ const MUS = {
   // liga/desliga esta faixa com fade (calma e combate alternam); ao ligar, comeca do compasso 1
   run(c, on) {
     if (!on) { if (this.running) { this.running = false; if (this.bus0 && c) this.bus0.gain.setTargetAtTime(0, c.currentTime, 0.5); } return; }
-    if (!this.bus0 || this.bus0.context !== c) { this.bus0 = this.bus(c, SFX.out, this.wet); this.bus0.gain.value = 0; this.running = false; }
+    if (!this.bus0 || this.bus0.context !== c) { this.bus0 = this.bus(c, SFX.master, this.wet); this.bus0.gain.value = 0; this.running = false; }   // a música passa só pelo volume geral (não pelo dos efeitos)
     if (!this.running) { this.running = true; this.slot = 0; this.nextT = c.currentTime + 0.15; }
     this.bus0.gain.setTargetAtTime(MUS.vol * this.K, c.currentTime, 0.5);
     while (this.nextT < c.currentTime + 0.3) { this.play(c, this.bus0, this.slot, this.nextT); this.slot = (this.slot + 1) % this.N; this.nextT += this.SLOT; }
@@ -1933,18 +1938,25 @@ const MUSB = Object.assign(Object.create(MUS), {
 // v1.18: efeitos gerados no ElevenLabs (8 sons x 2 variacoes de 3 s), recortados e empacotados por tools/arte/sfx_elevenlabs_pack.py em assets/sfx/sfx.mp3; categoria -> lista de [inicio, duracao] em segundos. Sem o arquivo (ou file://) o jogo usa a sintese antiga.
 const SFX_ATLAS = {"martelada":[[0.0,0.21],[0.33,0.21],[0.66,0.21],[0.99,0.21],[1.32,0.21],[1.65,0.21],[1.98,0.21],[2.31,0.21],[2.64,0.21],[2.97,0.21],[3.3,0.21],[3.63,0.21],[3.96,0.21],[4.29,0.21]],"passos":[[4.62,0.2],[4.94,0.2],[5.26,0.2],[5.58,0.2],[5.9,0.2],[6.22,0.2],[6.54,0.2]],"armazem":[[6.86,0.96],[7.94,0.82]],"sapo":[[8.88,0.65],[9.65,0.63],[10.4,1.33],[11.85,0.3]],"peixe":[[12.27,1.15],[13.54,1.3]],"passarinho":[[14.96,1.98],[17.06,0.77],[17.95,1.67]],"abelha":[[19.74,2.45],[22.31,1.33]],"carrinho":[[23.76,1.45],[25.33,1.15]]};
 const SFX = {
-  ctx: null, out: null, on: true, last: {}, nb: null, AB: null, li: {},
+  ctx: null, out: null, master: null, on: true, last: {}, nb: null, AB: null, li: {},   // out = barramento dos efeitos (todo som de ação liga nele); master = volume geral (efeitos + música) → saída
   vol: (() => { try { const v = parseFloat(localStorage.getItem('tlp_volume')); return v >= 0 && v <= 1 ? v : 1; } catch (e) { return 1; } })(),   // volume geral 0-1 (Configuracoes), multiplica o ganho mestre 0,32
   setVol(v) {
     this.vol = clamp(v, 0, 1); try { localStorage.setItem('tlp_volume', String(this.vol)); } catch (e) { /* sem armazenamento */ }
-    if (this.out) this.out.gain.value = 0.32 * this.vol;
+    if (this.master) this.master.gain.value = 0.32 * this.vol;
     for (const s of document.querySelectorAll('.vol-slider')) s.value = Math.round(this.vol * 100);
+  },
+  sfxVol: (() => { try { const v = parseFloat(localStorage.getItem('tlp_sfx')); return v >= 0 && v <= 1 ? v : 1; } catch (e) { return 1; } })(),   // volume só dos efeitos 0-1
+  setSfxVol(v) {
+    this.sfxVol = clamp(v, 0, 1); try { localStorage.setItem('tlp_sfx', String(this.sfxVol)); } catch (e) { /* sem armazenamento */ }
+    if (this.out) this.out.gain.value = this.sfxVol;
+    for (const s of document.querySelectorAll('.sfx-slider')) s.value = Math.round(this.sfxVol * 100);
   },
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     try {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-      this.out = this.ctx.createGain(); this.out.gain.value = 0.32 * this.vol; this.out.connect(this.ctx.destination);
+      this.master = this.ctx.createGain(); this.master.gain.value = 0.32 * this.vol; this.master.connect(this.ctx.destination);
+      this.out = this.ctx.createGain(); this.out.gain.value = this.sfxVol; this.out.connect(this.master);
       const len = this.ctx.sampleRate; this.nb = this.ctx.createBuffer(1, len, len); const d = this.nb.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       fetch('assets/sfx/sfx.mp3').then(r => r.arrayBuffer()).then(b => this.ctx.decodeAudioData(b)).then(b => { this.AB = b; }).catch(() => { /* sem arquivo: fica a sintese */ });
     } catch (e) { this.ctx = null; }
@@ -2967,7 +2979,7 @@ class Pig {
     this.hp = 0; this.dead = true; this.state = 'DEAD'; this.release(); this.job = null; this.path = []; this.parkCart();
     if (this.onTower) { if (this.slot && this.slot.operator === this) this.slot.operator = null; this.onTower = null; this.slot = null; }
     G.graves.push({ x: this.x, y: this.y, name: this.name });
-    UI.toast(`${this.name} foi pego pelos lobos!`, 'bad'); SFX.play('lose');
+    UI.toast(`${this.name} foi pego pelos lobos!`, 'bad'); SFX.play('lose'); Juice.hit(0.18); Juice.shake(0.5);
     if (G.selected === this) Actions.deselect();
     Game.checkEnd();
   }
@@ -3137,6 +3149,7 @@ class Wolf {
       this.dead = true; this.state = 'DEAD'; G.kills++; Waves.killed++; if (src instanceof Pig) src.stats.kills++;
       for (let i = 0; i < 12; i++) spark(this.x + rnd(-12, 12), this.y - rnd(0, 24), i % 2 ? '#8e93a6' : '#b3122a');
       SFX.play('yelp', this.x, this.y);
+      if (this.def.boss) { Juice.hit(0.22); Juice.shake(0.7); }   // a queda do Alfa: o jogo para um instante e a tela treme
       if (G.selected === this) Actions.deselect();
     }
   }
@@ -3206,12 +3219,31 @@ class CataStone {
     if (k < 1) return;
     this.dead = true;
     for (const w of G.wolves) { if (w.dead || w.flee) continue; const d = dist(this.tx, this.ty, w.x, w.y); if (d <= this.r) w.damage(this.dmg * (d <= this.r * 0.5 ? 1 : 0.65), this.owner); }
-    SFX.play('boom', this.tx, this.ty);
+    SFX.play('boom', this.tx, this.ty); Juice.hit(0.05); Juice.shake(0.25);
     G.particles.push({ x: this.tx, y: this.ty + 6, vx: 0, vy: 0, life: 0.45, max: 0.45, c: '#f3e3b8', s: 0, g: 0, ring: this.r });
     for (let i = 0; i < 10; i++) spark(this.tx + rnd(-this.r * 0.6, this.r * 0.6), this.ty + rnd(-6, 6), i % 2 ? '#9aa0aa' : '#c8a878');
     for (let i = 0; i < 3; i++) dust(this.tx + rnd(-12, 12), this.ty + 6);
   }
 }
+
+// ---------- impacto (v1.32): hitstop + tremor de tela ----------
+// hitstop: o jogo para por uns milissegundos num golpe forte (morte do Alfa, de um porquinho, pedra da catapulta, construção destruída).
+// tremor: "trauma" que sobe nos mesmos golpes e cai sozinho; o deslocamento da câmera é trauma² × 10 px. `shakeLv` (Configurações):
+// 1 normal, 0,5 reduzido, 0 desligado — acessibilidade. O hitstop não mexe na tela, então segue sempre ligado.
+const Juice = {
+  stop: 0, trauma: 0, ox: 0, oy: 0,
+  shakeLv: (() => { try { const v = parseFloat(localStorage.getItem('tlp_shake')); return v === 0 || v === 0.5 || v === 1 ? v : 1; } catch (e) { return 1; } })(),
+  hit(sec) { this.stop = Math.max(this.stop, sec); },
+  shake(t) { this.trauma = Math.min(1, this.trauma + t * this.shakeLv); },
+  tick(rdt) {
+    this.trauma = Math.max(0, this.trauma - rdt * 1.6);
+    const m = this.trauma * this.trauma * 10; this.ox = m ? rnd(-m, m) : 0; this.oy = m ? rnd(-m, m) : 0;
+  },
+  setShake(v) {
+    this.shakeLv = v; if (!v) this.trauma = 0; try { localStorage.setItem('tlp_shake', String(v)); } catch (e) { /* sem armazenamento */ }
+    for (const b of document.querySelectorAll('[data-act="shake"]')) b.textContent = 'Tremor de tela: ' + (v === 1 ? 'normal' : v ? 'reduzido' : 'desligado');
+  },
+};
 
 // ---------- efeitos ----------
 function spark(x, y, c) { if (G.particles.length > 500) return; G.particles.push({ x, y, vx: rnd(-60, 60), vy: rnd(-110, -30), life: rnd(0.35, 0.7), max: 0.7, c, s: rnd(2, 4), g: 320 }); }
@@ -3547,7 +3579,7 @@ function completeBuilding(b) {
   if (b.type === 'house') { World.noBuild[World.idx(b.door.x, b.door.y)] = 1; assignHome(b); }
 }
 function destroyBuilding(b) {
-  SFX.play('crumble', b.cx, b.cy);
+  SFX.play('crumble', b.cx, b.cy); Juice.hit(0.08); Juice.shake(0.3);
   for (let i = 0; i < 18; i++) spark(b.cx + rnd(-b.w * 14, b.w * 14), b.bottom - rnd(0, 40), i % 2 ? '#8a5a2b' : '#6b6f7a');
   if (b.type === 'house') {
     b.hp = 0; b.ruined = true; b.urgent = false;
@@ -3843,7 +3875,7 @@ const Waves = {
       const s = this.queue.shift(), e = World.entrances[s.from];
       const vert = s.from === 'N' || s.from === 'S';
       G.wolves.push(new Wolf(s.type, tc(e.x) + rnd(-8, 8) + (vert ? 16 : 0), tc(e.y) + rnd(-8, 8) + (vert ? 0 : 16), this.mult));
-      if (ENEMY_TYPES[s.type].boss) { UI.toast(`O ${ENEMY_TYPES[s.type].name.toUpperCase()} chegou pelo ${{ W: 'oeste', E: 'leste', N: 'norte', S: 'sul' }[s.from]}! Maior, mais forte e de armadura.`, 'bad'); SFX.play('bad'); }
+      if (ENEMY_TYPES[s.type].boss) { UI.toast(`O ${ENEMY_TYPES[s.type].name.toUpperCase()} chegou pelo ${{ W: 'oeste', E: 'leste', N: 'norte', S: 'sul' }[s.from]}! Maior, mais forte e de armadura.`, 'bad'); SFX.play('bad'); Juice.shake(0.5); }
     }
     if (!this.queue.length && this.alive() === 0) { this.active = false; Clock.holdT = 0; Game.onWaveCleared(this.num); }
   },
@@ -4351,6 +4383,7 @@ const R = {
     const g = this.g; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1f3319'; g.fillRect(0, 0, this.cv.width, this.cv.height);
     if (!World.ground) return;
     Cam.clampPos();
+    const cx0 = Cam.x, cy0 = Cam.y; Cam.x += Juice.ox / Cam.z; Cam.y += Juice.oy / Cam.z;   // tremor: a câmera sai do lugar só durante o desenho
     this.worldXf();
     const a = this.s2w(0, 0), b = this.s2w(this.W, this.H), V = { x0: a.x - 80, y0: a.y - 60, x1: b.x + 80, y1: b.y + 160 };
     const inV = (x, y) => x > V.x0 && x < V.x1 && y > V.y0 && y < V.y1;
@@ -4418,6 +4451,7 @@ const R = {
     if (d > 0.2) for (const p of G.particles) if (p.fly) { const al = Math.sin(clamp(p.life / p.max, 0, 1) * Math.PI) * (d / 0.62); g.globalAlpha = al * 0.35; g.fillStyle = '#dfff7a'; g.fillRect(p.x - 3, p.y - 3, 6, 6); g.globalAlpha = al; g.fillRect(p.x - 1, p.y - 1, 2, 2); }
     g.globalAlpha = 1;
     this.drawOverlays();
+    Cam.x = cx0; Cam.y = cy0;
   },
   // Sombras projetadas no chão (luz vinda da direita): a silhueta do próprio sprite, achatada e inclinada para a esquerda.
   // Todas vão numa camada só, desenhada antes dos objetos, para sombras sobrepostas não escurecerem em dobro.
@@ -4903,6 +4937,7 @@ const UI = {
       case 'menu-config': this.menuView('menu-config'); break;
       case 'menu-back': this.menuView('menu-main'); break;
       case 'menu-exit': window.close(); this.menuView('menu-bye'); break;   // o navegador só fecha abas abertas por script
+      case 'shake': Juice.setShake(Juice.shakeLv === 1 ? 0.5 : Juice.shakeLv === 0.5 ? 0 : 1); break;
       case 'tut-reset': Tut.resetSaved(); { const b = document.querySelector('[data-act="tut-reset"]'); if (b) b.textContent = 'Tutorial volta no próximo jogo ✓'; } break;
       case 'menu-load': SFX.init(); if (Save.load()) { Tut.disable(); this.showScreen(null); G.running = true; G.paused = false; this.toast('Jogo carregado.', 'good'); } break;
       case 'fullscreen': if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); break;
@@ -6079,7 +6114,8 @@ function boot() {
   showVersion();
   document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('vol-slider')) SFX.setVol(e.target.value / 100); });
   document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('mus-slider')) MUS.setVol(e.target.value / 100); });
-  SFX.setVol(SFX.vol); MUS.setVol(MUS.vol);   // poe o valor salvo nos controles de volume
+  document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('sfx-slider')) SFX.setSfxVol(e.target.value / 100); });
+  Juice.setShake(Juice.shakeLv); SFX.setVol(SFX.vol); SFX.setSfxVol(SFX.sfxVol); MUS.setVol(MUS.vol);   // poe o valor salvo nos controles de volume
   setInterval(() => MUS.tick(), 50);   // musica em loop (so toca no jogo, nao no menu inicial)
   buildIcons();
   R.init(); UI.init(); Input.init(); Cursor.init(); Tut.init();
@@ -6095,7 +6131,9 @@ function boot() {
   function frame(now) {
     const rdt = Math.min(0.1, (now - last) / 1000); last = now;
     Input.updateCamera(rdt);
-    if (G.running && !G.paused && !G.over && !UI.screen && !Tut.frozen) { for (let i = 0; i < G.speed; i++) Game.update(Math.min(rdt, 0.05)); Save.tick(rdt); }
+    Juice.tick(rdt);
+    if (Juice.stop > 0) Juice.stop = Math.max(0, Juice.stop - rdt);   // hitstop: o jogo congela por um instante (a tela e o tremor seguem)
+    else if (G.running && !G.paused && !G.over && !UI.screen && !Tut.frozen) { for (let i = 0; i < G.speed; i++) Game.update(Math.min(rdt, 0.05)); Save.tick(rdt); }
     R.draw(rdt); UI.tick(rdt); Tut.tick();
     if (UI.screen === 'start') Menu.draw(rdt);
     requestAnimationFrame(frame);

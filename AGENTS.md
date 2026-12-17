@@ -96,9 +96,9 @@ Legenda: `[x]` pronto · `[~]` parcial · `[ ]` falta · `[?]` não verificado �
 
 **Game feel e juice**
 - [x] Sons procedurais/ElevenLabs, números de dano, poeira de passo, tremor de construção/árvore, animações (12 princípios)
-- [ ] Hitstop em golpes fortes
-- [ ] Flash de dano no porquinho/lobo
-- [ ] Tremor de câmera sutil (e, junto, a opção de reduzir/desligar nas configurações)
+- [x] Hitstop em golpes fortes (`Juice.hit`, v1.32): queda do Alfa 0,22 s, morte de porquinho 0,18 s, construção destruída 0,08 s, pedra da catapulta 0,05 s
+- [x] Flash de dano no porquinho/lobo (já existia: sprite branco enquanto `hurtT`, ver `pigSprite`/`wolfSheetSprite`)
+- [x] Tremor de câmera sutil (`Juice.shake`, v1.32) nos mesmos golpes + chegada do Alfa, com opção Normal/Reduzido/Desligado em Configurações e na Pausa
 - [~] Sinalização de perigo: uivo + banner no anoitecer, aviso de onda e do Alfa; falta telegrafar golpe forte
 - [ ] Momento "clipável" realçado (chegada/queda do Alfa com câmera, slow-motion ou som próprio)
 
@@ -109,8 +109,8 @@ Legenda: `[x]` pronto · `[~]` parcial · `[ ]` falta · `[?]` não verificado �
 **UX, UI e QoL**
 - [x] Menu vivo (cena animada, Jogar em destaque), tela cheia, pausa (Espaço/Esc), toque no celular
 - [x] Volume geral + música separados
-- [ ] Volume de efeitos separado do geral
-- [ ] Opção de reduzir tremor (só faz sentido depois do tremor de câmera)
+- [x] Volume de efeitos separado do geral (`SFX.out` = efeitos → `SFX.master` = geral → saída; a música liga em `SFX.master`; `tlp_sfx`)
+- [x] Opção de reduzir/desligar o tremor (`Juice.shakeLv`, `tlp_shake`)
 - [ ] Inglês (hoje só português); revisar textos que cortam fora da caixa em telas pequenas
 - [ ] Suporte a gamepad com ícones
 - [-] Resolução, V-Sync, janela sem bordas
@@ -130,10 +130,11 @@ Legenda: `[x]` pronto · `[~]` parcial · `[ ]` falta · `[?]` não verificado �
 - [x] Canal de feedback e bugs em 1 clique no menu e na tela final: GitHub Issues (`LINKS`); limite: exige conta no GitHub (o HealerHero tem modal próprio com servidor, em `tools/cloud/feedback/` dele)
 - [x] Sem login, sem DRM, abre direto no navegador
 
-**Ordem sugerida do que falta:** flash de dano → volume de efeitos → hitstop → tremor + opção de reduzir → telegrafar golpe forte → Alfa clipável → dicas guiadas → hitstop/flash/tremor + opção de reduzir → volume de efeitos → inglês → teaser de meta-progressão → gamepad.
+**Ordem sugerida do que falta:** telegrafar golpe forte → Alfa clipável → dicas guiadas → inglês → teaser de meta-progressão → gamepad.
 
 ## 7. Histórico (o que mudou e como)
 
+- **v1.32:** impacto e áudio. (1) `Juice` (`game.js`, antes de `spark`): hitstop (`Juice.stop`; o `frame()` não roda `Game.update` enquanto > 0, a tela segue) e tremor (`trauma` cai 1,6/s, deslocamento = trauma² × 10 px aplicado à `Cam` só dentro de `R.draw`, que restaura no fim). Gatilhos: `Wolf.damage` (Alfa morre), `Pig.die`, `CataStone` (boom), `destroyBuilding`, chegada do Alfa em `Waves.update`. Botão `data-act="shake"` (Normal → Reduzido → Desligado) no menu de configurações e na pausa; `shakeLv` 1/0,5/0 em `tlp_shake`. (2) Volume dos efeitos: `SFX.master` (volume geral, ganho 0,32 × vol) recebe `SFX.out` (efeitos, `sfxVol`) e a música (`MUS.run` liga em `SFX.master`); slider `.sfx-slider` ("Efeitos") ao lado de "Volume geral" e "Música". Cuidado ao editar: um comentário `//` no meio de uma linha com várias instruções engole o resto da linha (quebrou o `MUS.run` uma vez). Flash de dano já existia (`hurtT`).
 - **v1.31:** menu e tela final com links (`LINKS` e `linksHtml()` em `game.js`: Feedback e bugs = GitHub Issues, YouTube @JohnDev1, X @JohnGameDev01, os mesmos do HealerHero); `#menu-social` no menu, `#end-extra` na tela final. A vitória ganha o gancho (`ENDING.hook`) e a prévia do jogo completo (`ENDING.preview`); a derrota só agradece e mostra os links. Checklist atualizado (o aviso de save saiu da lista a pedido do usuário).
 - **v1.30:** **tutorial guiado** (objeto `Tut`, `game.js` logo antes de `boot()`; marcação `#guide-ring`/`#guide-box` no fim do `index.html` e do `jogar.html`, FORA do `#app` para não herdar o texto branco com contorno; CSS no fim do `style.css`). Estilo copiado do HealerHero: moldura `assets/ui/ui-parchment.png`, fontes MedievalSharp e IM Fell English em `assets/fonts/*.woff2` (OFL, baixadas do Google Fonts), texto que "se escreve" (máscara `ink`), destaque piscando (`#guide-ring`, `.dim` escurece o resto com `box-shadow` de 9999 px).
   - **Como funciona:** `Tut.flows` = `build()` (dia 1: armazém de palha nível 1 → lugar no mapa → ✔ → aba Prioridades → Esperto/Construção = Alta → selecionar a obra → ☆ Prioridade → espera a obra → torre nível 1 → lugar → ✔ → espera → selecionar a torre → instalar a Besta) e `night()` (1ª noite com lobo, `Tut.onNight()` chamado em `Game.onPhase` logo depois de `Waves.start`: desliga a Defesa do Valente e ensina a ligar em Alta). Cada passo: `title`, `text` (string ou função), `mode` (`modal` = escurece + congela + trava tudo que não é o destaque; `clear` = congela, mapa livre, sem escurecer; `wait` = o jogo anda e nada é travado), `targets()` (elementos do DOM ou `{world:{x,y,w,h}}` em px de mundo, ex. a obra no mapa), `allow()`, `map` (libera cliques no canvas), `keys`, `needs()` (falso = passo pulado), `done()` (verdadeiro = passo termina sozinho, também ao entrar), `ensure()`, `onEnter()`, `keepBuild`. Sem `keepBuild`, entrar no passo faz `Build.cancel()` (o modo de construção continua ligado depois do ✔ e o clique no mapa marcaria outra obra em vez de selecionar). **Todo passo tem "Próximo"** (pula; os passos seguintes que dependem do que foi pulado se pulam sozinhos via `needs`) e "Pular tutorial" encerra tudo.
