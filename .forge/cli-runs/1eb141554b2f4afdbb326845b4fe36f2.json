@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 2,
+  "provider": "google",
+  "kind": "image",
+  "route": "antigravity-cli",
+  "requestedModel": "agy-image_gen",
+  "options": {
+    "tool": "image_gen"
+  },
+  "promptSha256": "215cde89e959c9b0fed0e1bfe703b6015bc1a1a3e3d7b073057919c144d14ce3",
+  "references": [
+    {
+      "sha256": "8cba278de3dfea49b701bea15f47b3bac8165fc284bf3d15edbc16b8158db266",
+      "bytes": 6728
+    }
+  ],
+  "fingerprint": "ebddd5c21000c67fd7d78f342224c659a4584038105596d8163fa16d41e32c41",
+  "estimate": {
+    "usd": 0.0,
+    "currency": "USD",
+    "pricesVersion": "2026-10-06",
+    "items": [],
+    "basis": "subscription quota call: no per-call USD price; counted by call caps"
+  },
+  "consent": {
+    "provider": "google",
+    "model": "agy-image_gen",
+    "calls": 1,
+    "estimateUsd": 0.0,
+    "route": "antigravity-cli",
+    "quota": true,
+    "account": "the user's own Antigravity sign-in",
+    "note": "uses the subscription quota of that sign-in, never API credit"
+  },
+  "artSource": "host_image",
+  "execution": "execute",
+  "status": "failed",
+  "outputDir": "../../../forge/take_wolf_alpha_B1",
+  "receipt": {
+    "startedAt": "2026-12-17T20:50:45.464Z",
+    "submittedAt": "2026-12-17T20:50:45.473Z",
+    "completedAt": "2026-12-17T20:51:41.197Z",
+    "wallMs": 55732,
+    "providerMs": 55684,
+    "attempt": 1,
+    "purpose": "route_media image",
+    "toolVersion": "cli_media/0.7.0",
+    "outcomeCode": "RATE_LIMIT"
+  },
+  "ledger": {
+    "projectDir": "../..",
+    "reservationId": "2286fe5b091e4b7b8d2ecfa817d327f8",
+    "status": "failed"
+  },
+  "cliRun": {
+    "tool": "agy",
+    "runId": "1eb141554b2f4afdbb326845b4fe36f2",
+    "cwd": "../forge/.take_wolf_alpha_B1.forge-cli-1eb141554b2f-356ebe95",
+    "startedAt": "2026-12-17T20:50:45.464Z",
+    "version": "1.6.0",
+    "versionText": "1.6.0",
+    "recipe": "agy-stream-image/1",
+    "home": "AGY_HOME",
+    "verifiedBefore": true,
+    "conversationId": "0ce55fa7-b329-4736-b313-aeb80189219e",
+    "conversations": [
+      "3985ade5-6e41-4ce8-a449-b47ddfd86767"
+    ]
+  },
+  "error": {
+    "code": "RATE_LIMIT",
+    "message": "no image of this run was found: neither a file its answer names nor a new image in AGY_HOME/brain/<conversation>/; the agent answered: ...eration failed because the image generator returned `RESOURCE_EXHAUSTED` (HTTP 429): \"You have exhausted your capacity on this model. Your quota will reset after "
+  },
+  "errorType": "CliMediaError"
+}

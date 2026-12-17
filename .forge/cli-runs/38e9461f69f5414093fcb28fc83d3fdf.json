@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 2,
+  "provider": "google",
+  "kind": "image",
+  "route": "antigravity-cli",
+  "requestedModel": "agy-image_gen",
+  "options": {
+    "tool": "image_gen"
+  },
+  "promptSha256": "f7d2c2a7bb378efe6c4d6e25d82ea6b23ab0bca78431054c48edb614e011c1d9",
+  "references": [
+    {
+      "sha256": "c4a911b2132521cb485bd1ce805fbfc71cd54334df246d22973b8c31b25c32b9",
+      "bytes": 6073
+    }
+  ],
+  "fingerprint": "fb4d476ce9ae830ef5bf78ef45fc35e8ba8897a98ff1cea721494270b09cd871",
+  "estimate": {
+    "usd": 0.0,
+    "currency": "USD",
+    "pricesVersion": "2026-10-06",
+    "items": [],
+    "basis": "subscription quota call: no per-call USD price; counted by call caps"
+  },
+  "consent": {
+    "provider": "google",
+    "model": "agy-image_gen",
+    "calls": 1,
+    "estimateUsd": 0.0,
+    "route": "antigravity-cli",
+    "quota": true,
+    "account": "the user's own Antigravity sign-in",
+    "note": "uses the subscription quota of that sign-in, never API credit"
+  },
+  "artSource": "host_image",
+  "execution": "execute",
+  "status": "done",
+  "outputDir": "../../../forge/take_pig_pratico_A1",
+  "receipt": {
+    "startedAt": "2026-12-17T20:38:50.051Z",
+    "submittedAt": "2026-12-17T20:38:50.060Z",
+    "completedAt": "2026-12-17T20:40:03.218Z",
+    "wallMs": 73167,
+    "providerMs": 72861,
+    "attempt": 1,
+    "purpose": "route_media image",
+    "toolVersion": "cli_media/0.7.0",
+    "outcomeCode": "ok"
+  },
+  "ledger": {
+    "projectDir": "../..",
+    "reservationId": "a2da390a128946468fe7e52a8d131b67",
+    "status": "done"
+  },
+  "cliRun": {
+    "tool": "agy",
+    "runId": "38e9461f69f5414093fcb28fc83d3fdf",
+    "cwd": "../forge/.take_pig_pratico_A1.forge-cli-38e9461f69f5-51261e18",
+    "startedAt": "2026-12-17T20:38:50.051Z",
+    "version": "1.6.0",
+    "versionText": "1.6.0",
+    "recipe": "agy-stream-image/1",
+    "home": "AGY_HOME",
+    "verifiedBefore": true,
+    "conversationId": "d1115d60-92c9-4f83-8e43-13fb4727dea0",
+    "conversations": [
+      "76ecff7e-ffdf-4dac-add6-fbdf4f82fcbb"
+    ],
+    "sourceRel": "brain/d1115d60-92c9-4f83-8e43-13fb4727dea0/pig_hit_sprite_1797539987319.jpg"
+  },
+  "adoption": {
+    "method": "native-run-folder",
+    "source": "AGY_HOME/brain/d1115d60-92c9-4f83-8e43-13fb4727dea0/pig_hit_sprite_1797539987319.jpg",
+    "sourceSha256": "f907e47544be6eeccab016530ea2a9f821d6e4d460f72870bd5fbb70f9824fbd",
+    "sourceMtime": "2026-12-17T20:39:47Z",
+    "freshAfter": "2026-12-17T20:38:50.063Z",
+    "checks": [
+      "inside AGY_HOME/brain/<conversation>/ or the run folder",
+      "no symlink or junction",
+      "regular file of a sane size",
+      "newer than the run",
+      "magic bytes",
+      "decodes",
+      "named in the agent's answer, else the newest image of the run",
+      "not a reference image",
+      "PNG (converted when agy saved another format)",
+      "exclusive copy with matching sha256"
+    ],
+    "finalAnswerNamesFile": true,
+    "locatedBy": "answer",
+    "converted": {
+      "from": "JPEG",
+      "to": "PNG",
+      "sourceBytes": 304435,
+      "sourceSize": [
+        1024,
+        1024
+      ]
+    }
+  },
+  "artifact": {
+    "path": "../../../forge/take_pig_pratico_A1/generated.png",
+    "sha256": "8508f8f07fdb437f1620fea7efd13ee027926e7ab9d0d789271e2558004b7fb7",
+    "bytes": 597531,
+    "format": "PNG",
+    "size": [
+      1024,
+      1024
+    ]
+  }
+}

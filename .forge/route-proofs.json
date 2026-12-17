@@ -13,6 +13,32 @@
       "method": "cli_media.py run: native tool output adopted from the CLI's own run folder with scoped checks",
       "jobDir": "../forge62/gen1",
       "artifactSha256": "7fe4c32a915b047b632912983f8a3b6f3b01faffa752458838aefd8acb86742f"
+    },
+    {
+      "route": "antigravity-cli",
+      "tool": "image_gen",
+      "version": "1.5.30",
+      "versionText": "1.5.30",
+      "recipe": "agy-stream-image/1",
+      "level": "VERIFIED",
+      "verifiedAt": "2026-12-17T20:34:54.247Z",
+      "runId": "9a6a2b333e7a47698dbc82d30807f097",
+      "method": "cli_media.py run: native tool output adopted from the CLI's own run folder with scoped checks",
+      "jobDir": "../forge/take_wolf_grey_a1",
+      "artifactSha256": "93e2d264ae7a1d52a34fdb6deaa2344d6dfe80916cc5038f0bc05c534b20febb"
+    },
+    {
+      "route": "antigravity-cli",
+      "tool": "image_gen",
+      "version": "1.6.0",
+      "versionText": "1.6.0",
+      "recipe": "agy-stream-image/1",
+      "level": "VERIFIED",
+      "verifiedAt": "2026-12-17T20:47:02.754Z",
+      "runId": "54c6ce2a311e40f89ff9778411fc7b60",
+      "method": "cli_media.py run: native tool output adopted from the CLI's own run folder with scoped checks",
+      "jobDir": "../forge/take_pig_esperto_B1",
+      "artifactSha256": "e8e0390658a2fd6318443739afb578c9219cb40d54543e52acded662a4166996"
     }
   ]
 }

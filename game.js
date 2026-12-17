@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.39 · 17/12/2026';
+const GAME_VERSION = 'v1.41 · 17/12/2026';
 const CHANGELOG = [
+  { v: 'v1.41', d: '17/12/2026', items: [
+    'Todos os sons do lobo (grito de dor, passos, mordida e uivo) 50% mais baixos',
+    'Animação de levar golpe (susto e gemido, feita no Sprite Forge) nos porquinhos Prático e Valente; o resto dos personagens vem em seguida',
+  ] },
   { v: 'v1.39', d: '17/12/2026', items: [
     'Sons novos: cada porquinho grita de um jeito ao ser atacado, e as estruturas fazem barulho diferente conforme o material (palha, madeira ou pedra)',
   ] },
@@ -1133,6 +1137,16 @@ function artPig(id, f) {
   }
   return A;
 }
+// v1.40 (Sprite Forge): 2 quadros PNG por porquinho (assets/pigs/hit_<id>.png, cada um 24x21 como o sprite): [0] gemido, [1] susto. So rosto muda; o resto e o sprite original.
+for (const id of ['pratico', 'valente', 'esperto']) { const im = new Image(); im.src = 'assets/pigs/hit_' + id + '.png'; PROP_IMG['pighit_' + id] = im; }
+function pigHitSprite(id, i, flash) {
+  const im = PROP_IMG['pighit_' + id]; if (!im || !im.complete || im.naturalWidth < 48) return null;
+  return sprite(`pighit|${id}|${i}|${flash}`, () => {
+    const c = document.createElement('canvas'); c.width = 24; c.height = 21; const g = c.getContext('2d'); g.drawImage(im, i * 24, 0, 24, 21, 0, 0, 24, 21);
+    if (flash) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(0, 0, 24, 21); }
+    return { cv: c, ax: 10, ay: 18 };
+  });
+}
 function pigSprite(id, f) {
   return sprite(`pig|${id}|${f.sq}|${f.ears}|${f.shut}|${f.lh}|${f.streak}|${f.leg}|${f.bob}|${f.pose}|${f.tool}|${f.tp}|${f.blink}|${f.inj}|${f.flash}|${f.hurt}|${f.back ? 1 : 0}`,
     () => mk(artPig(id, f), 9, 17, null, false));
@@ -1183,13 +1197,15 @@ function artWolf(P, f) {
 // v0.67: lobos em PNG (assets/wolves). Folha: quadro 0 parado, depois o ataque, o parado de novo, 4 passos, 4 passos de costas e o ataque de costas (mesmos quadros do de frente).
 // ms = duração dos quadros 1.. do ataque; hit = posição em ms do quadro do impacto; rows = altura do lobo na arte.
 const WOLF_SHEET = {
-  grey:   { w: 35, h: 28, ax: 17.5, rows: 21, hit: 3, ms: [130, 260, 60, 120, 160, 90] },
-  archer: { w: 39, h: 28, ax: 19.5, rows: 21, hit: 6, ms: [140, 120, 120, 260, 70, 70, 90, 180] },
-  alpha:  { w: 38, h: 33, ax: 19, rows: 26, hit: 3, ms: [160, 340, 60, 110, 90, 90, 110] },
+  // n = quadros da folha ORIGINAL; os 2 ultimos quadros extras (v1.40, Sprite Forge) sao o "levou golpe": n = gemido (olhos fechados, boca aberta), n+1 = susto (olhos arregalados, orelhas em pe)
+  grey:   { w: 35, h: 28, ax: 17.5, rows: 21, hit: 3, ms: [130, 260, 60, 120, 160, 90], n: 24 },
+  archer: { w: 39, h: 28, ax: 19.5, rows: 21, hit: 6, ms: [140, 120, 120, 260, 70, 70, 90, 180], n: 28 },
+  alpha:  { w: 38, h: 33, ax: 19, rows: 26, hit: 3, ms: [160, 340, 60, 110, 90, 90, 110], n: 26 },
 };
 for (const k in WOLF_SHEET) { const im = new Image(); im.src = 'assets/wolves/' + k + '.png'; PROP_IMG['wolf_' + k] = im; }
 // quadro do lobo: o golpe começa antes (pelo tempo que falta, atkT) para o impacto cair junto com o dano
 function wolfFrame(w, S) {
+  if (w.hitT > 0 && PROP_IMG['wolf_' + w.def.look].naturalWidth >= (S.n + 2) * S.w) { const el = 0.3 - w.hitT; if (el < 0.24) return S.n + (el < 0.08 ? 1 : 0); }   // levando golpe: susto (0,08 s) e gemido (ate 0,24 s), depois volta ao normal
   if (w.movingT > 0) return S.ms.length + 2 + Math.floor(w.walkT / 0.15) % 4 + (w.back ? 4 : 0);   // 4 passos de frente, 4 de costas
   const pre = S.ms.slice(0, S.hit).reduce((a, b) => a + b, 0) / 1000, post = S.ms.slice(S.hit).reduce((a, b) => a + b, 0) / 1000;
   let t = w.sinceHit < post ? pre + w.sinceHit : w.state === 'ATTACKING' && w.target && w.atkT < pre ? pre - Math.max(0, w.atkT) : -1;
@@ -2104,6 +2120,7 @@ const SFX = {
     let v = 1;
     if (wx !== undefined) { const d = dist(wx, wy, Cam.x, Cam.y) * Cam.z; v = clamp(1.15 - d / 900, 0, 1); if (v <= 0.02) return; }
     // NIVEIS: acoes (cortar/minerar/construir/regar/guardar) sao as mais altas; sons de ambiente e passos ficam bem abaixo delas (~1/3). Ao mexer, mantenha essa ordem.
+    if (name === 'bite' || name === 'howl') v *= 0.5;   // v1.41: sons do lobo (mordida, uivo, grito de dor, passos) a 50%
     const rv = () => 0.85 + Math.random() * 0.3, rr = (a, b) => a + Math.random() * (b - a);   // variacao de volume e de altura, para nao soar igual
     if (name === 'chop' && this.smp('cortar', 0.8 * v * rv(), rr(0.94, 1.06))) return;          // v1.33: ElevenLabs (cortar arvore)
     if (name === 'pick' && this.smp('minerar', 0.8 * v * rv(), rr(0.94, 1.06))) return;         // minerar pedra
@@ -2113,14 +2130,14 @@ const SFX = {
     if (name === 'structhit') { const cat = { palha: 'ataque_palha', madeira: 'ataque_madeira', pedra: 'ataque_pedra' }[o && o.m]; if (cat && this.smp(cat, 0.75 * v * rv(), rr(0.95, 1.05))) return; }   // estrutura atacada, por material
     if (name === 'wavewin' && this.smp('vitoria', 0.8, 1)) return;                                 // v1.37: fanfarra ao vencer a onda / o jogo
     if (name === 'wavelose' && this.smp('derrota', 0.8, 1)) return;                                // derrota (fim de jogo)
-    if (name === 'wolfhurt') { const cat = { wolf: 'dano_lobo', archer: 'dano_arqueiro', alpha: 'dano_alfa' }[o && o.t]; if (cat && this.smp(cat, 0.6 * v * rv(), rr(0.96, 1.04))) return; }   // grito de dor proprio de cada tipo de lobo
+    if (name === 'wolfhurt') { const cat = { wolf: 'dano_lobo', archer: 'dano_arqueiro', alpha: 'dano_alfa' }[o && o.t]; if (cat && this.smp(cat, 0.3 * v * rv(), rr(0.96, 1.04))) return; }   // grito de dor proprio de cada tipo de lobo
     if (name === 'boom' && this.smp('pedraimpacto', 0.95 * v * rv(), rr(0.93, 1.07))) return;      // v1.36: pedra da catapulta batendo no chao
     if (name === 'bolthit' && this.smp('flechaimpacto', 0.85 * v * rv(), rr(0.94, 1.06))) return;  // v1.36: flecha da besta acertando o lobo
     if (name === 'rooster' && this.smp('galo', 0.55, rr(0.97, 1.03))) return;                   // galo ao amanhecer (sem posicao: toca igual em qualquer lugar)
     if (name === 'hammer' && this.smp('martelada', 0.7 * v * rv(), rr(0.95, 1.1))) return;
     if (name === 'store' && this.smp('armazem', 0.7 * v * rv(), rr(0.92, 1.08))) return;
     if (name === 'step' && this.smp('passos', 0.12 * v * rv(), rr(1.08, 1.25))) return;       // porquinho: 1 passo a cada 0,22 s -> recorte de 0,2 s levemente acelerado
-    if (name === 'wstep' && this.smp('passos', 0.1 * v * rv(), rr(1.3, 1.5))) return;         // lobo: 1 passo a cada 0,15 s -> bem acelerado
+    if (name === 'wstep' && this.smp('passos', 0.05 * v * rv(), rr(1.3, 1.5))) return;         // lobo: 1 passo a cada 0,15 s -> bem acelerado
     if (name === 'frog' && this.smp('sapo', 0.15 * v * rv(), (o && o.rate) || rr(0.9, 1.12))) return;
     if (name === 'splash' && this.smp('peixe', 0.18 * v * rv(), rr(0.92, 1.08))) return;
     if (name === 'bird' && this.smp('passarinho', 0.15 * v * rv(), ((o && o.rate) || 1) * rr(0.96, 1.05))) return;
@@ -3085,7 +3102,7 @@ class Wolf {
     this.maxHp = Math.round(d.hp * mult.hp * WOLF_HP_MULT); this.hp = this.maxHp; this.dmg = d.dmg * mult.dmg;
     this.speed = d.speed * rnd(0.9, 1.1); this.range = d.range; this.atkInterval = d.atkInterval; this.detect = d.detect;
     this.x = x; this.y = y; this.path = []; this.target = null; this.goal = null; this.repathT = 0; this.scanT = Math.random() * 0.3;
-    this.atkT = 0.6; this.dir = 1; this.walkT = 0; this.movingT = 0; this.atkAnim = 0; this.sinceHit = 9; this.hurtT = 0; this.dead = false; this.deadT = 0; this.state = 'ADVANCING';
+    this.atkT = 0.6; this.dir = 1; this.walkT = 0; this.movingT = 0; this.atkAnim = 0; this.hitT = 0; this.sinceHit = 9; this.hurtT = 0; this.dead = false; this.deadT = 0; this.state = 'ADVANCING';
   }
   tile() { return { x: clamp(Math.floor(this.x / TILE), 0, MAP_W - 1), y: clamp(Math.floor(this.y / TILE), 0, MAP_H - 1) }; }
   distTo(t) { return t instanceof Building ? t.distFrom(this.x, this.y) : dist(this.x, this.y, ...pigPos(t)); }
@@ -3131,7 +3148,7 @@ class Wolf {
       if (free(this.x, ny)) this.y = ny; else this.ky = 0;
       const f = Math.exp(-8 * dt); this.kx *= f; this.ky *= f; if (Math.abs(this.kx) + Math.abs(this.ky) < 4) this.kx = this.ky = 0;
     }
-    this.hurtT = Math.max(0, this.hurtT - dt); this.atkAnim = Math.max(0, this.atkAnim - dt); this.sinceHit += dt; this.atkT -= dt; this.movingT -= dt;
+    this.hurtT = Math.max(0, this.hurtT - dt); this.hitT = Math.max(0, this.hitT - dt); this.atkAnim = Math.max(0, this.atkAnim - dt); this.sinceHit += dt; this.atkT -= dt; this.movingT -= dt;
     const sk = Math.floor(this.walkT / 0.15); if (this.movingT > 0 && sk !== this.sk) { this.sk = sk; if (UI.screen !== 'start') SFX.play('wstep', this.x, this.y); }   // 1 passo por quadro da pata (0,15 s)
     if (this.flee) {                                // amanheceu: foge para a floresta e some
       this.fleeT += dt; const a = Math.atan2(this.y - 22 * TILE, this.x - 32 * TILE);
@@ -3222,7 +3239,7 @@ class Wolf {
   damage(a, src) {
     if (this.dead) return;
     const arm = this.def.armor || 0; if (arm) a = Math.max(1, a - arm);   // armadura (Lobo Alfa): tira um tanto de cada golpe
-    this.hp -= a; this.hurtT = 0.12; this.hurtSnd(false); floatText(this.x, this.y - 34 * (this.def.scale || 1), '-' + Math.round(a), arm ? '#c9ced6' : '#ffffff', 12);
+    this.hp -= a; this.hurtT = 0.12; this.hitT = 0.3; this.hurtSnd(false); floatText(this.x, this.y - 34 * (this.def.scale || 1), '-' + Math.round(a), arm ? '#c9ced6' : '#ffffff', 12);
     for (let i = 0; i < 4; i++) spark(this.x + rnd(-8, 8), this.y - rnd(6, 22), arm && i % 2 ? '#e8ecf2' : '#b3122a');
     if (src instanceof Pig && !src.onTower && (!this.target || dist(this.x, this.y, src.x, src.y) < 60)) { this.target = src; this.path = []; }
     if (this.hp <= 0) {
@@ -4783,7 +4800,8 @@ const R = {
     // carrinho: na frente do porquinho conforme o rumo (para cima ele fica atrás no desenho, mais longe)
     const view = p.view || 'side', cart = () => this.drawCart(x + (view === 'side' ? (p.dir < 0 ? -26 : 26) : 0), y + (view === 'up' ? -22 : view === 'down' ? 16 : 0), p.dir < 0 ? -1 : 1, p.carry.amount > 0 ? p.carry.type : null, p.movingT > 0 ? p.walkT : 0, view);
     if (p.cart && view === 'up') cart();
-    drawSpr(g, pigSprite(p.def.id, f), x, y, p.dir < 0);
+    const hs = p.hurtT > 0 && !p.dead ? (() => { const el = 0.3 - p.hurtT; return el < 0.24 ? pigHitSprite(p.def.id, el < 0.08 ? 1 : 0, el < 0.04 ? 1 : 0) : null; })() : null;   // levando golpe: susto e depois gemido
+    drawSpr(g, hs || pigSprite(p.def.id, f), x, y, p.dir < 0);
     if (p.cart && view !== 'up') cart();
     if (p.carry.amount > 0 && p.carry.type && !p.cart) {   // com carrinho de mão a carga vai na caçamba, não na cabeça
       g.save(); g.translate(0, f.load);

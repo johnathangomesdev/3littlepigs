@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 2,
+  "provider": "google",
+  "kind": "image",
+  "route": "antigravity-cli",
+  "requestedModel": "agy-image_gen",
+  "options": {
+    "tool": "image_gen"
+  },
+  "promptSha256": "772584e3912f99d1606bcb6ee1c674c9a5712516a83f968e9c11468bf862892c",
+  "references": [
+    {
+      "sha256": "9583bdec6576910e50f4e97425a7339d37ee338d0ce9c43db92b1c937c864333",
+      "bytes": 6130
+    }
+  ],
+  "fingerprint": "b17d9227b2283eca5e34d60c8247c9903758824eaaa41e9a87b922224395c218",
+  "estimate": {
+    "usd": 0.0,
+    "currency": "USD",
+    "pricesVersion": "2026-10-06",
+    "items": [],
+    "basis": "subscription quota call: no per-call USD price; counted by call caps"
+  },
+  "consent": {
+    "provider": "google",
+    "model": "agy-image_gen",
+    "calls": 1,
+    "estimateUsd": 0.0,
+    "route": "antigravity-cli",
+    "quota": true,
+    "account": "the user's own Antigravity sign-in",
+    "note": "uses the subscription quota of that sign-in, never API credit"
+  },
+  "artSource": "host_image",
+  "execution": "execute",
+  "status": "done",
+  "outputDir": "../../../forge/take_pig_esperto_B1",
+  "receipt": {
+    "startedAt": "2026-12-17T20:45:36.115Z",
+    "submittedAt": "2026-12-17T20:45:36.133Z",
+    "completedAt": "2026-12-17T20:47:02.689Z",
+    "wallMs": 86573,
+    "providerMs": 86014,
+    "attempt": 1,
+    "purpose": "route_media image",
+    "toolVersion": "cli_media/0.7.0",
+    "outcomeCode": "ok"
+  },
+  "ledger": {
+    "projectDir": "../..",
+    "reservationId": "647f0f1d952442baa88e01c2b1193686",
+    "status": "done"
+  },
+  "cliRun": {
+    "tool": "agy",
+    "runId": "54c6ce2a311e40f89ff9778411fc7b60",
+    "cwd": "../forge/.take_pig_esperto_B1.forge-cli-54c6ce2a311e-b3e7249e",
+    "startedAt": "2026-12-17T20:45:36.115Z",
+    "version": "1.6.0",
+    "versionText": "1.6.0",
+    "recipe": "agy-stream-image/1",
+    "home": "AGY_HOME",
+    "verifiedBefore": true,
+    "conversationId": "ae5c22cb-4dc6-46dd-87e3-54ba8b9b2406",
+    "conversations": [
+      "988b5ae9-7c09-4088-9f1c-1b014d61989c"
+    ],
+    "sourceRel": "brain/ae5c22cb-4dc6-46dd-87e3-54ba8b9b2406/piglet_startled_1797540406660.jpg"
+  },
+  "adoption": {
+    "method": "native-run-folder",
+    "source": "AGY_HOME/brain/ae5c22cb-4dc6-46dd-87e3-54ba8b9b2406/piglet_startled_1797540406660.jpg",
+    "sourceSha256": "b7bcad01dc13f8185a75bc432a7c0476bfa6de35614fbe2bc1e48952dcdd0867",
+    "sourceMtime": "2026-12-17T20:46:46Z",
+    "freshAfter": "2026-12-17T20:45:36.139Z",
+    "checks": [
+      "inside AGY_HOME/brain/<conversation>/ or the run folder",
+      "no symlink or junction",
+      "regular file of a sane size",
+      "newer than the run",
+      "magic bytes",
+      "decodes",
+      "named in the agent's answer, else the newest image of the run",
+      "not a reference image",
+      "PNG (converted when agy saved another format)",
+      "exclusive copy with matching sha256"
+    ],
+    "finalAnswerNamesFile": true,
+    "locatedBy": "answer",
+    "converted": {
+      "from": "JPEG",
+      "to": "PNG",
+      "sourceBytes": 362040,
+      "sourceSize": [
+        1024,
+        1024
+      ]
+    }
+  },
+  "artifact": {
+    "path": "../../../forge/take_pig_esperto_B1/generated.png",
+    "sha256": "e8e0390658a2fd6318443739afb578c9219cb40d54543e52acded662a4166996",
+    "bytes": 709638,
+    "format": "PNG",
+    "size": [
+      1024,
+      1024
+    ]
+  }
+}

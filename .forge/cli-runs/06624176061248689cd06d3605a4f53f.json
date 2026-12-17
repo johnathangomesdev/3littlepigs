@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 2,
+  "provider": "openai",
+  "kind": "image",
+  "route": "codex-cli",
+  "requestedModel": "codex-image_gen",
+  "options": {
+    "tool": "image_gen"
+  },
+  "promptSha256": "553d8f98802e7d62dc720ad691fba031d887099f3092395723c9f73b2d7a7d23",
+  "references": [
+    {
+      "sha256": "8cba278de3dfea49b701bea15f47b3bac8165fc284bf3d15edbc16b8158db266",
+      "bytes": 6728
+    }
+  ],
+  "fingerprint": "1a537d92ec7809e34a7638f55325d31f831627d8897fd33946b93b5cde98a90f",
+  "estimate": {
+    "usd": 0.0,
+    "currency": "USD",
+    "pricesVersion": "2026-10-06",
+    "items": [],
+    "basis": "subscription quota call: no per-call USD price; counted by call caps"
+  },
+  "consent": {
+    "provider": "openai",
+    "model": "codex-image_gen",
+    "calls": 1,
+    "estimateUsd": 0.0,
+    "route": "codex-cli",
+    "quota": true,
+    "account": "the user's own Codex sign-in (ChatGPT)",
+    "note": "uses the subscription quota of that sign-in, never API credit"
+  },
+  "artSource": "host_image",
+  "execution": "execute",
+  "status": "failed",
+  "outputDir": "../../../forge/take_wolf_alpha_A1",
+  "receipt": {
+    "startedAt": "2026-12-17T20:49:33.509Z",
+    "submittedAt": "2026-12-17T20:49:33.520Z",
+    "completedAt": "2026-12-17T20:49:43.735Z",
+    "wallMs": 10226,
+    "providerMs": 10202,
+    "attempt": 1,
+    "purpose": "route_media image",
+    "toolVersion": "cli_media/0.7.0",
+    "outcomeCode": "TOOL_UNAVAILABLE"
+  },
+  "ledger": {
+    "projectDir": "../..",
+    "reservationId": "04c3876aaa404a0597749d2ce99229be",
+    "status": "failed"
+  },
+  "cliRun": {
+    "tool": "codex",
+    "runId": "06624176061248689cd06d3605a4f53f",
+    "cwd": "<tmp>/forge-cli-066241760612-dbe9e9df",
+    "startedAt": "2026-12-17T20:49:33.509Z",
+    "version": "0.167.0",
+    "versionText": "codex-cli 0.167.0",
+    "recipe": "codex-exec-imagegen/1",
+    "home": "CODEX_HOME",
+    "verifiedBefore": false,
+    "threadId": "01a285c4-71ea-70f2-933c-6ac4a008fcbd"
+  },
+  "error": {
+    "code": "TOOL_UNAVAILABLE",
+    "message": "the CLI does not offer its native image tool to this sign-in"
+  },
+  "errorType": "CliMediaError"
+}

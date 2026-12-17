@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 2,
+  "provider": "openai",
+  "kind": "image",
+  "route": "codex-cli",
+  "requestedModel": "codex-image_gen",
+  "options": {
+    "tool": "image_gen"
+  },
+  "promptSha256": "abebc2ac8aabde9eef76d2687419182455db3dead418252fbb3f7434f713bdaf",
+  "references": [
+    {
+      "sha256": "c4a911b2132521cb485bd1ce805fbfc71cd54334df246d22973b8c31b25c32b9",
+      "bytes": 6073
+    }
+  ],
+  "fingerprint": "3caff5961d96ecfe996e463e54cb29b1e084a53393b543694669f20f0cbf9cb4",
+  "estimate": {
+    "usd": 0.0,
+    "currency": "USD",
+    "pricesVersion": "2026-10-06",
+    "items": [],
+    "basis": "subscription quota call: no per-call USD price; counted by call caps"
+  },
+  "consent": {
+    "provider": "openai",
+    "model": "codex-image_gen",
+    "calls": 1,
+    "estimateUsd": 0.0,
+    "route": "codex-cli",
+    "quota": true,
+    "account": "the user's own Codex sign-in (ChatGPT)",
+    "note": "uses the subscription quota of that sign-in, never API credit"
+  },
+  "artSource": "host_image",
+  "execution": "execute",
+  "status": "failed",
+  "outputDir": "../../../forge/take_pig_pratico_B1",
+  "receipt": {
+    "startedAt": "2026-12-17T20:40:04.460Z",
+    "submittedAt": "2026-12-17T20:40:04.471Z",
+    "completedAt": "2026-12-17T20:40:14.134Z",
+    "wallMs": 9674,
+    "providerMs": 9649,
+    "attempt": 1,
+    "purpose": "route_media image",
+    "toolVersion": "cli_media/0.7.0",
+    "outcomeCode": "TOOL_UNAVAILABLE"
+  },
+  "ledger": {
+    "projectDir": "../..",
+    "reservationId": "74278887eaf548958c587811bdd782b0",
+    "status": "failed"
+  },
+  "cliRun": {
+    "tool": "codex",
+    "runId": "fec5fe51d5e94b01b214e010001e33bb",
+    "cwd": "<tmp>/forge-cli-fec5fe51d5e9-3607ea1b",
+    "startedAt": "2026-12-17T20:40:04.460Z",
+    "version": "0.167.0",
+    "versionText": "codex-cli 0.167.0",
+    "recipe": "codex-exec-imagegen/1",
+    "home": "CODEX_HOME",
+    "verifiedBefore": false,
+    "threadId": "01a285bb-c305-7c52-8786-cf4c89fee5aa"
+  },
+  "error": {
+    "code": "TOOL_UNAVAILABLE",
+    "message": "the CLI does not offer its native image tool to this sign-in"
+  },
+  "errorType": "CliMediaError"
+}

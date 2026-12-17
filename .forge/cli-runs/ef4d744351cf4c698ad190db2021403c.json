@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 2,
+  "provider": "google",
+  "kind": "image",
+  "route": "antigravity-cli",
+  "requestedModel": "agy-image_gen",
+  "options": {
+    "tool": "image_gen"
+  },
+  "promptSha256": "19ebecc383081a727ad3e4e1f4532a894e9d8aaf209f9993845bf2f2be2317fa",
+  "references": [
+    {
+      "sha256": "cc2258ea50086571b04522f32bbadcc226efcb408a0c298de53ca4d2f9428962",
+      "bytes": 6354
+    }
+  ],
+  "fingerprint": "d383c8f40147c2957b7c4045d83273d3ddc63c7675e6b53171f3ea400925c4ae",
+  "estimate": {
+    "usd": 0.0,
+    "currency": "USD",
+    "pricesVersion": "2026-10-06",
+    "items": [],
+    "basis": "subscription quota call: no per-call USD price; counted by call caps"
+  },
+  "consent": {
+    "provider": "google",
+    "model": "agy-image_gen",
+    "calls": 1,
+    "estimateUsd": 0.0,
+    "route": "antigravity-cli",
+    "quota": true,
+    "account": "the user's own Antigravity sign-in",
+    "note": "uses the subscription quota of that sign-in, never API credit"
+  },
+  "artSource": "host_image",
+  "execution": "execute",
+  "status": "done",
+  "outputDir": "../../../forge/take_wolf_grey_b1",
+  "receipt": {
+    "startedAt": "2026-12-17T20:35:28.799Z",
+    "submittedAt": "2026-12-17T20:35:28.810Z",
+    "completedAt": "2026-12-17T20:36:50.784Z",
+    "wallMs": 81985,
+    "providerMs": 81705,
+    "attempt": 1,
+    "purpose": "route_media image",
+    "toolVersion": "cli_media/0.7.0",
+    "outcomeCode": "ok"
+  },
+  "ledger": {
+    "projectDir": "../..",
+    "reservationId": "ce01f7aba548449fa3bcbc7f44dd4eac",
+    "status": "done"
+  },
+  "cliRun": {
+    "tool": "agy",
+    "runId": "ef4d744351cf4c698ad190db2021403c",
+    "cwd": "../forge/.take_wolf_grey_b1.forge-cli-ef4d744351cf-6b635fca",
+    "startedAt": "2026-12-17T20:35:28.799Z",
+    "version": "1.6.0",
+    "versionText": "1.6.0",
+    "recipe": "agy-stream-image/1",
+    "home": "AGY_HOME",
+    "verifiedBefore": false,
+    "conversationId": "3b907dc1-c482-4070-867a-43e3d6e69ad4",
+    "conversations": [
+      "b09565c1-ba3e-4d33-836d-33dc0dc4add0"
+    ],
+    "sourceRel": "brain/3b907dc1-c482-4070-867a-43e3d6e69ad4/wolf_grey_hit_v2_1797539795728.jpg"
+  },
+  "adoption": {
+    "method": "native-run-folder",
+    "source": "AGY_HOME/brain/3b907dc1-c482-4070-867a-43e3d6e69ad4/wolf_grey_hit_v2_1797539795728.jpg",
+    "sourceSha256": "8e2a4f53057d56ebb00a3f094ac601367a7ff55622fcefaaef1d3439b8e5ddd8",
+    "sourceMtime": "2026-12-17T20:36:35Z",
+    "freshAfter": "2026-12-17T20:35:28.814Z",
+    "checks": [
+      "inside AGY_HOME/brain/<conversation>/ or the run folder",
+      "no symlink or junction",
+      "regular file of a sane size",
+      "newer than the run",
+      "magic bytes",
+      "decodes",
+      "named in the agent's answer, else the newest image of the run",
+      "not a reference image",
+      "PNG (converted when agy saved another format)",
+      "exclusive copy with matching sha256"
+    ],
+    "finalAnswerNamesFile": true,
+    "locatedBy": "answer",
+    "converted": {
+      "from": "JPEG",
+      "to": "PNG",
+      "sourceBytes": 271067,
+      "sourceSize": [
+        1024,
+        1024
+      ]
+    }
+  },
+  "artifact": {
+    "path": "../../../forge/take_wolf_grey_b1/generated.png",
+    "sha256": "e8eaaeeaafe12ce222e5876de0aa1e11dbab0cfc90a94140efab3cab89c44d8b",
+    "bytes": 504980,
+    "format": "PNG",
+    "size": [
+      1024,
+      1024
+    ]
+  }
+}
