@@ -562,3 +562,13 @@ html[data-cur="cross"] #game { cursor: var(--cur-cross), crosshair !important; }
 #guide-box .g-next:active { translate: 0 2px; filter: brightness(1.2); }
 #guide-box .g-skip { padding: .3em .4em; background: none; border: none; font-family: 'IM Fell English', Georgia, serif; font-style: italic; color: #6b4a2e; font-size: .85em; }
 @media (max-height: 500px) { #guide-box { padding: 7px 12px; font-size: 12.5px; width: min(520px, calc(100vw - 32px)); } #guide-box .g-title { font-size: 1.2em; } #guide-box .g-row { margin-top: 5px; } #guide-box .g-next { padding: 3px 14px; } }
+
+/* ---------- v1.31: links (feedback, redes) no menu e na tela final; gancho e prévia na vitória ---------- */
+a.btn { text-decoration: none; display: inline-block; text-align: center; }
+#menu-social { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; z-index: 3; }
+#end-extra { text-align: center; margin: 4px 0 8px; }
+#end-extra .ending { font-size: 19px; color: #ffd966 !important; margin: 6px 0; line-height: 1.2; }
+#end-extra .preview { margin: 2px 0; font-size: 16px; }
+#end-extra ul.preview { list-style: none; padding: 0; }
+#end-extra .thanks { font-size: 17px; margin: 8px 0 6px; }
+#end-extra .links { justify-content: center; flex-wrap: wrap; }

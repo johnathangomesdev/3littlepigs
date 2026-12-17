@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.30 · 17/12/2026';
+const GAME_VERSION = 'v1.31 · 17/12/2026';
 const CHANGELOG = [
+  { v: 'v1.31', d: '17/12/2026', items: [
+    'Links para mandar feedback e reportar bugs e para seguir o projeto no YouTube e no X, no menu e na tela final',
+    'A vitória ganhou um gancho e uma prévia do jogo completo',
+  ] },
   { v: 'v1.30', d: '17/12/2026', items: [
     'Tutorial guiado em pergaminho: a tela escurece e mostra onde clicar. Ensina o armazém de palha, a prioridade dos porquinhos, a prioridade da obra, a torre e, na primeira noite, a Defesa',
     'Todo passo tem "Próximo" (para quem já sabe) e dá para pular o tutorial; em Configurações há "Rever tutorial"',
@@ -4834,6 +4838,19 @@ function wallShadow(S, b, sol) {
   if (m & 8) varrer(-1, y0, x1, y1);
 }
 /* ================================= 13. INTERFACE ================================ */
+// Links e textos do menu e da tela final (os mesmos do HealerHero). Para mudar: edite só aqui.
+const LINKS = [
+  { t: 'Feedback e bugs', href: 'https://github.com/johnathangomesdev/3littlepigs/issues/new', tip: 'Conte o que achou ou reporte um problema (precisa de conta no GitHub)' },
+  { t: 'YouTube', href: 'https://www.youtube.com/@JohnDev1', tip: 'Siga o projeto no YouTube' },
+  { t: 'Twitter / X', href: 'https://x.com/JohnGameDev01', tip: 'Siga o projeto no X' },
+];
+const linksHtml = () => LINKS.map(l => `<a class="btn sm" href="${l.href}" target="_blank" rel="noopener" title="${l.tip}">${l.t}</a>`).join('');
+// Prévia do jogo completo e gancho da vitória (lobos veloz e forte já existem em ENEMY_TYPES com future: true)
+const ENDING = {
+  hook: 'Mas a floresta ainda não está em paz… Ao amanhecer, uivos mais fortes e velozes ecoam ao longe.',
+  preview: ['Lobos velozes e lobos fortes, que exigem outras defesas', 'Mais noites e mais surpresas na floresta'],
+};
+
 const UI = {
   ready: false, panel: null, screen: 'start', moveMode: false, t: 0, lastMain: '', lastSel: '', lastBar: '', lastDock: '', _dirty: true, tab: 0, hoverType: null, lastMedal: '',
   init() {
@@ -4845,6 +4862,7 @@ const UI = {
       const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
       e.preventDefault(); SFX.init(); this.act(b.dataset.act, b.dataset); SFX.play('click');
     });
+    this.el('menu-social').innerHTML = linksHtml();
     this.ready = true; this.showAvatar(); this.layout();
   },
   layout() {
@@ -4959,6 +4977,9 @@ const UI = {
       : G.endless
         ? `${why || ''}<br>Modo Infinito: sobreviveu a <b>${G.wave - 1 + (G.waveCleared ? 1 : 0)}</b> noites e derrotou <b>${G.kills}</b> lobos.<br>Recorde: <b>${endlessBest()}</b> noites.`
         : `${why || ''}<br>Você chegou à onda <b>${G.wave}</b> e derrotou <b>${G.kills}</b> lobos.`;
+    // agradecimento, gancho e prévia (só na vitória do modo normal) e links para seguir o projeto / mandar feedback
+    this.el('end-extra').innerHTML = `${win ? `<p class="ending">${ENDING.hook}</p><p class="preview"><b>No jogo completo:</b></p><ul class="preview">${ENDING.preview.map(s => `<li>${s}</li>`).join('')}</ul>` : ''}
+      <p class="thanks">Obrigado por jogar Piglets Must Live!</p><div class="btnrow links">${linksHtml()}</div>`;
     this.showScreen('end');
   },
   openPanel(p) { if (p === 'build') p = null; this.panel = p; if (Build.type && p) Build.cancel(); this.dirty(); },

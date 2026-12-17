@@ -90,7 +90,7 @@ Legenda: `[x]` pronto · `[~]` parcial · `[ ]` falta · `[?]` não verificado �
 **Estrutura, duração e ritmo**
 - [x] Duração ~35-55 min (11 noites em 22 dias, `MIN_PER_SEC` 4,8; 2x/3x e avanço das noites tranquilas encurtam)
 - [x] Arco: desafio crescente → clímax (Lobo Alfa na noite 11)
-- [ ] Gancho final (cliffhanger) depois da vitória
+- [x] Gancho final (cliffhanger) na vitória: texto em `ENDING.hook` (`game.js`), troque à vontade
 - [x] Reinício sem atrito (Jogar novamente, Reiniciar na pausa, Tela inicial)
 - [x] Variedade controlada: besta, catapulta, 3 níveis de torre, 3 porquinhos, cartas roguelike
 
@@ -119,22 +119,22 @@ Legenda: `[x]` pronto · `[~]` parcial · `[ ]` falta · `[?]` não verificado �
 - [x] Build pública limpa: `jogar.html` (`NO_DEV`) sem botão DEV, F2, robô ou autotest; `index.html` é a versão de desenvolvimento
 - [x] A lista de novidades (`CHANGELOG`) não cita mais o modo DEV (entrada v0.13 removida na v1.29)
 - [x] Salvamento: automático a cada amanhecer, ao pausar/ir ao menu e ao fechar a aba (`Save.write`)
-- [ ] Aviso de que o save vale (ou não) para o jogo completo
 - [x] Versão no canto da tela
 - [?] Performance em PC mais fraco e em 16:9/16:10/celular
 - [?] Música e sons sem problema de direitos (música é original e sintetizada; conferir a licença dos sons do ElevenLabs e das referências)
 
 **Conversão, feedback e marketing**
-- [~] Tela final: mostra estatísticas (lobos, porquinhos vivos, dias) e agradece; falta prévia do jogo completo
-- [ ] Prévia do que terá no jogo completo (novos chefes, áreas, modos) — precisa do plano do usuário
-- [ ] Call to Action com link da loja/projeto (wishlist, seguir) — precisa do link do usuário
-- [ ] Canal de feedback e bugs em 1 clique (menu e tela final) — precisa do canal (Discord, formulário, e-mail ou GitHub Issues)
+- [x] Tela final: estatísticas, agradecimento, gancho, prévia e links (`UI.showEnd`, `#end-extra`)
+- [x] Prévia do jogo completo (`ENDING.preview`: hoje só lobos velozes/fortes e mais noites — confirmar com o usuário o que realmente vem)
+- [~] Chamada para seguir o projeto: YouTube e X (`LINKS`); falta o link da loja/wishlist e o da Linktree do Steamboat Studio
+- [x] Canal de feedback e bugs em 1 clique no menu e na tela final: GitHub Issues (`LINKS`); limite: exige conta no GitHub (o HealerHero tem modal próprio com servidor, em `tools/cloud/feedback/` dele)
 - [x] Sem login, sem DRM, abre direto no navegador
 
-**Ordem sugerida do que falta:** tela final (prévia + CTA + feedback) → dicas guiadas → hitstop/flash/tremor + opção de reduzir → volume de efeitos → inglês → teaser de meta-progressão → gamepad.
+**Ordem sugerida do que falta:** flash de dano → volume de efeitos → hitstop → tremor + opção de reduzir → telegrafar golpe forte → Alfa clipável → dicas guiadas → hitstop/flash/tremor + opção de reduzir → volume de efeitos → inglês → teaser de meta-progressão → gamepad.
 
 ## 7. Histórico (o que mudou e como)
 
+- **v1.31:** menu e tela final com links (`LINKS` e `linksHtml()` em `game.js`: Feedback e bugs = GitHub Issues, YouTube @JohnDev1, X @JohnGameDev01, os mesmos do HealerHero); `#menu-social` no menu, `#end-extra` na tela final. A vitória ganha o gancho (`ENDING.hook`) e a prévia do jogo completo (`ENDING.preview`); a derrota só agradece e mostra os links. Checklist atualizado (o aviso de save saiu da lista a pedido do usuário).
 - **v1.30:** **tutorial guiado** (objeto `Tut`, `game.js` logo antes de `boot()`; marcação `#guide-ring`/`#guide-box` no fim do `index.html` e do `jogar.html`, FORA do `#app` para não herdar o texto branco com contorno; CSS no fim do `style.css`). Estilo copiado do HealerHero: moldura `assets/ui/ui-parchment.png`, fontes MedievalSharp e IM Fell English em `assets/fonts/*.woff2` (OFL, baixadas do Google Fonts), texto que "se escreve" (máscara `ink`), destaque piscando (`#guide-ring`, `.dim` escurece o resto com `box-shadow` de 9999 px).
   - **Como funciona:** `Tut.flows` = `build()` (dia 1: armazém de palha nível 1 → lugar no mapa → ✔ → aba Prioridades → Esperto/Construção = Alta → selecionar a obra → ☆ Prioridade → espera a obra → torre nível 1 → lugar → ✔ → espera → selecionar a torre → instalar a Besta) e `night()` (1ª noite com lobo, `Tut.onNight()` chamado em `Game.onPhase` logo depois de `Waves.start`: desliga a Defesa do Valente e ensina a ligar em Alta). Cada passo: `title`, `text` (string ou função), `mode` (`modal` = escurece + congela + trava tudo que não é o destaque; `clear` = congela, mapa livre, sem escurecer; `wait` = o jogo anda e nada é travado), `targets()` (elementos do DOM ou `{world:{x,y,w,h}}` em px de mundo, ex. a obra no mapa), `allow()`, `map` (libera cliques no canvas), `keys`, `needs()` (falso = passo pulado), `done()` (verdadeiro = passo termina sozinho, também ao entrar), `ensure()`, `onEnter()`, `keepBuild`. Sem `keepBuild`, entrar no passo faz `Build.cancel()` (o modo de construção continua ligado depois do ✔ e o clique no mapa marcaria outra obra em vez de selecionar). **Todo passo tem "Próximo"** (pula; os passos seguintes que dependem do que foi pulado se pulam sozinhos via `needs`) e "Pular tutorial" encerra tudo.
   - **Congelar:** `frame()` não roda `Game.update` com `Tut.frozen`. Trava de entrada: listeners em captura em `window` (`Tut.block`; o jogo trata `pointerdown` direto, por isso trava `pointerdown/mousedown/touchstart/click/dblclick/contextmenu` e o `keydown`).
