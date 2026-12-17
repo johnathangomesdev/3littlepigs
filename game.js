@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.33 · 17/12/2026';
+const GAME_VERSION = 'v1.34 · 17/12/2026';
 const CHANGELOG = [
+  { v: 'v1.34', d: '17/12/2026', items: [
+    'Logo e link do TikTok no menu e na tela final',
+  ] },
   { v: 'v1.33', d: '17/12/2026', items: [
     'Sons novos: galo ao amanhecer, cortar árvore, minerar pedra, flecha da besta e disparo da catapulta (e melhorias usam o som de martelo)',
     'Música também no menu inicial; o zumbido da abelha ficou raro e curto',
@@ -4934,7 +4937,7 @@ const LINKS = [
   { t: 'Feedback e bugs', href: 'https://github.com/johnathangomesdev/3littlepigs/issues/new', tip: 'Conte o que achou ou reporte um problema (precisa de conta no GitHub)' },
   { ic: 'yt', t: 'YouTube', href: 'https://www.youtube.com/@JohnDev1', tip: 'Siga o projeto no YouTube' },
   { ic: 'x', t: 'Twitter / X', href: 'https://x.com/JohnGameDev01', tip: 'Siga o projeto no X' },
-  { ic: 'tt', t: 'TikTok', href: '', tip: 'Siga o projeto no TikTok' },
+  { ic: 'tt', t: 'TikTok', href: 'https://www.tiktok.com/@johngamedev1', tip: 'Siga o projeto no TikTok' },
 ].filter(l => l.href);
 const linksHtml = () => LINKS.map(l => `<a class="btn sm${l.ic ? ' soc' : ''}" href="${l.href}" target="_blank" rel="noopener" title="${l.tip}" aria-label="${l.t}">${l.ic ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SOC_SVG[l.ic]}"/></svg>` : ''}${l.t}</a>`).join('');
 // Prévia do jogo completo e gancho da vitória (lobos veloz e forte já existem em ENEMY_TYPES com future: true)
