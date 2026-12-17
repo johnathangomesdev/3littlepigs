@@ -29,6 +29,13 @@ ONE = {   # categoria -> lista de (arquivo, ini, fim)
  'derrota': [('derrota_1',0.05,2.75,0.25),('derrota_2',0.0,2.4,0.25)],
  'dano_lobo': [('dano_lobo_1',0.0,0.8,0.08),('dano_lobo_2',0.0,0.9,0.08)],
  'dano_arqueiro': [('dano_arqueiro_1',0.03,0.8,0.08),('dano_arqueiro_2',0.02,0.8,0.08)],
+ # v1.39: gritos dos porcos (1 por porco) e ataque a estruturas por material
+ 'dano_porco_pratico': [('dano_porco_pratico_1',0.0,0.7,0.1),('dano_porco_pratico_2',0.01,0.64,0.1)],
+ 'dano_porco_valente': [('dano_porco_valente_1',0.0,0.75,0.1),('dano_porco_valente_2',0.06,0.8,0.1)],
+ 'dano_porco_esperto': [('dano_porco_esperto_1',0.0,0.5,0.08),('dano_porco_esperto_2',0.08,0.9,0.1)],
+ 'ataque_palha': [('ataque_palha_1',0.38,0.7,0.08),('ataque_palha_1',1.28,1.8,0.1),('ataque_palha_2',0.17,0.6,0.08)],
+ 'ataque_madeira': [('ataque_madeira_1',0.0,0.65,0.08),('ataque_madeira_2',0.05,0.55,0.08)],
+ 'ataque_pedra': [('ataque_pedra_1',0.04,0.7,0.1),('ataque_pedra_2',0.0,0.75,0.1)],
  'dano_alfa': [('dano_alfa_1',0.0,1.3,0.12),('dano_alfa_2',0.0,1.3,0.12)],
 }
 LOOP = {'abelha': [('abelha_2',0.2,2.9),('abelha_1',0.62,2.2)], 'carrinho': [('carrinho_2',0.6,2.3),('carrinho_1',1.08,2.48)]}

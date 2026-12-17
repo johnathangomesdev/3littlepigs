@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.38 · 17/12/2026';
+const GAME_VERSION = 'v1.39 · 17/12/2026';
 const CHANGELOG = [
+  { v: 'v1.39', d: '17/12/2026', items: [
+    'Sons novos: cada porquinho grita de um jeito ao ser atacado, e as estruturas fazem barulho diferente conforme o material (palha, madeira ou pedra)',
+  ] },
   { v: 'v1.38', d: '17/12/2026', items: [
     'Gritos de dor só para os 3 lobos que existem: comum, arqueiro e alfa',
   ] },
@@ -1960,7 +1963,7 @@ const MUSB = Object.assign(Object.create(MUS), {
   },
 });
 // v1.18: efeitos gerados no ElevenLabs (8 sons x 2 variacoes de 3 s), recortados e empacotados por tools/arte/sfx_elevenlabs_pack.py em assets/sfx/sfx.mp3; categoria -> lista de [inicio, duracao] em segundos. Sem o arquivo (ou file://) o jogo usa a sintese antiga.
-const SFX_ATLAS = {"martelada":[[0.0,0.21],[0.33,0.21],[0.66,0.21],[0.99,0.21],[1.32,0.21],[1.65,0.21],[1.98,0.21],[2.31,0.21],[2.64,0.21],[2.97,0.21],[3.3,0.21],[3.63,0.21],[3.96,0.21],[4.29,0.21]],"passos":[[4.62,0.2],[4.94,0.2],[5.26,0.2],[5.58,0.2],[5.9,0.2],[6.22,0.2],[6.54,0.2]],"armazem":[[6.86,0.96],[7.94,0.82]],"sapo":[[8.88,0.65],[9.65,0.63],[10.4,1.33],[11.85,0.3]],"peixe":[[12.27,1.15],[13.54,1.3]],"passarinho":[[14.96,1.98],[17.06,0.77],[17.95,1.67]],"galo":[[19.74,2.42],[22.28,2.37]],"cortar":[[24.77,0.48],[25.37,0.55],[26.04,0.5],[26.66,0.86],[27.64,0.83],[28.59,0.67]],"minerar":[[29.38,0.54],[30.04,0.53],[30.69,0.59],[31.4,0.58],[32.1,0.46],[32.68,0.41],[33.21,0.6],[33.93,0.76]],"besta":[[34.81,0.9],[35.83,0.9]],"catapulta":[[36.85,0.65],[37.62,0.65],[38.39,0.7],[39.21,0.5]],"pedraimpacto":[[39.83,1.45],[41.4,1.32]],"flechaimpacto":[[42.84,0.52],[43.48,0.31],[43.91,0.45]],"vitoria":[[44.48,2.2],[46.8,2.2]],"derrota":[[49.12,2.7],[51.94,2.4]],"dano_lobo":[[54.46,0.8],[55.38,0.9]],"dano_arqueiro":[[56.4,0.77],[57.29,0.78]],"dano_alfa":[[58.19,1.3],[59.61,1.3]],"abelha":[[61.03,2.45],[63.6,1.33]],"carrinho":[[65.05,1.45],[66.62,1.15]]};
+const SFX_ATLAS = {"martelada":[[0.0,0.21],[0.33,0.21],[0.66,0.21],[0.99,0.21],[1.32,0.21],[1.65,0.21],[1.98,0.21],[2.31,0.21],[2.64,0.21],[2.97,0.21],[3.3,0.21],[3.63,0.21],[3.96,0.21],[4.29,0.21]],"passos":[[4.62,0.2],[4.94,0.2],[5.26,0.2],[5.58,0.2],[5.9,0.2],[6.22,0.2],[6.54,0.2]],"armazem":[[6.86,0.96],[7.94,0.82]],"sapo":[[8.88,0.65],[9.65,0.63],[10.4,1.33],[11.85,0.3]],"peixe":[[12.27,1.15],[13.54,1.3]],"passarinho":[[14.96,1.98],[17.06,0.77],[17.95,1.67]],"galo":[[19.74,2.42],[22.28,2.37]],"cortar":[[24.77,0.48],[25.37,0.55],[26.04,0.5],[26.66,0.86],[27.64,0.83],[28.59,0.67]],"minerar":[[29.38,0.54],[30.04,0.53],[30.69,0.59],[31.4,0.58],[32.1,0.46],[32.68,0.41],[33.21,0.6],[33.93,0.76]],"besta":[[34.81,0.9],[35.83,0.9]],"catapulta":[[36.85,0.65],[37.62,0.65],[38.39,0.7],[39.21,0.5]],"pedraimpacto":[[39.83,1.45],[41.4,1.32]],"flechaimpacto":[[42.84,0.52],[43.48,0.31],[43.91,0.45]],"vitoria":[[44.48,2.2],[46.8,2.2]],"derrota":[[49.12,2.7],[51.94,2.4]],"dano_lobo":[[54.46,0.8],[55.38,0.9]],"dano_arqueiro":[[56.4,0.77],[57.29,0.78]],"dano_porco_pratico":[[58.19,0.7],[59.01,0.63]],"dano_porco_valente":[[59.76,0.75],[60.63,0.74]],"dano_porco_esperto":[[61.49,0.5],[62.11,0.82]],"ataque_palha":[[63.05,0.32],[63.49,0.52],[64.13,0.43]],"ataque_madeira":[[64.68,0.65],[65.45,0.5]],"ataque_pedra":[[66.07,0.66],[66.85,0.75]],"dano_alfa":[[67.72,1.3],[69.14,1.3]],"abelha":[[70.56,2.45],[73.13,1.33]],"carrinho":[[74.58,1.45],[76.15,1.15]]};
 const SFX = {
   ctx: null, out: null, master: null, on: true, last: {}, nb: null, AB: null, li: {},   // out = barramento dos efeitos (todo som de ação liga nele); master = volume geral (efeitos + música) → saída
   vol: (() => { try { const v = parseFloat(localStorage.getItem('tlp_volume')); return v >= 0 && v <= 1 ? v : 1; } catch (e) { return 1; } })(),   // volume geral 0-1 (Configuracoes), multiplica o ganho mestre 0,32
@@ -2106,6 +2109,8 @@ const SFX = {
     if (name === 'pick' && this.smp('minerar', 0.8 * v * rv(), rr(0.94, 1.06))) return;         // minerar pedra
     if (name === 'shoot' && this.smp('besta', 0.75 * v * rv(), rr(0.95, 1.05))) return;         // flecha da besta
     if (name === 'throw' && this.smp('catapulta', 0.85 * v * rv(), rr(0.95, 1.05))) return;     // disparo da catapulta
+    if (name === 'pighurt') { const cat = { pratico: 'dano_porco_pratico', valente: 'dano_porco_valente', esperto: 'dano_porco_esperto' }[o && o.id]; if (cat && this.smp(cat, 0.7 * v * rv(), rr(0.96, 1.04))) return; }   // v1.39: grito de dor de cada porquinho
+    if (name === 'structhit') { const cat = { palha: 'ataque_palha', madeira: 'ataque_madeira', pedra: 'ataque_pedra' }[o && o.m]; if (cat && this.smp(cat, 0.75 * v * rv(), rr(0.95, 1.05))) return; }   // estrutura atacada, por material
     if (name === 'wavewin' && this.smp('vitoria', 0.8, 1)) return;                                 // v1.37: fanfarra ao vencer a onda / o jogo
     if (name === 'wavelose' && this.smp('derrota', 0.8, 1)) return;                                // derrota (fim de jogo)
     if (name === 'wolfhurt') { const cat = { wolf: 'dano_lobo', archer: 'dano_arqueiro', alpha: 'dano_alfa' }[o && o.t]; if (cat && this.smp(cat, 0.6 * v * rv(), rr(0.96, 1.04))) return; }   // grito de dor proprio de cada tipo de lobo
@@ -2144,6 +2149,8 @@ const SFX = {
       case 'splash': this.splash(v); break;
       case 'step': this.noise(0.05, 0.14 * v, 420, 'lowpass'); this.tone(95, 0.05, 'sine', 0.08 * v, 60); break;                // passo do porquinho
       case 'bolthit': this.play('hit', wx, wy); break;
+      case 'pighurt': this.play('oink', wx, wy); break;        // sem o arquivo: sons sinteticos de antes
+      case 'structhit': this.play('bite', wx, wy); break;
       case 'wavewin': this.play('win', wx, wy); break;     // sem o arquivo: sons sinteticos de antes
       case 'wavelose': this.play('lose', wx, wy); break;
       case 'wolfhurt': this.play('yelp', wx, wy); break;   // sem o arquivo: usa o golpe sintetico de antes
@@ -2454,9 +2461,11 @@ class Building {
   damage(a) {
     if (!this.complete || this.ruined || this.removed || !this.bt.attackable) return;
     this.hp -= a; this.shake = 0.18; floatText(this.cx + rnd(-10, 10), this.ty * TILE - 6, '-' + Math.round(a), '#ffb0a0', 10);
+    { const t = G.time || 0; if (t - (this.hsT === undefined ? -9 : this.hsT) >= 0.3) { this.hsT = t; SFX.play('structhit', this.cx, this.bottom - 10, { m: this.material() }); } }   // v1.39: som por material (palha/gravetos, madeira, pedra/tijolo)
     for (let i = 0; i < 3; i++) spark(this.cx + rnd(-this.w * 12, this.w * 12), this.bottom - rnd(4, 30), '#a06a35');
     if (this.hp <= 0) destroyBuilding(this);
   }
+  material() { return this.type === 'house' ? { straw: 'palha', wood: 'madeira', brick: 'pedra' }[this.style] || 'madeira' : ['palha', 'madeira', 'pedra'][Math.min(2, this.lv || 0)]; }
   update(dt) {
     this.shake = Math.max(0, this.shake - dt);
     if (this.type === 'tower') this.updateTower(dt);
@@ -3030,7 +3039,7 @@ class Pig {
     if (this.dead || this.inHouse) return;
     if (this.onTower) return;                                             // na torre o porquinho está protegido (nem a flecha do arqueiro alcança)
     const [hx, hy] = pigPos(this);
-    this.hp -= a; this.hurtT = 0.3; floatText(hx, hy - 34, '-' + Math.round(a), '#ff6b6b', 12); SFX.play('oink', hx, hy);
+    this.hp -= a; this.hurtT = 0.3; floatText(hx, hy - 34, '-' + Math.round(a), '#ff6b6b', 12); { const t = G.time || 0; if (t - (this.hsT === undefined ? -9 : this.hsT) >= 0.45) { this.hsT = t; SFX.play('pighurt', hx, hy, { id: this.def.id }); } }
     for (let i = 0; i < 3; i++) spark(hx + rnd(-6, 6), hy - rnd(4, 20), '#ff8fa6');
     if (this.hp <= 0) return this.die();
     if (this.job && this.job.type === 'guard' && src instanceof Wolf) this.job.enemy = src;
@@ -3152,7 +3161,7 @@ class Wolf {
         if (this.atkT <= 0) {
           this.atkT = this.atkInterval * (this.def.ranged ? rnd(0.9, 1.1) : 1); this.atkAnim = 0.3; this.sinceHit = 0;
           if (this.def.ranged) { G.projectiles.push(new WolfArrow(this, t)); SFX.play('twang', this.x, this.y); }
-          else { t.damage(this.dmg, this); SFX.play('bite', this.x, this.y); }
+          else { t.damage(this.dmg, this); if (!(t instanceof Building)) SFX.play('bite', this.x, this.y); }   // estrutura atacada ja toca o som por material no proprio damage()
           const k = t.kind === 'pig' ? 'porco' : t.type; G.bites[k] = (G.bites[k] || 0) + 1;
         }
         return;
