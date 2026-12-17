@@ -657,7 +657,8 @@ const I18N = {
     "Noite: defendendo (": "Night: defending (",
     "Lobos derrotados:": "Wolves defeated:",
     "Recorde:": "Best:",
-    "e derrotou": "and defeated"
+    "e derrotou": "and defeated",
+    "Sons": "Sounds"
   },
   es: {
     "! Maior, mais forte e de armadura.": "¡Más grande, más fuerte y con armadura!",
@@ -1314,7 +1315,8 @@ const I18N = {
     "Noite: defendendo (": "Noche: defendiendo (",
     "Lobos derrotados:": "Lobos derrotados:",
     "Recorde:": "Récord:",
-    "e derrotou": "y derrotó a"
+    "e derrotou": "y derrotó a",
+    "Sons": "Sonidos"
   },
   de: {
     "! Maior, mais forte e de armadura.": "! Größer, stärker und gepanzert.",
@@ -1971,7 +1973,8 @@ const I18N = {
     "Noite: defendendo (": "Nacht: verteidigt (",
     "Lobos derrotados:": "Besiegte Wölfe:",
     "Recorde:": "Rekord:",
-    "e derrotou": "und besiegte"
+    "e derrotou": "und besiegte",
+    "Sons": "Töne"
   },
   zh: {
     "! Maior, mais forte e de armadura.": "！更大、更强，还穿着盔甲。",
@@ -2628,7 +2631,8 @@ const I18N = {
     "Noite: defendendo (": "夜晚：防守中（",
     "Lobos derrotados:": "击败的狼：",
     "Recorde:": "纪录：",
-    "e derrotou": "并击败了"
+    "e derrotou": "并击败了",
+    "Sons": "声音"
   },
   ja: {
     "! Maior, mais forte e de armadura.": "！より大きく、より強く、鎧をまとっている。",
@@ -3285,7 +3289,8 @@ const I18N = {
     "Noite: defendendo (": "夜：防衛中（",
     "Lobos derrotados:": "倒したオオカミ：",
     "Recorde:": "記録：",
-    "e derrotou": "そして倒した数："
+    "e derrotou": "そして倒した数：",
+    "Sons": "サウンド"
   }
 };
 

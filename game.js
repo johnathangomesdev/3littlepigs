@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.34 · 17/12/2026';
+const GAME_VERSION = 'v1.35 · 17/12/2026';
 const CHANGELOG = [
+  { v: 'v1.35', d: '17/12/2026', items: [
+    'Configurações enxutas (tremor, sons, tela cheia e cor do cursor), iguais no menu inicial e no jogo; a engrenagem abre um menu com Continuar, Configurações e Sair',
+  ] },
   { v: 'v1.34', d: '17/12/2026', items: [
     'Logo e link do TikTok no menu e na tela final',
   ] },
@@ -3289,7 +3292,7 @@ const Juice = {
   },
   setShake(v) {
     this.shakeLv = v; if (!v) this.trauma = 0; try { localStorage.setItem('tlp_shake', String(v)); } catch (e) { /* sem armazenamento */ }
-    for (const b of document.querySelectorAll('[data-act="shake"]')) b.textContent = 'Tremor de tela: ' + (v === 1 ? 'normal' : v ? 'reduzido' : 'desligado');
+    for (const b of document.querySelectorAll('[data-act="shake"]')) b.textContent = 'Tremor de tela: ' + (v ? 'ligado' : 'desligado');
   },
 };
 
@@ -4998,7 +5001,9 @@ const UI = {
       case 'menu-config': this.menuView('menu-config'); break;
       case 'menu-back': this.menuView('menu-main'); break;
       case 'menu-exit': window.close(); this.menuView('menu-bye'); break;   // o navegador só fecha abas abertas por script
-      case 'shake': Juice.setShake(Juice.shakeLv === 1 ? 0.5 : Juice.shakeLv === 0.5 ? 0 : 1); break;
+      case 'shake': Juice.setShake(Juice.shakeLv ? 0 : 1); break;   // v1.35: so liga/desliga (saves antigos com 0,5 contam como ligado)
+case 'pause-cfg': this.el('pause-main').classList.add('hidden'); this.el('pause-cfg').classList.remove('hidden'); break;
+case 'pause-back': this.el('pause-cfg').classList.add('hidden'); this.el('pause-main').classList.remove('hidden'); break;
       case 'tut-reset': Tut.resetSaved(); { const b = document.querySelector('[data-act="tut-reset"]'); if (b) b.textContent = 'Tutorial volta no próximo jogo ✓'; } break;
       case 'menu-load': SFX.init(); if (Save.load()) { Tut.disable(); this.showScreen(null); G.running = true; G.paused = false; this.toast('Jogo carregado.', 'good'); } break;
       case 'fullscreen': if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); break;
@@ -5029,7 +5034,7 @@ const UI = {
 
       case 'center': { const s = G.selected; if (s) { Cam.x = s.onTower ? s.onTower.cx : (s.inHouse ? s.inHouse.cx : (s.cx !== undefined ? s.cx : s.x)); Cam.y = s.onTower ? s.onTower.cy : (s.inHouse ? s.inHouse.cy : (s.cy !== undefined ? s.cy : s.y)); Cam.clampPos(); } break; }
       case 'speed': this.setSpeed(+d.v); break;
-      case 'sound': SFX.on = !SFX.on; this.el('btn-sound').classList.toggle('on', !SFX.on); this.el('btn-sound').querySelector('img').src = ICON[SFX.on ? 'sound' : 'mute']; this.el('cfg-sound').textContent = 'Som: ' + (SFX.on ? 'ligado' : 'desligado'); break;
+      case 'sound': SFX.on = !SFX.on; this.el('btn-sound').classList.toggle('on', !SFX.on); this.el('btn-sound').querySelector('img').src = ICON[SFX.on ? 'sound' : 'mute']; { const cs = this.el('cfg-sound'); if (cs) cs.textContent = 'Som: ' + (SFX.on ? 'ligado' : 'desligado'); } break;
       case 'menu': if (G.started && !G.over) this.showScreen('pause'); break;
       case 'play': { SFX.init(); const fresh = !G.running || G.over || (d.mode === 'endless') !== !!G.endless; if (!G.started || G.over || (d.mode === 'endless') !== !!G.endless) Game.newGame(d.mode === 'endless'); this.showScreen(null); G.running = true; G.paused = false; if (fresh) { this.introBanner(); Tut.begin(); } break; }
       case 'restart': SFX.init(); Game.newGame(G.endless); this.showScreen(null); G.running = true; G.paused = false; this.introBanner(); Tut.begin(); break;
@@ -5048,7 +5053,7 @@ const UI = {
   togglePause() { G.paused = !G.paused; this.dirty(); },
   escape() {
     if (DEV.clickSpawn) { DEV.clickSpawn = false; return DEV.render(); }
-    if (this.screen === 'pause') return this.act('resume', {});
+    if (this.screen === 'pause') return this.act(this.el('pause-cfg').classList.contains('hidden') ? 'resume' : 'pause-back', {});
     if (this.screen) return;
     if (Build.type) return Build.cancel();
     if (this.moveMode) { this.moveMode = false; return this.dirty(); }
@@ -5061,7 +5066,7 @@ const UI = {
     document.getElementById('app').classList.toggle('menu', s === 'start');
     if (s === 'start') { this.menuView('menu-main'); this.el('menu-normal').textContent = G.started && G.running && !G.over ? 'Continuar' : 'Novo jogo'; const l = this.el('menu-load'); l.disabled = !Save.has(); l.title = l.disabled ? 'Ainda não há jogo salvo' : 'Carregar o jogo salvo'; }
     for (const k of ['start', 'pause', 'end', 'cards']) this.el('screen-' + k).classList.toggle('hidden', s !== k);
-    if (s === 'pause') G.paused = true;
+    if (s === 'pause') { G.paused = true; this.act('pause-back', {}); }   // a pausa sempre abre no menu de 3 botoes
     if (!s && this.ready) this.layout();
   },
   menuView(id) { for (const k of ['menu-main', 'menu-modes', 'menu-config', 'menu-bye']) this.el(k).classList.toggle('hidden', k !== id); this.el('menu-hang').classList.toggle('hidden', id === 'menu-config' || id === 'menu-bye'); },

@@ -135,3 +135,4 @@ Noite: defendendo ( || Night: defending ( || Noche: defendiendo ( || Nacht: vert
 Lobos derrotados: || Wolves defeated: || Lobos derrotados: || Besiegte Wölfe: || 击败的狼： || 倒したオオカミ：
 Recorde: || Best: || Récord: || Rekord: || 纪录： || 記録：
 e derrotou || and defeated || y derrotó a || und besiegte || 并击败了 || そして倒した数：
+Sons || Sounds || Sonidos || Töne || 声音 || サウンド

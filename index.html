@@ -75,29 +75,15 @@
     </nav>
     <section id="menu-config" class="parch hidden">
       <h2>Configurações</h2>
-      <div class="btnrow"><button class="btn" id="cfg-sound" data-act="sound">Som: ligado</button><button class="btn" data-act="fullscreen">Tela cheia</button></div>
-      <div class="btnrow"><button class="btn" data-act="shake">Tremor de tela: normal</button><button class="btn" data-act="tut-reset">Rever tutorial</button></div>
+      <div class="btnrow"><button class="btn" data-act="shake">Tremor de tela: ligado</button><button class="btn" data-act="fullscreen">Tela cheia</button></div>
+      <h3>Sons</h3>
       <label class="cur-label">Volume geral <input type="range" class="vol-slider" min="0" max="100" value="100" aria-label="Volume geral"></label>
       <label class="cur-label">Efeitos <input type="range" class="sfx-slider" min="0" max="100" value="100" aria-label="Volume dos efeitos"></label>
       <label class="cur-label">Música <input type="range" class="mus-slider" min="0" max="100" value="60" aria-label="Música"></label>
-      <label class="cur-label">Idioma <select class="lang-sel" aria-label="Idioma"></select></label>
-      <h3>Seu avatar</h3>
-      <div class="avatar-grid" id="start-avatars"></div>
       <h3>Cor do cursor</h3>
       <div class="cur-grid"></div>
       <label class="cur-label">Outra cor <input type="color" class="cur-free"></label>
-      <h3>Controles</h3>
-      <div class="help">
-        <div><b>WASD / setas</b> mover câmera</div>
-        <div><b>Roda do mouse</b> zoom</div>
-        <div><b>Clique</b> selecionar e mandar ir</div>
-        <div><b>Botão direito</b> arrastar mapa</div>
-        <div><b>Espaço</b> pausar · <b>1-3</b> velocidade</div>
-        <div><b>Enter</b> confirmar · <b>Esc</b> cancelar</div>
-        <div><b>F2</b> modo DEV</div>
-      </div>
-      <div id="changelog"></div>
-      <div class="btnrow"><button class="btn" data-act="menu-back">Voltar</button></div>
+      <label class="cur-label">Idioma <select class="lang-sel" aria-label="Idioma"></select></label>      <div class="btnrow"><button class="btn" data-act="menu-back">Voltar</button></div>
     </section>
     <div id="menu-social"></div>
     <section id="menu-bye" class="parch hidden">
@@ -110,20 +96,26 @@
   <!-- Pausa -->
   <div id="screen-pause" class="overlay hidden">
     <div class="card wood small">
-      <div class="title sm">Pausado</div>
-      <div class="col">
-        <button class="btn big" data-act="resume">Continuar</button>
-        <button class="btn big" data-act="restart">Reiniciar</button>
-        <button class="btn big" data-act="tomenu">Tela inicial</button>
+      <div id="pause-main">
+        <div class="title sm">Pausado</div>
+        <div class="col">
+          <button class="btn big" data-act="resume">Continuar</button>
+          <button class="btn big" data-act="pause-cfg">Configurações</button>
+          <button class="btn big" data-act="tomenu">Sair</button>
+        </div>
       </div>
-      <label class="cur-label">Volume geral <input type="range" class="vol-slider" min="0" max="100" value="100" aria-label="Volume geral"></label>
-      <label class="cur-label">Efeitos <input type="range" class="sfx-slider" min="0" max="100" value="100" aria-label="Volume dos efeitos"></label>
-      <label class="cur-label">Música <input type="range" class="mus-slider" min="0" max="100" value="60" aria-label="Música"></label>
-      <label class="cur-label">Idioma <select class="lang-sel" aria-label="Idioma"></select></label>
-      <div class="btnrow"><button class="btn" data-act="shake">Tremor de tela: normal</button></div>
-      <h3>Cor do cursor</h3>
-      <div class="cur-grid"></div>
-      <label class="cur-label">Outra cor <input type="color" class="cur-free"></label>
+      <div id="pause-cfg" class="hidden">
+        <div class="title sm">Configurações</div>
+        <div class="btnrow"><button class="btn" data-act="shake">Tremor de tela: ligado</button><button class="btn" data-act="fullscreen">Tela cheia</button></div>
+        <h3>Sons</h3>
+        <label class="cur-label">Volume geral <input type="range" class="vol-slider" min="0" max="100" value="100" aria-label="Volume geral"></label>
+        <label class="cur-label">Efeitos <input type="range" class="sfx-slider" min="0" max="100" value="100" aria-label="Volume dos efeitos"></label>
+        <label class="cur-label">Música <input type="range" class="mus-slider" min="0" max="100" value="60" aria-label="Música"></label>
+        <h3>Cor do cursor</h3>
+        <div class="cur-grid"></div>
+        <label class="cur-label">Outra cor <input type="color" class="cur-free"></label>
+        <label class="cur-label">Idioma <select class="lang-sel" aria-label="Idioma"></select></label>        <div class="btnrow"><button class="btn" data-act="pause-back">Voltar</button></div>
+      </div>
     </div>
   </div>
 
