@@ -509,6 +509,13 @@ html.mobile #toasts { width: 240px; max-height: 84px; }
 /* v0.92: placa só com o dia */
 #date-sign { height: 34px; display: flex; align-items: center; justify-content: center; }
 
+/* v1.28: placa do dia e avatar trocaram de lugar (dia na haste de baixo, avatar pendurado no círculo) */
+#hud-tl { height: 184px; }
+#date-sign { left: 120px; top: 96px; }
+#hud-tl .c3, #hud-tl .c4 { top: 98px; z-index: 4; } #hud-tl .c3 { left: 22px; } #hud-tl .c4 { left: 66px; }
+#medal { left: 14px; top: 112px; }
+#avatar-pick { top: 186px; }
+
 /* ---------- v1.03: cursor em pixel art (as imagens vêm de Cursor.apply, em variáveis) ---------- */
 html, body, body * { cursor: var(--cur-arrow), default !important; }
 button:not([disabled]), button:not([disabled]) *, [data-act]:not([disabled]), [data-act]:not([disabled]) *, .pig-card, .pig-card *, input, select, label { cursor: var(--cur-hand), pointer !important; }

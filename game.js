@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.27 · 17/12/2026';
+const GAME_VERSION = 'v1.28 · 17/12/2026';
 const CHANGELOG = [
+  { v: 'v1.28', d: '17/12/2026', items: [
+    'No canto de cima, a placa do dia e o avatar trocaram de lugar',
+    'Cerejeira nova: copa em guarda-chuva rosa, tronco marrom aparecendo embaixo',
+  ] },
   { v: 'v1.27', d: '17/12/2026', items: [
     'A barra de baixo agora tem só os ícones; o nome aparece ao passar o mouse',
   ] },
