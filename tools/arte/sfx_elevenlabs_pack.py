@@ -30,8 +30,6 @@ ONE = {   # categoria -> lista de (arquivo, ini, fim)
  'dano_lobo': [('dano_lobo_1',0.0,0.8,0.08),('dano_lobo_2',0.0,0.9,0.08)],
  'dano_arqueiro': [('dano_arqueiro_1',0.03,0.8,0.08),('dano_arqueiro_2',0.02,0.8,0.08)],
  'dano_alfa': [('dano_alfa_1',0.0,1.3,0.12),('dano_alfa_2',0.0,1.3,0.12)],
- 'dano_veloz': [('dano_veloz_1',0.0,0.8,0.08),('dano_veloz_2',0.01,0.8,0.08)],
- 'dano_forte': [('dano_forte_1',0.11,0.65,0.06),('dano_forte_2',0.05,0.5,0.06)],
 }
 LOOP = {'abelha': [('abelha_2',0.2,2.9),('abelha_1',0.62,2.2)], 'carrinho': [('carrinho_2',0.6,2.3),('carrinho_1',1.08,2.48)]}
 XF = int(0.25*SR); out = []; atlas = {}; cur = 0; GAP = np.zeros(int(0.12*SR)); cache = {}

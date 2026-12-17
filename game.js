@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.37 · 17/12/2026';
+const GAME_VERSION = 'v1.38 · 17/12/2026';
 const CHANGELOG = [
+  { v: 'v1.38', d: '17/12/2026', items: [
+    'Gritos de dor só para os 3 lobos que existem: comum, arqueiro e alfa',
+  ] },
   { v: 'v1.37', d: '17/12/2026', items: [
     'Fanfarra ao vencer a onda e música de derrota; cada tipo de lobo tem o seu grito de dor',
   ] },
@@ -1957,7 +1960,7 @@ const MUSB = Object.assign(Object.create(MUS), {
   },
 });
 // v1.18: efeitos gerados no ElevenLabs (8 sons x 2 variacoes de 3 s), recortados e empacotados por tools/arte/sfx_elevenlabs_pack.py em assets/sfx/sfx.mp3; categoria -> lista de [inicio, duracao] em segundos. Sem o arquivo (ou file://) o jogo usa a sintese antiga.
-const SFX_ATLAS = {"martelada":[[0.0,0.21],[0.33,0.21],[0.66,0.21],[0.99,0.21],[1.32,0.21],[1.65,0.21],[1.98,0.21],[2.31,0.21],[2.64,0.21],[2.97,0.21],[3.3,0.21],[3.63,0.21],[3.96,0.21],[4.29,0.21]],"passos":[[4.62,0.2],[4.94,0.2],[5.26,0.2],[5.58,0.2],[5.9,0.2],[6.22,0.2],[6.54,0.2]],"armazem":[[6.86,0.96],[7.94,0.82]],"sapo":[[8.88,0.65],[9.65,0.63],[10.4,1.33],[11.85,0.3]],"peixe":[[12.27,1.15],[13.54,1.3]],"passarinho":[[14.96,1.98],[17.06,0.77],[17.95,1.67]],"galo":[[19.74,2.42],[22.28,2.37]],"cortar":[[24.77,0.48],[25.37,0.55],[26.04,0.5],[26.66,0.86],[27.64,0.83],[28.59,0.67]],"minerar":[[29.38,0.54],[30.04,0.53],[30.69,0.59],[31.4,0.58],[32.1,0.46],[32.68,0.41],[33.21,0.6],[33.93,0.76]],"besta":[[34.81,0.9],[35.83,0.9]],"catapulta":[[36.85,0.65],[37.62,0.65],[38.39,0.7],[39.21,0.5]],"pedraimpacto":[[39.83,1.45],[41.4,1.32]],"flechaimpacto":[[42.84,0.52],[43.48,0.31],[43.91,0.45]],"vitoria":[[44.48,2.2],[46.8,2.2]],"derrota":[[49.12,2.7],[51.94,2.4]],"dano_lobo":[[54.46,0.8],[55.38,0.9]],"dano_arqueiro":[[56.4,0.77],[57.29,0.78]],"dano_alfa":[[58.19,1.3],[59.61,1.3]],"dano_veloz":[[61.03,0.8],[61.95,0.79]],"dano_forte":[[62.86,0.54],[63.52,0.45]],"abelha":[[64.09,2.45],[66.66,1.33]],"carrinho":[[68.11,1.45],[69.68,1.15]]};
+const SFX_ATLAS = {"martelada":[[0.0,0.21],[0.33,0.21],[0.66,0.21],[0.99,0.21],[1.32,0.21],[1.65,0.21],[1.98,0.21],[2.31,0.21],[2.64,0.21],[2.97,0.21],[3.3,0.21],[3.63,0.21],[3.96,0.21],[4.29,0.21]],"passos":[[4.62,0.2],[4.94,0.2],[5.26,0.2],[5.58,0.2],[5.9,0.2],[6.22,0.2],[6.54,0.2]],"armazem":[[6.86,0.96],[7.94,0.82]],"sapo":[[8.88,0.65],[9.65,0.63],[10.4,1.33],[11.85,0.3]],"peixe":[[12.27,1.15],[13.54,1.3]],"passarinho":[[14.96,1.98],[17.06,0.77],[17.95,1.67]],"galo":[[19.74,2.42],[22.28,2.37]],"cortar":[[24.77,0.48],[25.37,0.55],[26.04,0.5],[26.66,0.86],[27.64,0.83],[28.59,0.67]],"minerar":[[29.38,0.54],[30.04,0.53],[30.69,0.59],[31.4,0.58],[32.1,0.46],[32.68,0.41],[33.21,0.6],[33.93,0.76]],"besta":[[34.81,0.9],[35.83,0.9]],"catapulta":[[36.85,0.65],[37.62,0.65],[38.39,0.7],[39.21,0.5]],"pedraimpacto":[[39.83,1.45],[41.4,1.32]],"flechaimpacto":[[42.84,0.52],[43.48,0.31],[43.91,0.45]],"vitoria":[[44.48,2.2],[46.8,2.2]],"derrota":[[49.12,2.7],[51.94,2.4]],"dano_lobo":[[54.46,0.8],[55.38,0.9]],"dano_arqueiro":[[56.4,0.77],[57.29,0.78]],"dano_alfa":[[58.19,1.3],[59.61,1.3]],"abelha":[[61.03,2.45],[63.6,1.33]],"carrinho":[[65.05,1.45],[66.62,1.15]]};
 const SFX = {
   ctx: null, out: null, master: null, on: true, last: {}, nb: null, AB: null, li: {},   // out = barramento dos efeitos (todo som de ação liga nele); master = volume geral (efeitos + música) → saída
   vol: (() => { try { const v = parseFloat(localStorage.getItem('tlp_volume')); return v >= 0 && v <= 1 ? v : 1; } catch (e) { return 1; } })(),   // volume geral 0-1 (Configuracoes), multiplica o ganho mestre 0,32
@@ -2105,7 +2108,7 @@ const SFX = {
     if (name === 'throw' && this.smp('catapulta', 0.85 * v * rv(), rr(0.95, 1.05))) return;     // disparo da catapulta
     if (name === 'wavewin' && this.smp('vitoria', 0.8, 1)) return;                                 // v1.37: fanfarra ao vencer a onda / o jogo
     if (name === 'wavelose' && this.smp('derrota', 0.8, 1)) return;                                // derrota (fim de jogo)
-    if (name === 'wolfhurt') { const cat = { wolf: 'dano_lobo', archer: 'dano_arqueiro', alpha: 'dano_alfa', fast: 'dano_veloz', strong: 'dano_forte' }[o && o.t]; if (cat && this.smp(cat, 0.6 * v * rv(), rr(0.96, 1.04))) return; }   // grito de dor proprio de cada tipo de lobo
+    if (name === 'wolfhurt') { const cat = { wolf: 'dano_lobo', archer: 'dano_arqueiro', alpha: 'dano_alfa' }[o && o.t]; if (cat && this.smp(cat, 0.6 * v * rv(), rr(0.96, 1.04))) return; }   // grito de dor proprio de cada tipo de lobo
     if (name === 'boom' && this.smp('pedraimpacto', 0.95 * v * rv(), rr(0.93, 1.07))) return;      // v1.36: pedra da catapulta batendo no chao
     if (name === 'bolthit' && this.smp('flechaimpacto', 0.85 * v * rv(), rr(0.94, 1.06))) return;  // v1.36: flecha da besta acertando o lobo
     if (name === 'rooster' && this.smp('galo', 0.55, rr(0.97, 1.03))) return;                   // galo ao amanhecer (sem posicao: toca igual em qualquer lugar)
