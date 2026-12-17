@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.47 · 17/12/2026';
+const GAME_VERSION = 'v1.48 · 17/12/2026';
 const CHANGELOG = [
+  { v: 'v1.48', d: '17/12/2026', items: [
+    'Novo título do jogo no menu principal',
+    'Cartas: rosto centralizado, nome maior e centralizado na faixa, arte não cobre mais a faixa, sem ícones nos bônus/custos; botões Rolar de novo e Pular cartas do mesmo tamanho',
+  ] },
   { v: 'v1.47', d: '17/12/2026', items: [
     'Cartas usando a arte nova em PNG (papel antigo, faixa do nome e caixas de bônus/custo por raridade)',
   ] },
@@ -4095,8 +4099,8 @@ const Cards = {
       return `<div class="cx-wrap ${c.rar.r}"><div class="cx ${c.rar.r}" data-act="card" data-i="${i}">
       <div class="cx-art" style="background-image:url(assets/cards/${c.art}.png)"><div class="cx-badge ${c.pig ? '' : 'multi'}" title="${c.pig ? c.pig.name : 'Todos os porquinhos'}">${faces}</div></div>
       <div class="cx-name"><span>${c.name}</span></div>
-      <div class="cx-up"><i>${ICON[c.up.k] || ''}</i><span>${c.upTxt}</span></div>
-      <div class="cx-down"><i>${ICON[c.down.k] || ''}</i><span>${c.downTxt}</span></div>
+      <div class="cx-up"><span>${c.upTxt}</span></div>
+      <div class="cx-down"><span>${c.downTxt}</span></div>
       <div class="cx-rar">${c.rar.name}</div></div></div>`; }).join('');
     const rb = UI.el('cards-reroll'); rb.disabled = this.rerolled; rb.classList.toggle('used', this.rerolled);
   },

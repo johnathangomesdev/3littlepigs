@@ -702,3 +702,17 @@ a.btn { text-decoration: none; display: inline-block; text-align: center; }
 .cx-up, .cx-down { font-size: 7cqw; }
 .cx-up i, .cx-down i { font-size: 9cqw; }
 .cx-rar { font-size: 6.2cqw; }
+
+/* v1.48 */
+#app #menu-title { transform: translateX(-50%); top: 3vh; }
+#menu-title img { display: block; height: clamp(100px, 31vh, 300px); width: auto; image-rendering: auto; filter: drop-shadow(0 4px 0 rgba(0,0,0,.25)); }
+.cx-art { height: 40.2%; }
+.cx-badge, .cx-badge.multi { width: auto; min-width: 21cqw; height: 16cqw; padding: 0 2cqw; display: flex; align-items: center; justify-content: center; }
+.cx-badge .rc-face { display: block; margin: 0 auto; }
+.cx-name { left: 11%; width: 78%; top: 47.9%; height: 11.2%; font-size: 9.4cqw; padding: 0 2cqw; line-height: .95; }
+.cx-name span { display: block; width: 100%; text-align: center; }
+.cx-up span, .cx-down span { display: block; width: 100%; text-align: center; }
+.cards-btns { align-items: stretch; justify-content: center; }
+.cards-btns .btn { width: 230px; height: 56px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; box-sizing: border-box; font-size: 22px; line-height: 1; }
+#menu-title img { height: clamp(90px, 25vh, 250px); }
+#cards-skip, #cards-reroll { margin: 0 !important; width: 230px; height: 56px; align-self: center; }
