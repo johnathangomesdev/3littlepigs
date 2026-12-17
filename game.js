@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.41 · 17/12/2026';
+const GAME_VERSION = 'v1.42 · 17/12/2026';
 const CHANGELOG = [
+  { v: 'v1.42', d: '17/12/2026', items: [
+    'Cartas com ilustração própria (feitas no SpriteCook) e, por cima, só o rosto do porquinho que recebe a carta (os três rostos nas cartas épicas)',
+  ] },
   { v: 'v1.41', d: '17/12/2026', items: [
     'Todos os sons do lobo (grito de dor, passos, mordida e uivo) 50% mais baixos',
     'Animação de levar golpe (susto e gemido, feita no Sprite Forge) nos porquinhos Prático e Valente; o resto dos personagens vem em seguida',
@@ -4006,21 +4009,21 @@ const CARD_STATS = {
   food:   'comida por dia',
 };
 const CARD_DEFS = [
-  { name: 'Velocista faminto',     up: ['speed', 0.20],  down: ['food', 1] },
-  { name: 'Treinamento militar',   up: ['combat', 0.25], down: ['gather', 0.10] },
-  { name: 'Fúria cega',            up: ['combat', 0.35], down: ['hp', 0.15] },
-  { name: 'Pele grossa',           up: ['hp', 0.25],     down: ['speed', 0.10] },
-  { name: 'Barriga cheia',         up: ['hp', 0.35],     down: ['food', 1] },
-  { name: 'Adrenalina',            up: ['speed', 0.15],  down: ['hp', 0.10] },
-  { name: 'Braços de lenhador',    up: ['gather', 0.25], down: ['build', 0.10] },
-  { name: 'Mestre de obras',       up: ['build', 0.25],  down: ['combat', 0.15] },
-  { name: 'Pressa na obra',        up: ['build', 0.20],  down: ['repair', 0.15] },
-  { name: 'Remendo caprichado',    up: ['repair', 0.30], down: ['gather', 0.10] },
-  { name: 'Jardineiro paciente',   up: ['farm', 0.30],   down: ['speed', 0.10] },
-  { name: 'Mão na terra',          up: ['farm', 0.25],   down: ['combat', 0.10] },
-  { name: 'Mula de carga',         up: ['carry', 3],     down: ['speed', 0.15] },
-  { name: 'Mochila reforçada',     up: ['carry', 2],     down: ['food', 1] },
-  { name: 'Coleta afobada',        up: ['gather', 0.30], down: ['carry', 1] },
+  { name: 'Velocista faminto', art: 'velocista',     up: ['speed', 0.20],  down: ['food', 1] },
+  { name: 'Treinamento militar', art: 'treinamento',   up: ['combat', 0.25], down: ['gather', 0.10] },
+  { name: 'Fúria cega', art: 'furia',            up: ['combat', 0.35], down: ['hp', 0.15] },
+  { name: 'Pele grossa', art: 'pele_grossa',           up: ['hp', 0.25],     down: ['speed', 0.10] },
+  { name: 'Barriga cheia', art: 'barriga',         up: ['hp', 0.35],     down: ['food', 1] },
+  { name: 'Adrenalina', art: 'adrenalina',            up: ['speed', 0.15],  down: ['hp', 0.10] },
+  { name: 'Braços de lenhador', art: 'lenhador',    up: ['gather', 0.25], down: ['build', 0.10] },
+  { name: 'Mestre de obras', art: 'mestre_obras',       up: ['build', 0.25],  down: ['combat', 0.15] },
+  { name: 'Pressa na obra', art: 'pressa_obra',        up: ['build', 0.20],  down: ['repair', 0.15] },
+  { name: 'Remendo caprichado', art: 'remendo',    up: ['repair', 0.30], down: ['gather', 0.10] },
+  { name: 'Jardineiro paciente', art: 'jardineiro',   up: ['farm', 0.30],   down: ['speed', 0.10] },
+  { name: 'Mão na terra', art: 'mao_terra',          up: ['farm', 0.25],   down: ['combat', 0.10] },
+  { name: 'Mula de carga', art: 'mula',         up: ['carry', 3],     down: ['speed', 0.15] },
+  { name: 'Mochila reforçada', art: 'mochila',     up: ['carry', 2],     down: ['food', 1] },
+  { name: 'Coleta afobada', art: 'coleta',        up: ['gather', 0.30], down: ['carry', 1] },
 ];
 // raridade: comum (1 porquinho), rara (1 porquinho, bônus ×1.6 com o mesmo custo), épica (todos, bônus ×0.8 e custo ×0.6)
 const CARD_RARITY = [
@@ -4038,6 +4041,13 @@ function cardEffText(e, sign) {
   if (e.k === 'carry') return `${sign > 0 ? '+' : '−'}${e.v} ${CARD_STATS.carry}`;
   return `${sign > 0 ? '+' : '−'}${Math.round(e.v * 100)}% ${CARD_STATS[e.k]}`;
 }
+// v1.42: so o rosto do porquinho (recorte da cabeca do sprite, 20x13) no selo da carta; cada carta tem a sua ilustracao em assets/cards/<art>.png (SpriteCook)
+const FACE_URL = {};
+function pigFaceUrl(id) {
+  if (FACE_URL[id]) return FACE_URL[id];
+  const s = pigSprite(id, { leg: 0, bob: 0, pose: 'stand', tool: null, tp: 0, blink: 0, inj: 0, flash: 0, hurt: 0, sq: 0, ears: 0, shut: 0, lh: 0, streak: 0 }), c = document.createElement('canvas'); c.width = 20; c.height = 13;
+  c.getContext('2d').drawImage(s.cv, 2, 1, 20, 13, 0, 0, 20, 13); return FACE_URL[id] = c.toDataURL();
+}
 const Cards = {
   auto: false, hand: [],
   roll() {
@@ -4049,7 +4059,7 @@ const Cards = {
       const pig = rar.all ? null : alive[Math.floor(Math.random() * alive.length)];
       if (used.has(d.name)) continue; used.add(d.name);
       const up = cardEff(d.up[0], d.up[1], rar.up), down = cardEff(d.down[0], d.down[1], rar.down);
-      out.push({ rar, name: d.name, pig, up, down, upTxt: cardEffText(up, 1), downTxt: cardEffText(down, -1) });
+      out.push({ rar, name: d.name, art: d.art, pig, up, down, upTxt: cardEffText(up, 1), downTxt: cardEffText(down, -1) });
     }
     return out;
   },
@@ -4062,7 +4072,7 @@ const Cards = {
     UI.el('cards-row').innerHTML = this.hand.map((c, i) => `<button class="rcard ${c.rar.r}" data-act="card" data-i="${i}">
       <div class="rc-rar">${c.rar.name}</div>
       <div class="rc-name">${c.name}</div>
-      ${c.pig ? `<img class="portrait big" src="${portraitOf(c.pig.def.id)}" alt="">` : `<div class="rc-all">${G.pigs.filter(p => !p.dead).map(p => `<img class="portrait" src="${portraitOf(p.def.id)}" alt="">`).join('')}</div>`}
+      <div class="rc-art" style="background-image:url(assets/cards/${c.art}.png)"><div class="rc-faces">${(c.pig ? [c.pig] : G.pigs.filter(p => !p.dead)).map(p => `<img class="rc-face" src="${pigFaceUrl(p.def.id)}" alt="">`).join('')}</div></div>
       <div class="rc-who">${c.pig ? c.pig.name : 'Todos os porquinhos'}</div>
       <div class="rc-up">${c.upTxt}</div><div class="rc-down">${c.downTxt}</div></button>`).join('');
     UI.showScreen('cards'); SFX.play('bell');

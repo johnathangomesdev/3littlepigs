@@ -581,3 +581,10 @@ a.btn { text-decoration: none; display: inline-block; text-align: center; }
 #menu-config .cur-grid, #pause-cfg .cur-grid { justify-content: center; }
 #menu-config .btnrow, #pause-cfg .btnrow { justify-content: center; }
 #pause-cfg h3 { margin: 10px 0 2px; font-size: 20px; text-align: center; }
+/* v1.42: cartas com ilustracao + selo com o rosto do porquinho */
+.rcard .rc-art { position: relative; width: 120px; height: 120px; margin: 2px 0 2px; background-color: #6fa8dc; background-repeat: no-repeat; background-position: center; background-size: cover; image-rendering: pixelated; border: 3px solid #24150c; border-radius: 6px; box-shadow: inset 0 0 0 2px #f1d9a8; }
+.rcard.rara .rc-art { box-shadow: inset 0 0 0 2px #9fd0ff, 0 0 8px #5aa8ff99; }
+.rcard.epica .rc-art { box-shadow: inset 0 0 0 2px #e2b8ff, 0 0 10px #c77dffaa; }
+.rc-faces { position: absolute; left: -8px; top: -10px; display: flex; }
+.rc-face { width: 50px; height: 33px; image-rendering: pixelated; background: #f1d9a8; border: 3px solid #24150c; border-radius: 8px; box-shadow: 0 2px 0 #24150c; margin-right: -12px; object-fit: cover; }
+.rc-faces .rc-face:first-child:last-child { width: 62px; height: 40px; }

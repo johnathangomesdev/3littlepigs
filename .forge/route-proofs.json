@@ -34,11 +34,11 @@
       "versionText": "1.6.0",
       "recipe": "agy-stream-image/1",
       "level": "VERIFIED",
-      "verifiedAt": "2026-12-17T20:47:02.754Z",
-      "runId": "54c6ce2a311e40f89ff9778411fc7b60",
+      "verifiedAt": "2026-12-17T21:47:46.272Z",
+      "runId": "4e747f65ebc84153a6d446e7701f9d7d",
       "method": "cli_media.py run: native tool output adopted from the CLI's own run folder with scoped checks",
-      "jobDir": "../forge/take_pig_esperto_B1",
-      "artifactSha256": "e8e0390658a2fd6318443739afb578c9219cb40d54543e52acded662a4166996"
+      "jobDir": "../forge/take_pig_esperto_A1",
+      "artifactSha256": "652b85b84efc9c1a62bf2e93297883de4b2fbda2b2768516682168fcff185174"
     }
   ]
 }
