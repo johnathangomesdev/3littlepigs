@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.42 · 17/12/2026';
+const GAME_VERSION = 'v1.43 · 17/12/2026';
 const CHANGELOG = [
+  { v: 'v1.43', d: '17/12/2026', items: [
+    'Animação de levar golpe (gemido e susto, feita no Sprite Forge) completa: os três lobos (comum, arqueiro e alfa) e os três porquinhos (Prático, Valente e Esperto)',
+  ] },
   { v: 'v1.42', d: '17/12/2026', items: [
     'Cartas com ilustração própria (feitas no SpriteCook) e, por cima, só o rosto do porquinho que recebe a carta (os três rostos nas cartas épicas)',
   ] },
