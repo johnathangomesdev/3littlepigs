@@ -1,0 +1,130 @@
+﻿261 || Links to send feedback, report bugs and follow the project on YouTube and X, in the menu and on the final screen || Enlaces para enviar comentarios, reportar errores y seguir el proyecto en YouTube y X, en el menú y en la pantalla final || Links für Feedback, Fehlermeldungen und um dem Projekt auf YouTube und X zu folgen, im Menü und auf dem Endbildschirm || 菜单和结束画面新增链接：发送反馈、报告问题，以及在 YouTube 和 X 关注本项目 || メニューと最終画面に、フィードバックや不具合の報告、YouTube・Xでプロジェクトをフォローするリンクを追加
+262 || What's-new list without the test-mode notes || Lista de novedades sin las notas del modo de pruebas || Neuigkeitenliste ohne die Notizen zum Testmodus || 更新列表不再包含测试模式的说明 || 更新情報からテストモードの記述を削除
+263 || Alpha Wolf || Lobo Alfa || Alphawolf || 头狼 || アルファウルフ
+264 || Archer wolf || Lobo arquero || Bogenschützen-Wolf || 弓手狼 || 弓オオカミ
+265 || Common wolf || Lobo común || Gewöhnlicher Wolf || 普通狼 || 普通のオオカミ
+266 || Strong wolf || Lobo fuerte || Starker Wolf || 强壮狼 || 強いオオカミ
+267 || Fast wolf || Lobo veloz || Schneller Wolf || 迅捷狼 || 速いオオカミ
+268 || wolf(s) fled into the forest! || ¡lobo(s) huyeron al bosque! || Wolf/Wölfe sind in den Wald geflohen! || 只狼逃进了森林！ || 匹のオオカミが森へ逃げた！
+269 || Wolves have double health and are knocked back by arrows and stones; towers with a single weapon || Lobos con el doble de vida y empujados hacia atrás por flechas y piedras; torres con una sola arma || Wölfe haben doppelte Lebenspunkte und werden von Pfeilen und Steinen zurückgeworfen; Türme mit nur einer Waffe || 狼的生命值翻倍，被箭和石块击中会后退；每座塔只能装一件武器 || オオカミの体力が2倍になり、矢や石で押し戻されます。塔の武器は1つだけに
+270 || Wolves defeated || Lobos derrotados || Besiegte Wölfe || 击败的狼 || 倒したオオカミ
+271 || Fast wolves and strong wolves, which call for other defenses || Lobos veloces y lobos fuertes, que exigen otras defensas || Schnelle und starke Wölfe, die andere Verteidigungen erfordern || 迅捷狼和强壮狼，需要不同的防御手段 || 速いオオカミと強いオオカミ。ほかの防衛策が必要になります
+272 || Invalid place to build. || Lugar no válido para construir. || Hier kann nicht gebaut werden. || 此处无法建造。 || ここには建てられません。
+273 || Wood || Madera || Holz || 木材 || 木材
+274 || Wood on the ground || Madera en el suelo || Holz am Boden || 地上的木材 || 地面の木材
+275 || More nights and more surprises in the forest || Más noches y más sorpresas en el bosque || Mehr Nächte und mehr Überraschungen im Wald || 更多的夜晚，更多的森林惊喜 || もっと多くの夜と、森のさらなる驚き
+276 || nearest (the straw one is next to it). With no storehouse standing, only a small emergency corner is left ( || más cercano (el de paja está al lado). Sin ningún almacén en pie solo queda un rinconcito de emergencia ( || nächsten (das Strohlager steht daneben). Ohne ein stehendes Lagerhaus bleibt nur eine kleine Notecke ( || 最近的那个（稻草仓库就在旁边）。如果没有完好的仓库，只剩一个小小的应急角落（ || いちばん近いもの（わらの倉庫はその隣）。倉庫が1つも残っていないと、小さな非常用スペースだけになります（
+277 || More than double the health. || Más del doble de vida. || Mehr als doppelt so viele Lebenspunkte. || 生命值超过两倍。 || 体力が2倍以上。
+278 || Morning || Mañana || Morgen || 上午 || 朝
+279 || But the forest is still not at peace… At dawn, stronger and faster howls echo in the distance. || Pero el bosque aún no está en paz… Al amanecer, aullidos más fuertes y veloces resuenan a lo lejos. || Aber der Wald ist noch nicht in Frieden … Im Morgengrauen hallen stärkere und schnellere Heulen aus der Ferne. || 但森林依然不太平……黎明时分，更强更快的嚎叫声在远处回荡。 || しかし森はまだ静まらない…。夜明けに、より強く速い遠吠えが遠くから響いてくる。
+280 || Upgrade || Mejorar || Verbessern || 升级 || 強化
+281 || Upgrade all ( || Mejorar todas ( || Alle verbessern ( || 全部升级（ || すべて強化（
+282 || Upgrade the tower to gain one more post. || Mejora la torre para ganar un puesto más. || Baue den Turm aus, um einen weiteren Posten zu gewinnen. || 升级塔以获得更多岗位。 || 塔を強化すると見張り台がもう1つ増えます。
+283 || Upgrade || Mejora || Verbesserung || 升级 || 強化
+284 || Upgrade in progress || Mejora en curso || Verbesserung läuft || 升级进行中 || 強化中
+285 || Menu: social logos and a cinematic with construction smoke and piglets sheltering in their houses || Menú: logos de las redes y cinemática con humo de obra y cerditos que se refugian en las casas || Menü: Logos der Netzwerke und eine Zwischensequenz mit Baustellenrauch und Schweinchen, die sich in ihren Häusern verstecken || 菜单：社交网络图标，开场动画新增施工烟尘，小猪会躲进房子里 || メニュー：SNSロゴを追加。建設の煙と、家に避難する子ブタの演出を追加
+286 || Master builder || Maestro de obras || Baumeister || 建筑大师 || 棟梁
+287 || Reinforced backpack || Mochila reforzada || Verstärkter Rucksack || 加固背包 || 強化リュック
+288 || Endless mode || Modo infinito || Endlosmodus || 无尽模式 || エンドレスモード
+289 || Endless mode — survive as many nights as you can! || Modo infinito: ¡sobrevive todas las noches que puedas! || Endlosmodus — überlebe so viele Nächte wie möglich! || 无尽模式——尽可能多地活过夜晚！ || エンドレスモード ― できるだけ多くの夜を生き延びよう！
+290 || Assembling the tower || Montando la torre || Baut den Turm auf || 正在组装塔 || 塔を組み立て中
+291 || Housing || Vivienda || Behausung || 住所 || 住居
+292 || move camera || mover cámara || Kamera bewegen || 移动镜头 || カメラ移動
+293 || Well done! || ¡Muy bien! || Sehr gut! || 太棒了！ || いいね！
+294 || Heavily damaged || Muy dañada || Schwer beschädigt || 严重受损 || 大破
+295 || Much sturdier and taller: longer range. || Mucho más resistente y más alta: mayor alcance. || Viel robuster und höher: größere Reichweite. || 更加坚固也更高：射程更远。 || ずっと頑丈で高い：射程が伸びる。
+296 || Very sturdy: the wolf huffs, puffs and gets nowhere. || Muy resistente: el lobo sopla, sopla y nada. || Sehr robust: Der Wolf pustet und pustet und erreicht nichts. || 非常坚固：狼吹啊吹，却奈何不了。 || とても頑丈：オオカミがいくら吹いてもびくともしない。
+297 || Pack mule || Mula de carga || Packesel || 驮骡 || 荷役ラバ
+298 || Stone wall || Muro de piedra || Steinmauer || 石墙 || 石垣
+299 || Hands on! || ¡Manos a la obra! || Packen wir's an! || 动手吧！ || さあ、取りかかろう！
+300 || Green thumb || Mano en la tierra || Grüner Daumen || 亲近泥土 || 土いじり
+301 || Music || Música || Musik || 音乐 || 音楽
+302 || Combat music: when wolves attack the village, the track switches to a dark and urgent version (war drums, staccato strings, brass and winds) and returns to calm afterwards || Música de combate: cuando los lobos atacan la aldea, la pista cambia a una versión sombría y urgente (tambores de guerra, cuerdas en staccato, metales y vientos) y vuelve a la calma después || Kampfmusik: Wenn Wölfe das Dorf angreifen, wechselt das Stück zu einer düsteren, dringlichen Fassung (Kriegstrommeln, Staccato-Streicher, Blech und Holzbläser) und kehrt danach zur Ruhe zurück || 战斗音乐：狼袭击村庄时，曲目会切换为阴沉紧迫的版本（战鼓、断奏弦乐、铜管和木管），之后恢复平静 || 戦闘曲：オオカミが村を襲うと、暗く切迫したバージョン（戦太鼓、スタッカートの弦、金管と木管）に切り替わり、その後は静かな曲に戻ります
+303 || Music also in the main menu; the bee buzz is now rare and short || Música también en el menú principal; el zumbido de la abeja es ahora raro y corto || Musik jetzt auch im Hauptmenü; das Bienensummen ist selten und kurz || 主菜单也有音乐了；蜜蜂的嗡嗡声变得少而短 || メインメニューでも音楽が流れます。ハチの羽音はまれで短くなりました
+304 || nobody || nadie || niemand || 没有人 || だれもいない
+305 || Nobody gets through: wolves must knock it down. Drag to draw a line (leave a gate). Upgrade to wood and stone. || Nadie pasa: los lobos tienen que derribarla. Arrastra para dibujar una línea (deja un portón). Mejora a madera y piedra. || Niemand kommt durch: Die Wölfe müssen ihn einreißen. Ziehe, um eine Linie zu zeichnen (lass ein Tor frei). Ausbau zu Holz und Stein. || 谁也过不去：狼必须把它推倒。拖动画出一条线（留一道门）。可升级为木制和石制。 || 誰も通れません。オオカミは壊す必要があります。ドラッグで線を引きます（門を残してください）。木・石に強化できます。
+306 || Nobody has the Building task turned on! || ¡Nadie tiene activada la tarea Construcción! || Niemand hat die Aufgabe Bauen eingeschaltet! || 没有小猪开启“建造”任务！ || 「建設」の仕事をオンにしている子ブタがいません！
+307 || Nobody has the Defense task turned on. || Nadie tiene activada la tarea Defensa. || Niemand hat die Aufgabe Verteidigung eingeschaltet. || 没有小猪开启“防御”任务。 || 「防衛」の仕事をオンにしている子ブタがいません。
+308 || In the top corner, the day sign and the avatar swapped places || En la esquina superior, la placa del día y el avatar intercambiaron sus lugares || In der oberen Ecke haben das Tagesschild und der Avatar die Plätze getauscht || 左上角的日期牌和头像交换了位置 || 左上で、日付の看板とアバターの位置が入れ替わりました
+309 || on the ground || en el suelo || am Boden || 在地上 || 地面に
+310 || In the full game: || En el juego completo: || Im Vollspiel: || 完整版中： || 完全版では：
+311 || Night || Noche || Nacht || 夜晚 || 夜
+312 || Quiet night — the wolves attack tomorrow night || Noche tranquila: los lobos atacan mañana por la noche || Ruhige Nacht — die Wölfe greifen morgen Nacht an || 平静的夜晚——狼明晚才会来袭 || 静かな夜 ― オオカミは明日の夜に襲ってくる
+313 || North || Norte || Nord || 北 || 北
+314 || What's new in || Novedades de la || Neuigkeiten in || 更新内容：版本 || 更新情報：
+315 || New game || Nueva partida || Neues Spiel || 新游戏 || 新しいゲーム
+316 || No more room || No cabe más || Kein Platz mehr || 放不下了 || もう入らない
+317 || There is no path to the house. || No hay camino hasta la casa. || Es gibt keinen Weg zum Haus. || 无法走到那座房子。 || 家までの道がありません。
+318 || There is no path to the tower. || No hay camino hasta la torre. || Es gibt keinen Weg zum Turm. || 无法走到那座塔。 || 塔までの道がありません。
+319 || There is no path there. || No hay camino hasta allí. || Dorthin gibt es keinen Weg. || 无法走到那里。 || そこへの道がありません。
+320 || No room to grow: clear the tiles behind and beside it (the brick house and stone storehouse get bigger). || No hay espacio para crecer: libera las casillas de atrás y de los lados (la casa de ladrillos y el almacén de piedra son más grandes). || Kein Platz zum Wachsen: Mache die Felder dahinter und daneben frei (Backsteinhaus und Steinlager werden größer). || 没有扩建空间：请清出后面和两侧的格子（砖房和石制仓库更大）。 || 広げる場所がありません。後ろと横のマスを空けてください（レンガの家と石の倉庫は大きくなります）。
+321 || level || nivel || Stufe || 级 || レベル
+322 || Level || Nivel || Stufe || 等级 || レベル
+323 || Maximum level: it is already stone. || Nivel máximo: ya es de piedra. || Höchste Stufe: Es ist schon aus Stein. || 已是最高等级：已经是石制。 || 最大レベル：すでに石造りです。
+324 || Maximum level: the village lighthouse. || Nivel máximo: el faro de la aldea. || Höchste Stufe: der Leuchtturm des Dorfes. || 已是最高等级：村庄灯塔。 || 最大レベル：村の灯台です。
+325 || The game is running again: watch the piglets build the storehouse (a || El juego sigue: mira a los cerditos construir el almacén (una || Das Spiel läuft wieder: Sieh den Schweinchen beim Bau des Lagerhauses zu (ein || 游戏继续了：看小猪们建造仓库（ || ゲームが再開しました。子ブタが倉庫を建てるのを見ましょう（
+326 || The sun is rising: || El sol está saliendo: || Die Sonne geht auf: || 太阳升起了： || 日が昇ります：
+327 || Site canceled || Obra cancelada || Baustelle abgebrochen || 工程已取消 || 建設を取り消しました
+328 || Priority site || Obra con prioridad || Baustelle mit Priorität || 优先工程 || 優先の建設
+329 || Pending sites || Obras pendientes || Offene Baustellen || 待建工程 || 未完成の建設
+330 || Thanks for playing Piglets Must Live! || ¡Gracias por jugar a Piglets Must Live! || Danke, dass du Piglets Must Live gespielt hast! || 感谢游玩《Piglets Must Live》！ || Piglets Must Live を遊んでくれてありがとう！
+331 || Thanks for playing. You can close this tab. || Gracias por jugar. Puedes cerrar esta pestaña. || Danke fürs Spielen. Du kannst diesen Tab schließen. || 感谢游玩。可以关闭此标签页了。 || 遊んでくれてありがとう。このタブは閉じて構いません。
+332 || Idle || Ocioso || Untätig || 空闲 || ひま
+333 || West || Oeste || West || 西 || 西
+334 || Wave || Oleada || Welle || 波次 || ウェーブ
+335 || where you want the storehouse. The blinking square is a suggestion. || dónde quieres el almacén. El cuadrado parpadeante es una sugerencia. || wo das Lagerhaus stehen soll. Das blinkende Kästchen ist ein Vorschlag. || 想建仓库的位置。闪烁的方块是建议位置。 || 倉庫を置きたい場所。点滅しているマスはおすすめの場所です。
+336 || Operating the || Manejando la || Bedient den || 正在操作 || 操作中：
+337 || Wolves only start to appear after the fog covers the map || Los lobos solo empiezan a aparecer cuando la niebla cubre el mapa || Wölfe erscheinen erst, wenn der Nebel die Karte bedeckt || 狼要等雾气笼罩整张地图后才会出现 || オオカミは、霧が地図をおおってから現れるようになりました
+338 || Piglets with Building will work on it. || Los cerditos con Construcción trabajarán en ella. || Schweinchen mit der Aufgabe Bauen arbeiten daran. || 负责“建造”的小猪会来干活。 || 「建設」担当の子ブタが作業します。
+339 || The piglets ate || Los cerditos comieron || Die Schweinchen haben gegessen: || 小猪们吃掉了 || 子ブタたちは食べました：
+340 || Piglets deliver to the nearest storehouse. The campfire stores nothing. || Los cerditos entregan en el almacén más cercano. La hoguera no guarda nada. || Die Schweinchen liefern am nächsten Lagerhaus ab. Das Lagerfeuer lagert nichts. || 小猪会把东西送到最近的仓库。篝火不存放任何东西。 || 子ブタは一番近い倉庫に届けます。焚き火には何もしまえません。
+341 || The piglets are assembling the tower. When it is ready, we continue. || Los cerditos están montando la torre. Cuando esté lista, seguimos. || Die Schweinchen bauen den Turm auf. Wenn er fertig ist, machen wir weiter. || 小猪们正在组装塔。完成后我们继续。 || 子ブタが塔を組み立て中です。完成したら続けます。
+342 || The piglets will gather wood. Pick a building from the bottom bar and make the first houses. || Los cerditos recogerán madera. Elige una construcción en la barra inferior y haz las primeras casas. || Die Schweinchen sammeln Holz. Wähle ein Gebäude in der unteren Leiste und baue die ersten Häuser. || 小猪们会去采集木材。从底部栏选择一种建筑，建起第一批房子。 || 子ブタが木材を集めます。下のバーから建物を選んで、最初の家を建てましょう。
+343 || The three little pigs survived || Los tres cerditos sobrevivieron a las || Die drei Schweinchen haben überlebt: || 三只小猪挺过了 || 3匹の子ブタは
+344 || Other color || Otro color || Andere Farbe || 其他颜色 || ほかの色
+345 || Peaceful || Pacífico || Friedlich || 平静 || 平和
+346 || Straw || Paja || Stroh || 稻草 || わら
+347 || Straw on the ground || Paja en el suelo || Stroh am Boden || 地上的稻草 || 地面のわら
+348 || straw). Whoever has no house sleeps outdoors near the fire — and is exposed to the wolves. || paja). Quien no tiene casa duerme al raso junto al fuego, y queda expuesto a los lobos. || Stroh). Wer kein Haus hat, schläft draußen am Feuer — und ist den Wölfen ausgeliefert. || 稻草）。没有房子的小猪会在火堆旁露宿——会暴露在狼的面前。 || わら）。家のない子ブタは火のそばで野宿します。オオカミに狙われます。
+349 || For class, I turned off Defense for || Para la clase, desactivé la Defensa de || Für den Unterricht habe ich die Verteidigung ausgeschaltet bei || 为了教学，我关掉了防御任务： || 説明のため、次の子ブタの防衛をオフにしました：
+350 || For class, you got: || Para la clase, has conseguido: || Für den Unterricht hast du bekommen: || 为了教学，你获得了： || 説明用に、次を用意しました：
+351 || to be ready; when dry it stops growing. To water, they fetch water at the || para estar lista; si se seca deja de crecer. Para regar, buscan agua en el || bis es fertig ist; wenn es trocken ist, wächst nichts mehr. Zum Gießen holen sie Wasser am || 才能成熟；干了就会停止生长。浇水需要去取水： || 収穫できます。乾くと成長が止まります。水やりには、次の場所で水をくみます：
+352 || to install the one you already have in stock. || para instalar la que ya tienes guardada. || um die zu installieren, die du schon auf Lager hast. || 来安装你库存里已有的那件。 || 在庫にあるものを設置します。
+353 || To move: click the ground, a building, a tree or a rock. Armed tower = climbs it · house = shelters. Click it again (or Esc) to release. || Para mover: haz clic en el suelo, una construcción, un árbol o una piedra. Torre armada = sube a ella · casa = se refugia. Haz clic en él de nuevo (o Esc) para soltarlo. || Zum Bewegen: Klicke auf den Boden, ein Gebäude, einen Baum oder einen Stein. Bewaffneter Turm = steigt hinauf · Haus = sucht Schutz. Klicke erneut (oder Esc), um ihn loszulassen. || 移动：点击地面、建筑、树或石头。有武器的塔＝爬上去 · 房子＝躲进去。再次点击它（或按 Esc）即可松开。 || 移動：地面、建物、木、石をクリック。武器のある塔＝登る · 家＝避難する。もう一度クリック（またはEsc）で解除します。
+354 || to select it. || para seleccionarla. || um ihn auszuwählen. || 来选中它。 || 選択します。
+355 || Brick walls: the wolf huffs and gets nowhere. || Paredes de ladrillo: el lobo sopla y nada. || Backsteinwände: Der Wolf pustet und erreicht nichts. || 砖墙：狼吹也没用。 || レンガの壁：オオカミが吹いてもびくともしない。
+356 || Fence gap: piglets pass through, wolves must knock it down. Upgrade to wood and stone. || Paso en la valla: los cerditos lo atraviesan, los lobos tienen que derribarlo. Mejora a madera y piedra. || Zaunlücke: Schweinchen gehen hindurch, Wölfe müssen es einreißen. Ausbau zu Holz und Stein. || 栅栏的出入口：小猪可以通过，狼必须把它推倒。可升级为木制和石制。 || 柵の通り口：子ブタは通れますが、オオカミは壊す必要があります。木・石に強化できます。
+357 || Step || Paso || Schritt || 步骤 || ステップ
+358 || Paused || En pausa || Pausiert || 已暂停 || 一時停止中
+359 || Pause (Space) || Pausar (Espacio) || Pause (Leertaste) || 暂停（空格） || 一時停止（スペース）
+360 || Stone || Piedra || Stein || 石头 || 石
+361 || stone in an area (damage || piedra en área (daño || Stein mit Flächenschaden (Schaden || 范围石块（伤害 || 範囲の石（ダメージ
+362 || Marked stone: whoever has Stone gathering will break it first. || Piedra marcada: quien tiene Recolección de piedra la romperá primero. || Markierter Stein: Wer Stein sammeln kann, zerschlägt ihn zuerst. || 已标记的石头：负责“采集石头”的小猪会先砸它。 || 印をつけた石：「石の採集」担当が最初に割ります。
+363 || Stones on the ground || Piedras en el suelo || Steine am Boden || 地上的石头 || 地面の石
+364 || Thick skin || Piel gruesa || Dicke Haut || 厚脸皮 || 厚い皮
+365 || pieces) || piezas) || Teile) || 块） || 個）
+366 || Stone pillars and a reinforced door. || Pilares de piedra y puerta reforzada. || Steinpfeiler und verstärkte Tür. || 石柱和加固的门。 || 石の柱と補強された扉。
+367 || Planting seeds || Plantando semillas || Pflanzt Samen || 正在播种 || 種まき中
+368 || Crop || Cultivo || Pflanzung || 作物 || 作物
+369 || per harvest). Takes || por cosecha). Tarda || pro Ernte). Dauert || 每次收获）。需要 || 1回の収穫）。かかる時間：
+370 || Piglets || Cerditos || Schweinchen || 小猪 || 子ブタ
+371 || Piglets walk 20% faster on it (and prefer to go that way). Drag to draw. Upgrade to wood (+35%) and stone (+50%). || Los cerditos andan un 20% más rápido por él (y prefieren pasar por ahí). Arrastra para dibujar. Mejora a madera (+35%) y piedra (+50%). || Schweinchen laufen darauf 20 % schneller (und bevorzugen diesen Weg). Ziehe zum Zeichnen. Ausbau zu Holz (+35 %) und Stein (+50 %). || 小猪在上面走得快 20%（并且更愿意走这里）。拖动来绘制。可升级为木制（+35%）和石制（+50%）。 || 子ブタの移動が20%速くなります（優先して通ります）。ドラッグで描きます。木（+35%）・石（+50%）に強化できます。
+372 || Piglets with || Los cerditos con || Schweinchen mit || 拥有 || 次の担当の子ブタ：
+373 || Piglets with Farming plant, water and harvest ( || Los cerditos con Agricultura plantan, riegan y cosechan ( || Schweinchen mit Landwirtschaft pflanzen, gießen und ernten ( || 负责“农耕”的小猪会种植、浇水和收获（ || 「農業」担当の子ブタが植える・水やり・収穫をします（
+374 || Piglets with Building will do it. || Los cerditos con Construcción lo harán. || Schweinchen mit Bauen erledigen das. || 负责“建造”的小猪会去做。 || 「建設」担当の子ブタが行います。
+375 || Piglets with Building/Repair do this site before the others || Los cerditos con Construcción/Reparación hacen esta obra antes que las demás || Schweinchen mit Bauen/Reparieren erledigen diese Baustelle vor den anderen || 负责“建造/修理”的小猪会优先做这个工程 || 「建設/修理」担当の子ブタは、この建設をほかより先に行います
+376 || Piglets inside a house are protected and heal. || Los cerditos dentro de casa están protegidos y se curan. || Schweinchen im Haus sind geschützt und erholen sich. || 待在房子里的小猪会受到保护并恢复生命。 || 家の中の子ブタは守られ、回復します。
+377 || Piglets without Defense or Repair go home. || Los cerditos sin Defensa ni Reparación vuelven a casa. || Schweinchen ohne Verteidigung oder Reparatur gehen nach Hause. || 没有“防御”或“修理”任务的小猪会回家。 || 防衛も修理もしない子ブタは家に帰ります。
+378 || Piglets alive || Cerditos vivos || Lebende Schweinchen || 存活的小猪 || 生きている子ブタ
+379 || Twig gate || Portón de ramitas || Reisigtor || 树枝大门 || 小枝の門
+380 || Wood gate || Portón de madera || Holztor || 木大门 || 木の門
+381 || Stone gate || Portón de piedra || Steintor || 石大门 || 石の門
+382 || Post || Puesto || Posten || 岗位 || 見張り台
+383 || Defense post: 1 piglet + 1 weapon (crossbow or catapult). Upgrading gives more health and range. || Puesto de defensa: 1 cerdito + 1 arma (ballesta o catapulta). Mejorar da más vida y alcance. || Verteidigungsposten: 1 Schweinchen + 1 Waffe (Armbrust oder Katapult). Ausbau gibt mehr Leben und Reichweite. || 防御岗位：1 只小猪 + 1 件武器（弩或投石机）。升级可提升生命值和射程。 || 防衛の見張り台：子ブタ1匹＋武器1つ（クロスボウかカタパルト）。強化すると体力と射程が上がります。
+384 || Well || Pozo || Brunnen || 水井 || 井戸
+385 || well || pozo || Brunnen || 水井 || 井戸
+386 || Needs || Necesita || Benötigt: || 需要 || 必要：
+387 || Needs a wood storehouse (1 wheelbarrow) or stone (2). Click the square to have it made. || Necesita un almacén de madera (1 carretilla) o de piedra (2). Haz clic en el cuadrado para encargarla. || Braucht ein Holzlager (1 Schubkarre) oder Steinlager (2). Klicke auf das Kästchen, um sie bauen zu lassen. || 需要木制仓库（1 辆手推车）或石制仓库（2 辆）。点击方块来订购。 || 木の倉庫（手押し車1台）か石の倉庫（2台）が必要です。マスをクリックして作らせます。
+388 || Needs a wood (or stone) storehouse to make wheelbarrows. || Necesita un almacén de madera (o de piedra) para hacer carretillas. || Braucht ein Holzlager (oder Steinlager), um Schubkarren zu bauen. || 需要木制（或石制）仓库才能制作手推车。 || 手押し車を作るには、木（または石）の倉庫が必要です。
+389 || prefers the field and hardly builds. Click the square of || prefiere el huerto y casi no construye. Haz clic en el cuadrado de || bevorzugt das Feld und baut kaum. Klicke auf das Kästchen von || 更喜欢田地，几乎不建造。点击这个方块： || 畑を好み、ほとんど建てません。このマスをクリック：
+390 || Rush on the site || Prisa en la obra || Eile auf der Baustelle || 赶工 || 建設を急ぐ

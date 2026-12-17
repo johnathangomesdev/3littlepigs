@@ -1,0 +1,137 @@
+﻿Idioma || Language || Idioma || Sprache || 语言 || 言語
+Normal || Normal || Normal || Normal || 普通 || ふつう
+normal || normal || normal || normal || 普通 || ふつう
+reduzido || reduced || reducido || reduziert || 减弱 || 弱め
+desligado || off || desactivado || aus || 关闭 || オフ
+ligado || on || activado || ein || 开启 || オン
+Som || Sound || Sonido || Ton || 声音 || 音
+madeira || wood || madera || Holz || 木材 || 木材
+pedra || stone || piedra || Stein || 石头 || 石
+comida || food || comida || Nahrung || 食物 || 食料
+palha || straw || paja || Stroh || 稻草 || わら
+Jogo traduzido para inglês, espanhol, alemão, chinês e japonês (Configurações > Idioma) || Game translated into English, Spanish, German, Chinese and Japanese (Settings > Language) || Juego traducido al inglés, español, alemán, chino y japonés (Configuración > Idioma) || Spiel ins Englische, Spanische, Deutsche, Chinesische und Japanische übersetzt (Einstellungen > Sprache) || 游戏已翻译为英语、西班牙语、德语、中文和日语（设置 > 语言） || ゲームを英語・スペイン語・ドイツ語・中国語・日本語に翻訳しました（設定 > 言語）
+(mesmo com o armazém cheio) || (even when the storehouse is full) || (incluso con el almacén lleno) || (auch bei vollem Lagerhaus) || （即使仓库已满） || （倉庫がいっぱいでも）
+(ao amanhecer) || (at dawn) || (al amanecer) || (im Morgengrauen) || （黎明时） || （夜明けに）
+(para o carrinho) || (for the wheelbarrow) || (para la carretilla) || (für die Schubkarre) || （用于手推车） || （手押し車用）
+Melhoria pronta: || Upgrade ready: || Mejora lista: || Verbesserung fertig: || 升级完成： || 強化完了：
+Obra marcada! || Site marked! || ¡Obra marcada! || Baustelle markiert! || 工程已标记！ || 建設地に印をつけた！
+a cada || every || cada || alle || 每 || ごとに
+a menos por dia || less per day || menos por día || weniger pro Tag || 每天少消耗 || 1日あたり少なくなる
+agora mora na || now lives in the || ahora vive en la || wohnt jetzt im || 现在住进了 || は今、こちらに住んでいます：
+as pedras || the stones || las piedras || die Steine || 石头 || 石
+barra de baixo || bottom bar || barra inferior || untere Leiste || 底部栏 || 下のバー
+carga por viagem || load per trip || carga por viaje || Last pro Fahrt || 每趟负重 || 1回の運搬量
+clique no mapa || click on the map || haz clic en el mapa || klicke auf die Karte || 点击地图 || 地図をクリック
+comida por dia || food per day || comida por día || Nahrung pro Tag || 每天的食物 || 1日の食料
+de comida || of food || de comida || an Nahrung || 的食物 || の食料
+de comida. || of food. || de comida. || an Nahrung. || 的食物。 || の食料。
+de uma vez e || at once and || de una vez y || auf einmal und || 一次性并 || 一度に、そして
+desceu da torre para dar lugar a || came down from the tower to make room for || bajó de la torre para dejar sitio a || stieg vom Turm, um Platz zu machen für || 为了给下面这位让位而下了塔： || 場所をゆずるため塔から降りた：
+em vez de || instead of || en vez de || anstelle von || 而不是 || の代わりに
+esta obra antes de todas as outras || this site before all the others || esta obra antes que todas las demás || diese Baustelle vor allen anderen || 这个工程优先于其他所有工程 || この建設をほかのすべてより先に
+foi fabricada. || was built. || fue fabricada. || wurde gebaut. || 制造完成。 || が完成した。
+foi pego pelos lobos! || was caught by the wolves! || ¡fue atrapado por los lobos! || wurde von den Wölfen erwischt! || 被狼抓住了！ || オオカミにつかまった！
+melhoria(s) marcada(s) → || upgrade(s) marked → || mejora(s) marcada(s) → || Verbesserung(en) markiert → || 个升级已标记 → || 件の強化に印 →
+na colheita) || at harvest) || en la cosecha) || bei der Ernte) || 收获时） || 収穫時）
+na torre || in the tower || en la torre || im Turm || 在塔里 || 塔の中
+obra no mapa || site on the map || obra en el mapa || Baustelle auf der Karte || 地图上的工程 || 地図上の建設地
+obra(s) marcada(s). || site(s) marked. || obra(s) marcada(s). || Baustelle(n) markiert. || 个工程已标记。 || 件の建設に印をつけました。
+para defender a vila. || to defend the village. || para defender la aldea. || um das Dorf zu verteidigen. || 来保卫村庄。 || 村を守るために。
+por disparo (dano || per shot (damage || por disparo (daño || pro Schuss (Schaden || 每发（伤害 || 1発あたり（ダメージ
+quando quiser. || whenever you like. || cuando quieras. || wann immer du willst. || 随时都可以。 || いつでもどうぞ。
+sobe na torre e atira com a besta. || climbs the tower and shoots with the crossbow. || sube a la torre y dispara con la ballesta. || steigt auf den Turm und schießt mit der Armbrust. || 爬上塔，用弩射击。 || 塔に登ってクロスボウで撃つ。
+torre com besta || tower with a crossbow || torre con ballesta || Turm mit Armbrust || 装弩的塔 || クロスボウの塔
+vai se abrigar na || will shelter at the || se refugiará en la || sucht Schutz am || 会躲到 || 避難先：
+velocidade de coleta || gathering speed || velocidad de recolección || Sammelgeschwindigkeit || 采集速度 || 採集速度
+velocidade de movimento || movement speed || velocidad de movimiento || Bewegungstempo || 移动速度 || 移動速度
+velocidade de reparo || repair speed || velocidad de reparación || Reparaturtempo || 修理速度 || 修理速度
+lobos atacam! || wolves attack! || ¡los lobos atacan! || Wölfe greifen an! || 只狼来袭！ || 匹のオオカミが襲ってくる！
+Torre || Tower || Torre || Turm || 塔 || 塔
+torre || tower || torre || Turm || 塔 || 塔
+Lobo || Wolf || Lobo || Wolf || 狼 || オオカミ
+lobo || wolf || lobo || Wolf || 狼 || オオカミ
+Lobos || Wolves || Lobos || Wölfe || 狼 || オオカミ
+lobos || wolves || lobos || Wölfe || 狼 || オオカミ
+Porquinho || Piglet || Cerdito || Schweinchen || 小猪 || 子ブタ
+porquinho || piglet || cerdito || Schweinchen || 小猪 || 子ブタ
+porquinhos || piglets || cerditos || Schweinchen || 小猪 || 子ブタ
+de || of || de || von || / || /
+bestas || crossbows || ballestas || Armbrüste || 弩 || クロスボウ
+Bestas || Crossbows || Ballestas || Armbrüste || 弩 || クロスボウ
+catapultas || catapults || catapultas || Katapulte || 投石机 || カタパルト
+Catapultas || Catapults || Catapultas || Katapulte || 投石机 || カタパルト
+quadros || tiles || casillas || Felder || 格 || マス
+quadro || tile || casilla || Feld || 格 || マス
+flecha || arrow || flecha || Pfeil || 箭 || 矢
+flechas || arrows || flechas || Pfeile || 箭 || 矢
+cada || each || cada || jede || 每 || 各
+Voltando p/ casa || Heading home || Volviendo a casa || Geht nach Hause || 回家中 || 家に戻る
+gravetos || twigs || ramitas || Reisig || 树枝 || 小枝
+e || and || y || und || 和 || と
+terra || dirt || tierra || Erde || 泥土 || 土
+minerar || mine || minar || abbauen || 采矿 || 採掘
+Cenouras colhidas! || Carrots harvested! || ¡Zanahorias cosechadas! || Karotten geerntet! || 胡萝卜收获了！ || ニンジンを収穫！
+Palha colhida! || Straw harvested! || ¡Paja cosechada! || Stroh geerntet! || 稻草收获了！ || わらを収穫！
+Pedra quebrada! || Stone broken! || ¡Piedra rota! || Stein zerschlagen! || 石头碎了！ || 石を割った！
+cenouras || carrots || zanahorias || Karotten || 胡萝卜 || ニンジン
+Procurando trabalho… || Looking for work… || Buscando trabajo… || Sucht Arbeit … || 正在找活干… || 仕事を探している…
+Coelho! || Rabbit! || ¡Conejo! || Kaninchen! || 兔子！ || ウサギ！
+Cheio! (− || Full! (− || ¡Lleno! (− || Voll! (− || 已满！（− || いっぱい！（−
+Bem abrigado: + || Well sheltered: + || Bien resguardado: + || Gut geschützt: + || 住得安稳：+ || しっかり避難：+
+(Infinito) || (Endless) || (Infinito) || (Endlos) || （无尽） || （エンドレス）
+(Infinito · recorde || (Endless · best || (Infinito · récord || (Endlos · Rekord || （无尽 · 纪录 || （エンドレス · 記録
+O LOBO ALFA chegou pelo || THE ALPHA WOLF arrived from the || EL LOBO ALFA llegó por el || DER ALPHAWOLF kam aus Richtung || 头狼来袭，方向： || アルファウルフが来た方向：
+· noite tranquila || · quiet night || · noche tranquila || · ruhige Nacht || · 平静的夜晚 || · 静かな夜
+guardadas. Fabricar custa || in stock. Building costs || guardadas. Fabricarla cuesta || im Lager. Bauen kostet || 库存。制作花费 || 在庫。作成コスト
+(guardadas: || (in stock: || (guardadas: || (im Lager: || （库存： || （在庫：
+marcado como urgente. || marked as urgent. || marcado como urgente. || als dringend markiert. || 已标记为紧急。 || 緊急に設定しました。
+: prioridade retirada. || : priority removed. || : prioridad retirada. || : Priorität entfernt. || ：已取消优先。 || ：優先を解除しました。
+Jogo carregado. || Game loaded. || Partida cargada. || Spiel geladen. || 存档已读取。 || ゲームを読み込みました。
+Carregar o jogo salvo || Load the saved game || Cargar la partida guardada || Gespeichertes Spiel laden || 读取已保存的游戏 || セーブデータを読み込む
+noites! || nights! || ¡noches! || Nächte! || 个夜晚！ || 夜を生き延びた！
+noites. || nights. || noches. || Nächte. || 个夜晚。 || 夜を生き延びた。
+noites e derrotou || nights and defeated || noches y derrotó a || Nächte und besiegte || 个夜晚，击败了 || 夜を生き延び、倒した数：
+Modo Infinito: sobreviveu a || Endless mode: survived || Modo infinito: sobrevivió a || Endlosmodus: überlebte || 无尽模式：撑过了 || エンドレスモード：
+lobos. || wolves. || lobos. || Wölfe. || 只狼。 || 匹のオオカミ。
+noites || nights || noches || Nächte || 个夜晚 || 夜
+Torres (armadas) || Towers (armed) || Torres (armadas) || Türme (bewaffnet) || 塔（有武器） || 塔（武装済み）
+nenhuma || none || ninguna || keine || 无 || なし
+nenhum || none || ninguno || keiner || 无 || なし
+nada || nothing || nada || nichts || 无 || なし
+· montando ( || · assembling ( || · montando ( || · wird gebaut ( || · 组装中（ || · 組み立て中（
+Vazia — precisa plantar || Empty — needs planting || Vacío: hay que plantar || Leer — muss bepflanzt werden || 空——需要播种 || 空 ― 種まきが必要
+Seca — precisa regar! || Dry — needs watering! || Seca: ¡hay que regar! || Trocken — muss gegossen werden! || 干了——需要浇水！ || 乾いている ― 水やりが必要！
+★ Prioridade ✓ || ★ Priority ✓ || ★ Prioridad ✓ || ★ Priorität ✓ || ★ 优先 ✓ || ★ 優先 ✓
+☆ Prioridade || ☆ Priority || ☆ Prioridad || ☆ Priorität || ☆ 优先 || ☆ 優先
+quebrar esta pedra || break this rock || romper esta piedra || diesen Stein zerschlagen || 砸这块石头 || この石を割る
+derrubando || felling || derribando || fällen || 砍倒 || 切り倒し
+quebrando || breaking || rompiendo || zerschlagen || 砸 || 割り
+horta || field || huerto || Feld || 田地 || 畑
+Horta || Field || Huerto || Feld || 田地 || 畑
+(todas) || (all) || (todas) || (alle) || （全部） || （すべて）
+Mandou fazer: || Ordered: || Encargó: || Bestellt: || 已订购： || 注文：
+(tenta outra obra). || (trying another site). || (prueba otra obra). || (versucht eine andere Baustelle). || （改做别的工程）。 || （別の建設を試す）。
+Novidades: || What's new: || Novedades: || Neuigkeiten: || 更新内容： || 新着情報：
+dar prioridades || set priorities || dar prioridades || Prioritäten setzen || 设定优先级 || 優先度を決める
+dar prioridade || set priority || dar prioridad || Priorität setzen || 设定优先级 || 優先度を決める
+defender a vila || defend the village || defender la aldea || das Dorf verteidigen || 保卫村庄 || 村を守る
+quem defende a torre || whoever defends the tower || quien defiende la torre || wer den Turm verteidigt || 守塔的小猪 || 塔を守る子ブタ
+ligada. || turned on. || activada. || eingeschaltet. || 已开启。 || オン。
+Cartas: || Cards: || Cartas: || Karten: || 卡牌： || カード：
+Vou mostrar o essencial: || I'll show you the essentials: || Te mostraré lo esencial: || Ich zeige dir das Wichtigste: || 我来教你最基本的： || 基本を教えます：
+A tabela || The table || La tabla || Die Tabelle || 任务表 || 表
+Anoiteceu! || Night has fallen! || ¡Anocheció! || Es ist Nacht! || 天黑了！ || 夜になった！
+Pronto! || Done! || ¡Listo! || Fertig! || 完成！ || できた！
+pedras || stones || piedras || Steine || 石头 || 石
+% de velocidade || % speed || % de velocidad || % Tempo || % 速度 || % の速度
+Amanheceu — Dia || Dawn — Day || Amanecer — Día || Morgengrauen — Tag || 天亮了 — 第 || 夜明け ― Day
+Cancelar (Esc) || Cancel (Esc) || Cancelar (Esc) || Abbrechen (Esc) || 取消 (Esc) || キャンセル (Esc)
+Confirmar (Enter) || Confirm (Enter) || Confirmar (Enter) || Bestätigen (Enter) || 确认 (Enter) || 決定 (Enter)
+Desligada, Baixa, Normal, Alta || Off, Low, Normal, High || Desactivada, Baja, Normal, Alta || Aus, Niedrig, Normal, Hoch || 关闭、低、普通、高 || オフ・低・ふつう・高
+1 porquinho + 1 arma || 1 piglet + 1 weapon || 1 cerdito + 1 arma || 1 Schweinchen + 1 Waffe || 1 只小猪 + 1 件武器 || 子ブタ1匹＋武器1つ
+: obra com prioridade. || : priority site. || : obra con prioridad. || : Baustelle mit Priorität. || ：优先工程。 || ：優先の建設。
+. Abra a aba || . Open the tab || . Abre la pestaña || . Öffne den Reiter || 。打开标签页 || 。タブを開く：
+Noite: defendendo ( || Night: defending ( || Noche: defendiendo ( || Nacht: verteidigt ( || 夜晚：防守中（ || 夜：防衛中（
+Lobos derrotados: || Wolves defeated: || Lobos derrotados: || Besiegte Wölfe: || 击败的狼： || 倒したオオカミ：
+Recorde: || Best: || Récord: || Rekord: || 纪录： || 記録：
+e derrotou || and defeated || y derrotó a || und besiegte || 并击败了 || そして倒した数：

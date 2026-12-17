@@ -1,0 +1,130 @@
+﻿1 || ! Bigger, stronger and armored. || ¡Más grande, más fuerte y con armadura! || ! Größer, stärker und gepanzert. || ！更大、更强，还穿着盔甲。 || ！より大きく、より強く、鎧をまとっている。
+2 || % faster. || % más rápido. || % schneller. || %。 || % 速い。
+3 || % faster. Wood storehouse: 1 wheelbarrow · stone: 2. || % más rápido. Almacén de madera: 1 carretilla · de piedra: 2. || % schneller. Holzlager: 1 Schubkarre · Steinlager: 2. || % 更快。木制仓库：1 辆手推车 · 石制：2 辆。 || % 速い。木の倉庫：手押し車1台 · 石の倉庫：2台。
+4 || % · ready in ~ || % · listo en ~ || % · fertig in ~ || % · 约需 || % · 完成まで約
+5 || (in ruins) || (en ruinas) || (in Trümmern) || （已成废墟） || （廃墟）
+6 || (at night too) || (también de noche) || (auch nachts) || （夜里也一样） || （夜も）
+7 || (there are none!) || (¡no hay ninguno!) || (es gibt keine!) || （一个都没有！） || （ひとつもない！）
+8 || (the shield) until it is || (el escudo) hasta que esté || (der Schild) bis er || （盾牌）直到 || （盾）が
+9 || (or the Enter key) to mark the site. Want to change? Click another spot on the map. || (o la tecla Enter) para marcar la obra. ¿Quieres cambiar? Haz clic en otro punto del mapa. || (oder die Eingabetaste), um die Baustelle zu markieren. Anderer Platz? Klicke auf eine andere Stelle der Karte. || （或按回车键）标记工地。想换位置？点击地图上的其他地方。 || （またはEnterキー）で建設地を決めます。変えたい？地図の別の場所をクリック。
+10 || (stone with area damage; levels increase the area). || (piedra con daño en área; los niveles aumentan el área). || (Stein mit Flächenschaden; Stufen vergrößern die Fläche). || （范围伤害的石块；升级会扩大范围）。 || （範囲ダメージの石。レベルで範囲が広がる）。
+11 || (fast fire; levels with 2 and 3 bolts) or || (disparo rápido; niveles con 2 y 3 flechas) o || (schnelles Feuer; Stufen mit 2 und 3 Bolzen) oder || （速射；升级后可射出2支、3支箭）或 || （速射。レベルで矢が2本、3本に）または
+12 || (−10% to everything). Build a house! || (−10% en todo). ¡Construye una casa! || (−10 % auf alles). Baue ein Haus! || （全部 −10%）。快建一座房子！ || （すべて −10%）。家を建てよう！
+13 || ): slow stone with area damage. In stock: || ): piedra lenta con daño en área. Guardadas: || ): langsamer Stein mit Flächenschaden. Im Lager: || ）：缓慢的石块，范围伤害。库存： || ）：遅い石、範囲ダメージ。在庫：
+14 || ): fast fire. || ): disparo rápido. || ): schnelles Feuer. || ）：速射。 || ）：速射。
+15 || , when the wolves start coming along the trails. At dusk (18:00) whoever is not defending or repairing shelters at home — those without a house sleep outdoors by the campfire. Wolves hunt the nearest piglet and attack the first thing in range: fences in the way must be knocked down first. Towers with a crossbow only shoot with a piglet of || , cuando los lobos empiezan a venir por los senderos. Al anochecer (18:00) quien no defiende ni repara se refugia en casa; quien no tiene casa duerme al raso junto a la hoguera. Los lobos cazan al cerdito más cercano y atacan lo primero que esté a su alcance: las vallas en el camino deben derribarse antes. Las torres con ballesta solo disparan con un cerdito de || , wenn die Wölfe über die Pfade kommen. Bei Einbruch der Dunkelheit (18:00) suchen alle, die nicht verteidigen oder reparieren, Schutz im Haus — wer kein Haus hat, schläft draußen am Lagerfeuer. Die Wölfe jagen das nächste Schweinchen und greifen als Erstes an, was in Reichweite ist: Zäune im Weg müssen erst eingerissen werden. Türme mit Armbrust schießen nur mit einem Schweinchen der Aufgabe || ，狼群开始沿着小路出现的时候。傍晚（18:00），不负责防守或修理的小猪会回家躲避——没有房子的就在篝火边露宿。狼会追捕最近的小猪，并攻击射程内的第一个目标：挡路的栅栏必须先被推倒。装有弩的塔只有在有小猪负责 || ，オオカミが道を通って来始めるころ。日暮れ（18:00）には、防衛も修理もしない子ブタは家に避難します。家がなければ焚き火のそばで野宿です。オオカミは一番近い子ブタを狙い、射程内の最初の物を攻撃します。道をふさぐ柵は先に壊されます。クロスボウの塔は、次の子ブタがいるときだけ撃てます：
+16 || . Click it to choose. || . Haz clic en ella para elegir. || . Klicke darauf, um zu wählen. || 。点击它来选择。 || 。クリックして選びましょう。
+17 || . Build one quickly! || . ¡Construye una rápido! || . Baue schnell eines! || 。赶紧建一个！ || 。急いで建てよう！
+18 || . He is the bravest: +30% damage with the crossbow. || . Es el más valiente: +30% de daño con la ballesta. || . Er ist der Mutigste: +30 % Schaden mit der Armbrust. || 。它最勇敢：使用弩时伤害 +30%。 || 。一番勇敢で、クロスボウのダメージ +30%。
+19 || . Whoever builds will do || . Quien construye hará || . Wer baut, macht || 。负责建造的小猪会去做 || 。建設担当が行います：
+20 || . Useful when night is coming! || . ¡Útil cuando se acerca la noche! || . Nützlich, wenn die Nacht naht! || 。夜晚临近时很有用！ || 。夜が近いときに便利！
+21 || : build or upgrade a storehouse. || : construye o mejora un almacén. || : baue oder verbessere ein Lagerhaus. || ：建造或升级一座仓库。 || ：倉庫を建てるか強化しよう。
+22 || : it keeps the village's wood, stone and food. Click it to choose. || : guarda la madera, la piedra y la comida de la aldea. Haz clic en él para elegir. || : Es lagert Holz, Stein und Nahrung des Dorfes. Klicke darauf, um zu wählen. || ：它存放村庄的木材、石头和食物。点击它来选择。 || ：村の木材・石・食料をしまっておく場所。クリックして選ぼう。
+23 || : let's turn it on. || : vamos a activarla. || : schalten wir sie ein. || ：我们来打开它。 || ：オンにしよう。
+24 || ; those with neither shelter at home (or at the campfire if they have no house). || ; quien no tiene ninguna de las dos se refugia en casa (o junto a la hoguera si no tiene casa). || ; wer keine von beiden hat, sucht Schutz im Haus (oder am Lagerfeuer, wenn er kein Haus hat). || ；两者都没有的小猪会回家躲避（没有房子就去篝火旁）。 || ；どちらもない子ブタは家に避難します（家がなければ焚き火のそば）。
+25 || The bottom bar now has only icons; the name shows when you hover || La barra inferior ahora solo tiene iconos; el nombre aparece al pasar el ratón || Die untere Leiste zeigt nur noch Symbole; der Name erscheint beim Darüberfahren || 底部栏现在只有图标；鼠标悬停时显示名称 || 下のバーはアイコンだけになり、名前はマウスを乗せると表示されます
+26 || The camera is locked to the map: you can no longer see beyond the edges (the minimum zoom makes the map fill the screen) || La cámara queda limitada al mapa: ya no se ve fuera de los bordes (el zoom mínimo hace que el mapa llene la pantalla) || Die Kamera bleibt auf der Karte: Außerhalb der Ränder ist nichts mehr zu sehen (der minimale Zoom lässt die Karte den Bildschirm füllen) || 镜头被限制在地图内：再也看不到边缘之外（最小缩放让地图铺满屏幕） || カメラがマップ内に固定され、端の外は見えなくなりました（最小ズームでマップが画面いっぱいに）
+27 || The campfire stores nothing: piglets deliver to the || La hoguera no guarda nada: los cerditos entregan en el || Das Lagerfeuer lagert nichts: Die Schweinchen liefern beim || 篝火不存放任何东西：小猪把东西送到 || 焚き火には何も置けません。子ブタは次の場所に届けます：
+28 || The site appeared on the map. Whoever builds is whoever has the task || La obra apareció en el mapa. Construye quien tiene la tarea || Die Baustelle ist auf der Karte erschienen. Gebaut wird von dem, der die Aufgabe hat: || 工地已出现在地图上。负责建造的是拥有这项任务的小猪： || 建設地が地図に現れました。建てるのはこの担当の子ブタです：
+29 || The stone breaks || La piedra se rompe || Der Stein zerbricht || 石头会碎裂 || 石が割れる
+30 || The tower is not ready yet. || La torre aún no está lista. || Der Turm ist noch nicht fertig. || 塔还没有建好。 || 塔はまだ完成していません。
+31 || The tower is ready! Click it to select it. || ¡La torre está lista! Haz clic en ella para seleccionarla. || Der Turm ist fertig! Klicke darauf, um ihn auszuwählen. || 塔建好了！点击它来选中。 || 塔が完成！クリックして選択しよう。
+32 || The victory now has a hook and a preview of the full game || La victoria ahora tiene un gancho y un avance del juego completo || Der Sieg hat jetzt einen Cliffhanger und eine Vorschau auf das Vollspiel || 胜利画面新增了悬念和完整版预告 || 勝利画面に続きを匂わせる演出と完全版の予告が加わりました
+33 || The tree falls || El árbol cae || Der Baum fällt || 树会倒下 || 木が倒れる
+34 || Open the tab || Abre la pestaña || Öffne den Reiter || 打开标签页 || タブを開く：
+35 || Sheltered || Refugiado || Geschützt || 已躲避 || 避難中
+36 || Sheltered inside the house || Refugiado dentro de casa || Im Haus geschützt || 躲在房子里 || 家の中で避難中
+37 || Sturdy log shelter. || Refugio resistente de troncos. || Robuste Blockhütte. || 结实的圆木小屋。 || 丸太造りの頑丈な家。
+38 || Adrenaline || Adrenalina || Adrenalin || 肾上腺素 || アドレナリン
+39 || Now || Ahora || Jetzt || 现在 || 今
+40 || Now click on || Ahora haz clic en || Klicke jetzt auf || 现在点击 || 次にクリック：
+41 || Now you can build || Ahora puedes construir || Jetzt kannst du bauen: || 现在可以建造 || 建てられるようになりました：
+42 || Now you will choose || Ahora vas a elegir || Jetzt wählst du || 现在你要选择 || ここで選びます：
+43 || Now we wait for night. When the first wolf comes, I'll be back to teach || Ahora toca esperar la noche. Cuando venga el primer lobo, volveré para enseñarte || Jetzt warten wir auf die Nacht. Wenn der erste Wolf kommt, komme ich zurück und zeige dir || 现在等待夜晚。第一只狼出现时，我会回来教你 || あとは夜を待つだけ。最初のオオカミが来たら、また教えに来ます：
+44 || Inventive farmer: plants, waters, harvests and gathers 30% faster. || Agricultor ingenioso: planta, riega, cosecha y recolecta un 30% más rápido. || Einfallsreicher Bauer: pflanzt, gießt, erntet und sammelt 30 % schneller. || 心灵手巧的农夫：种植、浇水、收获和采集速度 +30%。 || 工夫好きな農夫：植える・水やり・収穫・採集が30%速い。
+45 || Farming || Agricultura || Landwirtschaft || 农耕 || 農業
+46 || There is no saved game yet || Aún no hay partida guardada || Es gibt noch keinen Spielstand || 还没有存档 || まだセーブデータがありません
+47 || Range || Alcance || Reichweite || 射程 || 射程
+48 || someone || alguien || jemand || 某个小猪 || だれか
+49 || High || Alta || Hoch || 高 || 高
+50 || Walking || Caminando || Läuft || 行走中 || 歩行中
+51 || Dusk — prepare the defenses! || Anochecer: ¡preparad las defensas! || Abenddämmerung — bereitet die Verteidigung vor! || 黄昏降临——准备好防御！ || 日暮れ ― 防衛の準備を！
+52 || Night has fallen! Piglets without Defense or Repair go home. || ¡Ha anochecido! Los cerditos sin Defensa ni Reparación vuelven a casa. || Die Nacht ist hereingebrochen! Schweinchen ohne Verteidigung oder Reparatur gehen nach Hause. || 夜幕降临！没有“防御”或“修理”任务的小猪会回家。 || 夜になりました！防衛も修理もしない子ブタは家に帰ります。
+53 || to the storehouse || al almacén || zum Lagerhaus || 到仓库 || 倉庫へ
+54 || shows on the site). When it is ready, we continue. || aparece sobre la obra). Cuando esté listo, seguimos. || erscheint über der Baustelle). Wenn er fertig ist, machen wir weiter. || 会出现在工地上）。完成后我们继续。 || 建設地の上に表示されます）。完成したら続けます。
+55 || This is already a dirt path: you can't build a path on top. || Aquí ya hay un camino de tierra: no se puede hacer otro encima. || Hier ist schon ein Feldweg: Darauf kann kein Weg gebaut werden. || 这里已经是土路了：不能在上面再修路。 || ここはもう土の道です。上には作れません。
+56 || Weapon || Arma || Waffe || 武器 || 武器
+57 || Weapon at maximum level. || Arma en el nivel máximo. || Waffe auf höchster Stufe. || 武器已达最高等级。 || 武器は最大レベルです。
+58 || Storehouse || Almacén || Lagerhaus || 仓库 || 倉庫
+59 || storehouse || almacén || Lagerhaus || 仓库 || 倉庫
+60 || Wood storehouse || Almacén de madera || Holzlager || 木制仓库 || 木の倉庫
+61 || Straw storehouse || Almacén de paja || Strohlager || 稻草仓库 || わらの倉庫
+62 || Straw storehouse (level 1) || Almacén de paja (nivel 1) || Strohlager (Stufe 1) || 稻草仓库（1级） || わらの倉庫（レベル1）
+63 || Stone storehouse || Almacén de piedra || Steinlager || 石制仓库 || 石の倉庫
+64 || Storehouses || Almacenes || Lagerhäuser || 仓库 || 倉庫
+65 || Drag on the map || Arrastra por el mapa || Auf der Karte ziehen || 在地图上拖动 || 地図の上でドラッグ
+66 || Drag on the map to draw a line. || Arrastra por el mapa para dibujar una línea. || Ziehe auf der Karte, um eine Linie zu zeichnen. || 在地图上拖动来画出一条线。 || 地図の上をドラッグして線を引きます。
+67 || Attacking || Atacando || Greift an || 攻击中 || 攻撃中
+68 || Shortcuts: WASD move · wheel zoom · B buildings · Space pause · 1/2/3 speed · H center · M sound. || Atajos: WASD mover · rueda zoom · B construcciones · Espacio pausa · 1/2/3 velocidad · H centrar · M sonido. || Tastenkürzel: WASD bewegen · Mausrad Zoom · B Gebäude · Leertaste Pause · 1/2/3 Tempo · H zentrieren · M Ton. || 快捷键：WASD 移动 · 滚轮缩放 · B 建筑 · 空格 暂停 · 1/2/3 速度 · H 居中 · M 声音。 || ショートカット：WASD 移動 · ホイール ズーム · B 建物 · スペース 一時停止 · 1/2/3 速度 · H 中央 · M 音。
+69 || Attack || Ataque || Angriff || 进攻 || 攻撃
+70 || See you next time! || ¡Hasta la próxima! || Bis zum nächsten Mal! || 下次再见！ || またね！
+71 || Advancing || Avanzando || Rückt vor || 前进中 || 前進中
+72 || Low || Baja || Niedrig || 低 || 低
+73 || Cheap and fast, but fragile. Shelters and heals a piglet. || Barata y rápida, pero frágil. Cobija y cura a un cerdito. || Billig und schnell, aber zerbrechlich. Schützt und heilt ein Schweinchen. || 便宜又快，但很脆弱。能庇护并治疗一只小猪。 || 安くて早いけれど壊れやすい。子ブタ1匹をかくまって回復させる。
+74 || Full belly || Barriga llena || Voller Bauch || 吃饱喝足 || 満腹
+75 || Welcome to the village! || ¡Bienvenido a la aldea! || Willkommen im Dorf! || 欢迎来到村庄！ || 村へようこそ！
+76 || Crossbow || Ballesta || Armbrust || 弩 || クロスボウ
+77 || Crossbows built || Ballestas construidas || Gebaute Armbrüste || 已建弩 || 建てたクロスボウ
+78 || Right button || Botón derecho || Rechte Taste || 鼠标右键 || 右ボタン
+79 || Lumberjack arms || Brazos de leñador || Holzfällerarme || 伐木工的臂力 || きこりの腕
+80 || Each card has a bonus (green) and a cost (red) that last until the end of the game. || Cada carta tiene una bonificación (verde) y un coste (rojo) que duran hasta el final de la partida. || Jede Karte hat einen Bonus (grün) und einen Preis (rot), die bis zum Spielende gelten. || 每张卡牌都有一个增益（绿色）和一个代价（红色），持续到本局结束。 || 各カードにはボーナス（緑）とコスト（赤）があり、ゲーム終了まで続きます。
+81 || Each row is a piglet and each column is a task. Clicking a small square changes the level: || Cada fila es un cerdito y cada columna es una tarea. Al hacer clic en un cuadrito se cambia el nivel: || Jede Zeile ist ein Schweinchen, jede Spalte eine Aufgabe. Ein Klick auf ein Kästchen ändert die Stufe: || 每一行是一只小猪，每一列是一项任务。点击小方块可切换等级： || 行は子ブタ、列は仕事です。マスをクリックするとレベルが変わります：
+82 || Each post takes 1 piglet and 1 weapon. The defender climbs up at nightfall or when wolves are near; a post without a defender doesn't fire. || Cada puesto lleva 1 cerdito y 1 arma. El defensor sube al anochecer o cuando hay lobos; un puesto sin defensor no dispara. || Jeder Posten hat 1 Schweinchen und 1 Waffe. Der Verteidiger steigt bei Einbruch der Nacht oder bei Wölfen hinauf; ein Posten ohne Verteidiger schießt nicht. || 每个岗位配 1 只小猪和 1 件武器。守卫会在夜幕降临或有狼时上塔；没有守卫的岗位不会开火。 || 見張り台ごとに子ブタ1匹と武器1つ。夜になるか、オオカミが来ると守り手が登ります。守り手がいないと撃てません。
+83 || Stone paving: piglets walk 50% faster. || Empedrado de piedra: los cerditos andan un 50% más rápido. || Steinpflaster: Schweinchen laufen 50 % schneller. || 石板路：小猪走得快 50%。 || 石畳：子ブタの移動が50%速くなる。
+84 || Path || Camino || Weg || 道路 || 道
+85 || Wooden path || Camino de madera || Holzweg || 木板路 || 木の道
+86 || Stone path || Camino de piedra || Steinweg || 石板路 || 石の道
+87 || Dirt path || Camino de tierra || Feldweg || 土路 || 土の道
+88 || Paths || Caminos || Wege || 道路 || 道
+89 || Cancel site || Cancelar obra || Baustelle abbrechen || 取消工程 || 建設を取り消す
+90 || Capacity (wood / stone / food) || Capacidad (mad / roc / com) || Kapazität (Holz / Stein / Nahrung) || 容量（木 / 石 / 食） || 容量（木 / 石 / 食）
+91 || Load || Carga || Last || 负重 || 荷物
+92 || Carrying || Cargando || Trägt || 搬运中 || 運搬中
+93 || Load || Cargar || Laden || 读取存档 || ロード
+94 || Wheelbarrow || Carretilla || Schubkarre || 手推车 || 手押し車
+95 || wheelbarrow || carretilla || Schubkarre || 手推车 || 手押し車
+96 || Wheelbarrow ordered: a piglet with Building will assemble it at the storehouse. || Carretilla encargada: un cerdito con Construcción la montará en el almacén. || Schubkarre bestellt: Ein Schweinchen mit Bauen setzt sie im Lagerhaus zusammen. || 已订购手推车：负责“建造”的小猪会在仓库里组装它。 || 手押し車を注文しました。「建設」担当の子ブタが倉庫で組み立てます。
+97 || Wheelbarrow ready! ( || ¡Carretilla lista! ( || Schubkarre fertig! ( || 手推车完成！（ || 手押し車が完成！（
+98 || Wheelbarrows || Carretillas || Schubkarren || 手推车 || 手押し車
+99 || Wheelbarrows || Carretillas || Schubkarren || 手推车 || 手押し車
+100 || House || Casa || Haus || 房子 || 家
+101 || Wood house || Casa de madera || Holzhaus || 木屋 || 木の家
+102 || Straw house || Casa de paja || Strohhaus || 稻草屋 || わらの家
+103 || Straw house: no bonus or penalty || Casa de paja: sin bonificación ni penalización || Strohhaus: kein Bonus, keine Strafe || 稻草屋：无加成也无惩罚 || わらの家：ボーナスもペナルティもなし
+104 || Brick house || Casa de ladrillos || Backsteinhaus || 砖房 || レンガの家
+105 || Houses || Casas || Häuser || 房子 || 家
+106 || Houses standing || Casas en pie || Stehende Häuser || 完好的房子 || 残っている家
+107 || Catapult || Catapulta || Katapult || 投石机 || カタパルト
+108 || Catapults built || Catapultas construidas || Gebaute Katapulte || 已建投石机 || 建てたカタパルト
+109 || Carrots on the ground || Zanahorias en el suelo || Karotten am Boden || 地上的胡萝卜 || 地面のニンジン
+110 || Carrots: planting, watering and harvesting makes food for the piglets. || Zanahorias: plantar, regar y cosechar da comida a los cerditos. || Karotten: Pflanzen, Gießen und Ernten liefert Nahrung für die Schweinchen. || 胡萝卜：种植、浇水和收获能为小猪提供食物。 || ニンジン：植える・水やり・収穫で子ブタの食料になります。
+111 || Center || Centrar || Zentrieren || 居中 || 中央へ
+112 || Twig fence || Valla de ramitas || Reisigzaun || 树枝栅栏 || 小枝の柵
+113 || Wood fence || Valla de madera || Holzzaun || 木栅栏 || 木の柵
+114 || Fences || Vallas || Zäune || 栅栏 || 柵
+115 || New cherry tree: pink umbrella canopy, brown trunk showing underneath || Cerezo nuevo: copa rosa en forma de paraguas, tronco marrón visible debajo || Neuer Kirschbaum: rosa Schirmkrone, brauner Stamm darunter sichtbar || 新樱花树：粉色伞形树冠，下方露出棕色树干 || 新しい桜の木：ピンクの傘のような樹冠と、その下に見える茶色の幹
+116 || Click || Clic || Klick || 点击 || クリック
+117 || Click on || Haz clic en || Klicke auf || 点击 || クリック：
+118 || Click on the map || Haz clic en el mapa || Klicke auf die Karte || 点击地图 || 地図をクリック
+119 || Click on the map where you want the tower. Near the campfire is a good spot: wolves come from all sides. || Haz clic en el mapa donde quieras la torre. Cerca de la hoguera es un buen sitio: los lobos vienen de todos lados. || Klicke auf die Karte, wo der Turm stehen soll. Nahe dem Lagerfeuer ist ein guter Platz: Die Wölfe kommen von allen Seiten. || 点击地图上想建塔的位置。篝火附近是个好地方：狼会从四面八方来。 || 塔を建てたい場所をクリックしてください。焚き火の近くが良い場所です。オオカミは四方から来ます。
+120 || Click on the map to mark the spot. || Haz clic en el mapa para marcar el lugar. || Klicke auf die Karte, um den Ort zu markieren. || 点击地图标记位置。 || 地図をクリックして場所を決めます。
+121 || Click on the map to mark where to build. || Haz clic en el mapa para marcar dónde construir. || Klicke auf die Karte, um den Bauplatz zu markieren. || 点击地图标记建造位置。 || 地図をクリックして建設場所を決めます。
+122 || Click the square of || Haz clic en el cuadrado de || Klicke auf das Kästchen von || 点击这个小方块： || このマスをクリック：
+123 || Click the square to choose the spot. || Haz clic en el cuadrado para elegir el lugar. || Klicke auf das Kästchen, um den Ort zu wählen. || 点击小方块选择位置。 || マスをクリックして場所を選びます。
+124 || Click a cell to toggle: — → Low → Normal → High. || Haz clic en una celda para alternar: — → Baja → Normal → Alta. || Klicke auf ein Feld zum Umschalten: — → Niedrig → Normal → Hoch. || 点击格子切换：— → 低 → 普通 → 高。 || マスをクリックで切り替え：— → 低 → 普通 → 高。
+125 || Gathering || Recolección || Sammeln || 采集 || 採集
+126 || Frantic gathering || Recolección frenética || Hektisches Sammeln || 疯狂采集 || あわてん坊の採集
+127 || Wood gathering || Recolección de madera || Holz sammeln || 采集木材 || 木材の採集
+128 || Stone gathering || Recolección de piedra || Stein sammeln || 采集石头 || 石の採集
+129 || Collected || Recolectó || Gesammelt || 已采集 || 集めた
+130 || Harvesting || Cosechando || Erntet || 收获中 || 収穫中

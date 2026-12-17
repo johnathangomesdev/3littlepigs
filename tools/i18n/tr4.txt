@@ -1,0 +1,128 @@
+﻿391 || Priorities || Prioridades || Prioritäten || 优先级 || 優先度
+392 || Production || Producción || Produktion || 生产 || 生産
+393 || Ready to harvest! || ¡Lista para cosechar! || Erntereif! || 可以收获了！ || 収穫できます！
+394 || Practical || Práctico || Praktisch || 实干 || テキパキ
+395 || Next || Siguiente || Weiter || 下一步 || 次へ
+396 || Next ▶ || Siguiente ▶ || Weiter ▶ || 下一步 ▶ || 次へ ▶
+397 || Skip tutorial || Saltar tutorial || Tutorial überspringen || 跳过教程 || チュートリアルをスキップ
+398 || The higher it is, the sooner it does that task. || Cuanto más alta, antes hace esa tarea. || Je höher, desto früher erledigt es diese Aufgabe. || 优先级越高，越早做那项任务。 || 高いほど、その仕事を早く行います。
+399 || Almost 2.5× sturdier. || Casi 2,5 veces más resistente. || Fast 2,5-mal so robust. || 坚固度接近 2.5 倍。 || 約2.5倍頑丈。
+400 || Breaking the rock || Rompiendo la piedra || Zerschlägt den Stein || 正在砸石头 || 石を割っている
+401 || Break || Romper || Zerschlagen || 砸碎 || 割る
+402 || Whoever gathers wood or stone takes one first: carries || Quien recoge madera o piedra toma una antes: lleva || Wer Holz oder Stein sammelt, nimmt zuerst eine: trägt || 采集木材或石头的小猪会先取一辆：可搬运 || 木や石を集める子ブタは先に1台取ります：運べる量
+403 || who does what || quién hace qué || wer was macht || 谁做什么 || だれが何をするか
+404 || Whoever has Farming comes here to fill the watering can before watering the fields. Without a well, the field dries out and stops growing. || Quien tiene Agricultura viene aquí a llenar la regadera antes de regar los huertos. Sin pozo, el huerto se seca y deja de crecer. || Wer Landwirtschaft hat, füllt hier die Gießkanne, bevor er die Felder gießt. Ohne Brunnen trocknet das Feld aus und wächst nicht mehr. || 负责“农耕”的小猪浇田前会来这里装满水壶。没有水井，田地会干涸并停止生长。 || 「農業」担当の子ブタは、畑に水をやる前にここでじょうろに水をくみます。井戸がないと畑は乾いて成長が止まります。
+405 || Whoever will gather wood or stone takes a wheelbarrow here: carries || Quien vaya a recoger madera o piedra toma aquí una carretilla: lleva || Wer Holz oder Stein sammeln geht, nimmt hier eine Schubkarre: trägt || 要去采集木材或石头的小猪会在这里取一辆手推车：可搬运 || 木や石を集めに行く子ブタはここで手押し車を取ります：運べる量
+406 || Rare || Rara || Selten || 稀有 || レア
+407 || Not enough resources: needs || Recursos insuficientes: necesita || Nicht genug Rohstoffe: benötigt || 资源不足：需要 || 資源が足りません：必要
+408 || Watering the field || Regando el huerto || Gießt das Feld || 正在给田地浇水 || 畑に水やり中
+409 || Restart || Reiniciar || Neustart || 重新开始 || やり直す
+410 || Village clock || Reloj de la aldea || Dorfuhr || 村庄时钟 || 村の時計
+411 || Neat patch-up || Remiendo cuidadoso || Saubere Flickarbeit || 巧手修补 || 丁寧な補修
+412 || Remove || Quitar || Entfernen || 移除 || 外す
+413 || removed and stored (keeps its level). || retirada y guardada (mantiene el nivel). || entfernt und eingelagert (behält die Stufe). || 已移除并存入库存（保留等级）。 || 外して保管しました（レベルは維持）。
+414 || Yields || Rinde || Ertrag || 产量 || 収穫量
+415 || Repairing || Reparando || Repariert || 修理中 || 修理中
+416 || Repair || Reparar || Reparieren || 修理 || 修理
+417 || Repairing costs 1 wood every || Reparar gasta 1 madera cada || Reparieren kostet 1 Holz alle || 修理每隔 || 修理には次の間隔で木材を1つ消費：
+418 || Repair || Reparación || Reparatur || 修理 || 修理
+419 || Repair || Reparo || Reparatur || 修理 || 修理
+420 || Repair of || Reparo de || Reparatur von || 修理： || 修理：
+421 || Replay tutorial || Repetir tutorial || Tutorial wiederholen || 重看教程 || チュートリアルをもう一度
+422 || Rock || Roca || Fels || 岩石 || 岩
+423 || Mouse wheel || Rueda del ratón || Mausrad || 鼠标滚轮 || マウスホイール
+424 || Quit || Salir || Beenden || 退出 || 終了
+425 || If you already know all this, tap || Si ya sabes todo esto, toca || Wenn du das alles schon weißt, tippe auf || 如果这些你都懂了，请点 || すべて知っているなら、次をタップ：
+426 || Dry — build a well! || Seca: ¡construye un pozo! || Trocken — baue einen Brunnen! || 干涸了——建一口水井！ || 乾いています ― 井戸を建てよう！
+427 || Select the site || Selecciona la obra || Wähle die Baustelle || 选择工地 || 建設地を選ぶ
+428 || Select the tower || Selecciona la torre || Wähle den Turm || 选择塔 || 塔を選ぶ
+429 || No || Sin || Ohne || 无 || なし
+430 || No weapon || Sin arma || Keine Waffe || 无武器 || 武器なし
+431 || No cards yet || Aún no hay cartas || Noch keine Karten || 暂无卡牌 || まだカードはありません
+432 || No house (sleeps at the campfire) || Sin casa (duerme en la hoguera) || Kein Haus (schläft am Lagerfeuer) || 没有房子（睡在篝火旁） || 家なし（焚き火で寝る）
+433 || No house (or ruined house): −10% on all activities and speed || Sin casa (o casa en ruinas): −10% en todas las actividades y en la velocidad || Kein Haus (oder Haus in Trümmern): −10 % bei allen Tätigkeiten und beim Tempo || 没有房子（或房子已成废墟）：所有活动和速度 −10% || 家なし（または廃墟）：すべての作業と速度が −10%
+434 || No room for: || No hay lugar para: || Kein Platz für: || 没有空间放置： || 置く場所がありません：
+435 || No wood to repair! || ¡No hay madera para reparar! || Kein Holz zum Reparieren! || 没有木材可修理！ || 修理する木材がありません！
+436 || No tasks available || Sin tareas disponibles || Keine Aufgaben verfügbar || 没有可做的任务 || できる仕事がありません
+437 || No roof −10% || Sin techo −10% || Kein Dach −10 % || 无屋顶 −10% || 屋根なし −10%
+438 || No roof: || Sin techo: || Kein Dach: || 无屋顶： || 屋根なし：
+439 || Your avatar || Tu avatar || Dein Avatar || 你的头像 || あなたのアバター
+440 || Your avatar (click to change) || Tu avatar (haz clic para cambiar) || Dein Avatar (zum Ändern klicken) || 你的头像（点击更换） || あなたのアバター（クリックで変更）
+441 || Follow the project on TikTok || Sigue el proyecto en TikTok || Folge dem Projekt auf TikTok || 在 TikTok 关注本项目 || TikTokでプロジェクトをフォロー
+442 || Follow the project on X || Sigue el proyecto en X || Folge dem Projekt auf X || 在 X 关注本项目 || Xでプロジェクトをフォロー
+443 || Follow the project on YouTube || Sigue el proyecto en YouTube || Folge dem Projekt auf YouTube || 在 YouTube 关注本项目 || YouTubeでプロジェクトをフォロー
+444 || New sounds: rooster at sunrise, chopping trees, mining stone, crossbow bolt and catapult shot (and upgrades use the hammer sound) || Sonidos nuevos: gallo al amanecer, talar árboles, picar piedra, flecha de ballesta y disparo de catapulta (y las mejoras usan el sonido del martillo) || Neue Geräusche: Hahn bei Sonnenaufgang, Bäume fällen, Stein abbauen, Armbrustbolzen und Katapultschuss (und Ausbauten nutzen das Hammergeräusch) || 新音效：日出公鸡啼叫、砍树、采石、弩箭和投石机发射（升级也使用锤子音效） || 新しい音：夜明けのニワトリ、木こり、採石、クロスボウの矢、カタパルトの発射（強化にもハンマーの音を使用）
+445 || Climbing the tower || Subiendo a la torre || Steigt auf den Turm || 正在爬塔 || 塔に登っている
+446 || South || Sur || Süd || 南 || 南
+447 || Afternoon || Tarde || Nachmittag || 下午 || 午後
+448 || Current task || Tarea actual || Aktuelle Aufgabe || 当前任务 || 現在の仕事
+449 || Tasks and priorities || Tareas y prioridades || Aufgaben und Prioritäten || 任务与优先级 || 仕事と優先度
+450 || Fullscreen || Pantalla completa || Vollbild || 全屏 || フルスクリーン
+451 || Title screen || Pantalla de inicio || Startbildschirm || 标题画面 || タイトル画面
+452 || There is a piglet inside the house! || ¡Hay un cerdito dentro de la casa! || Ein Schweinchen ist im Haus! || 房子里有小猪！ || 家の中に子ブタがいます！
+453 || Finish building the tower first. || Termina primero de construir la torre. || Baue zuerst den Turm fertig. || 请先把塔建完。 || 先に塔を完成させてください。
+454 || Every step has a "Next" (for those who already know) and you can skip the tutorial; in Settings there is "Replay tutorial" || Cada paso tiene un «Siguiente» (para quien ya sabe) y se puede saltar el tutorial; en Configuración hay «Repetir tutorial» || Jeder Schritt hat ein „Weiter“ (für alle, die es schon wissen) und das Tutorial lässt sich überspringen; in den Einstellungen gibt es „Tutorial wiederholen“ || 每一步都有“下一步”（给已经会的人），也可以跳过教程；在设置里有“重看教程” || 各ステップに「次へ」があり（慣れた人向け）、チュートリアルはスキップもできます。設定に「チュートリアルをもう一度」があります
+455 || All || Todos || Alle || 全部 || すべて
+456 || All the piglets || Todos los cerditos || Alle Schweinchen || 所有小猪 || 子ブタ全員
+457 || All the piglets have fallen. || Todos los cerditos han caído. || Alle Schweinchen sind gefallen. || 所有小猪都倒下了。 || 子ブタは全員倒れました。
+458 || All the piglets were eliminated. || Todos los cerditos fueron eliminados. || Alle Schweinchen wurden ausgeschaltet. || 所有小猪都被淘汰了。 || 子ブタは全員やられました。
+459 || Twig tower || Torre de ramitas || Reisigturm || 树枝塔 || 小枝の塔
+460 || Twig tower (level 1) || Torre de ramitas (nivel 1) || Reisigturm (Stufe 1) || 树枝塔（1级） || 小枝の塔（レベル1）
+461 || Wood tower || Torre de madera || Holzturm || 木塔 || 木の塔
+462 || Wood tower with a big lamp: lights farther, opens the fog and shows wolves nearby. || Torre de madera con un gran farol: ilumina más lejos, abre la niebla y muestra a los lobos cercanos. || Holzturm mit großer Laterne: leuchtet weiter, lichtet den Nebel und zeigt Wölfe in der Nähe. || 带大灯笼的木塔：照得更远，驱散迷雾，并显示附近的狼。 || 大きなランプ付きの木の塔：遠くまで照らし、霧を晴らして近くのオオカミを映します。
+463 || Stone tower || Torre de piedra || Steinturm || 石塔 || 石の塔
+464 || Working || Trabajando || Arbeitet || 工作中 || 作業中
+465 || Military training || Entrenamiento militar || Militärische Ausbildung || 军事训练 || 軍事訓練
+466 || Screen shake: || Temblor de pantalla: || Bildschirmwackeln: || 屏幕震动： || 画面の揺れ：
+467 || Screen shake: normal || Temblor de pantalla: normal || Bildschirmwackeln: normal || 屏幕震动：普通 || 画面の揺れ：ふつう
+468 || Wheat: planting, watering and harvesting makes straw (straw house, twig tower and straw storehouse). || Trigo: plantar, regar y cosechar da paja (casa de paja, torre de ramitas y almacén de paja). || Weizen: Pflanzen, Gießen und Ernten liefert Stroh (Strohhaus, Reisigturm und Strohlager). || 小麦：种植、浇水和收获能产出稻草（用于稻草屋、树枝塔和稻草仓库）。 || 小麦：植える・水やり・収穫でわらが取れます（わらの家、小枝の塔、わらの倉庫）。
+469 || Trades straw for logs. || Cambia paja por troncos. || Tauscht Stroh gegen Stämme. || 用稻草换取圆木。 || わらを丸太に交換します。
+470 || Three piglets, a clearing and lots of hungry wolves. || Tres cerditos, un claro y muchos lobos hambrientos. || Drei Schweinchen, eine Lichtung und viele hungrige Wölfe. || 三只小猪，一片空地，还有一大群饥饿的狼。 || 3匹の子ブタと、空き地と、おなかをすかせた大勢のオオカミ。
+471 || Everything built; gathering resources. || Todo construido; reuniendo recursos. || Alles gebaut; sammelt Rohstoffe. || 全部建好了；正在收集资源。 || すべて建設済み。資源を集めています。
+472 || Everything you build goes in the || Todo lo que construyes aparece en la || Alles, was du baust, findest du im || 你建造的所有东西都在 || 建てたものはすべて次にあります：
+473 || Guided tutorial on parchment: the screen darkens and shows where to click. It teaches the straw storehouse, piglet priority, site priority, the tower and, on the first night, Defense || Tutorial guiado en pergamino: la pantalla se oscurece y muestra dónde hacer clic. Enseña el almacén de paja, la prioridad de los cerditos, la prioridad de la obra, la torre y, en la primera noche, la Defensa || Geführtes Tutorial auf Pergament: Der Bildschirm wird dunkel und zeigt, wohin man klicken soll. Es erklärt das Strohlager, die Priorität der Schweinchen, die Priorität der Baustelle, den Turm und in der ersten Nacht die Verteidigung || 卷轴式引导教程：屏幕变暗并提示点击位置。教你稻草仓库、小猪优先级、工程优先级、塔，以及第一个夜晚的“防御” || 羊皮紙のガイド付きチュートリアル：画面が暗くなり、クリックする場所を示します。わらの倉庫、子ブタの優先度、建設の優先度、塔、そして最初の夜の防衛を教えます
+474 || Tutorial skipped. To replay it: Settings → Replay tutorial. || Tutorial omitido. Para repetirlo: Configuración → Repetir tutorial. || Tutorial übersprungen. Zum Wiederholen: Einstellungen → Tutorial wiederholen. || 已跳过教程。想重看：设置 → 重看教程。 || チュートリアルをスキップしました。もう一度見るには：設定 → チュートリアルをもう一度。
+475 || The tutorial returns in the next game ✓ || El tutorial vuelve en la próxima partida ✓ || Das Tutorial kommt im nächsten Spiel wieder ✓ || 教程会在下一局重新出现 ✓ || チュートリアルは次のゲームで再び表示されます ✓
+476 || Planks and posts: more than double the health. || Tablas y postes: más del doble de vida. || Bretter und Pfosten: mehr als doppelte Lebenspunkte. || 木板和木桩：生命值超过两倍。 || 板と杭：体力が2倍以上。
+477 || Planks on the ground: piglets walk 35% faster. || Tablas en el suelo: los cerditos andan un 35% más rápido. || Bretter am Boden: Schweinchen laufen 35 % schneller. || 地上铺木板：小猪走得快 35%。 || 地面に板：子ブタの移動が35%速くなる。
+478 || A || Una || Ein || 一座 || 1つ
+479 || A rabbit stole carrots! (− || ¡Un conejo robó zanahorias! (− || Ein Kaninchen hat Karotten gestohlen! (− || 一只兔子偷了胡萝卜！（− || ウサギがニンジンを盗んだ！（−
+480 || A piglet with Building is working on it (daytime only). || Un cerdito con Construcción está trabajando en eso (solo de día). || Ein Schweinchen mit Bauen arbeitet daran (nur tagsüber). || 有负责“建造”的小猪正在做这件事（只在白天）。 || 「建設」担当の子ブタが作業中です（昼のみ）。
+481 || A new || Una nueva || Eine neue || 新的 || 新しい
+482 || A tower without a weapon doesn't shoot. Click on || Una torre sin arma no dispara. Haz clic en || Ein Turm ohne Waffe schießt nicht. Klicke auf || 没有武器的塔不会开火。点击 || 武器のない塔は撃てません。クリック：
+483 || will climb the tower and fire at the wolf. Good luck, and may the village survive! || subirá a la torre y disparará contra el lobo. ¡Buena suerte, y que la aldea sobreviva! || steigt auf den Turm und schießt auf den Wolf. Viel Glück, und möge das Dorf überleben! || 会爬上塔向狼开火。祝你好运，愿村庄平安！ || が塔に登ってオオカミを撃ちます。幸運を、そして村が生き延びますように！
+484 || Brave || Valiente || Tapfer || 勇敢 || ユウカン
+485 || Speed || Velocidad || Tempo || 速度 || 速度
+486 || construction speed || velocidad de construcción || Baugeschwindigkeit || 建造速度 || 建築速度
+487 || Normal speed || Velocidad normal || Normales Tempo || 正常速度 || 通常速度
+488 || Hungry sprinter || Velocista hambriento || Hungriger Sprinter || 饥饿的短跑者 || 腹ペコ俊足
+489 || is coming! Only those with the task || ¡se acerca! Solo quien tiene la tarea || naht! Nur wer die Aufgabe hat: || 来了！只有拥有这项任务的小猪 || が来る！担当の子ブタだけが
+490 || won! Choose a card || ¡ganada! Elige una carta || gewonnen! Wähle eine Karte || 获胜！选择一张卡牌 || 勝利！カードを選ぼう
+491 || won! The sun is about to rise. || ¡ganada! El sol está a punto de salir. || gewonnen! Die Sonne geht gleich auf. || 获胜！太阳就要升起了。 || 勝利！もうすぐ日が昇ります。
+492 || Health || Vida || Leben || 生命 || 体力
+493 || max health || vida máxima || maximale Lebenspunkte || 最大生命值 || 最大体力
+494 || Wooden beams: sturdier and with normal range. || Vigas de madera: más resistente y con alcance normal. || Holzbalken: robuster und mit normaler Reichweite. || 木梁：更坚固，射程普通。 || 木の梁：より頑丈で、射程は普通。
+495 || Victory! || ¡Victoria! || Sieg! || 胜利！ || 勝利！
+496 || You reached wave || Llegaste a la oleada || Du hast Welle erreicht: || 你到达了第 || 到達したウェーブ：
+497 || You start with only a campfire in a clearing. Trees and rocks run out: whatever is cut disappears from the map. Build houses before nightfall || Empezáis solo con una hoguera en un claro. Los árboles y las piedras se acaban: lo que se corta desaparece del mapa. Construid casas antes de la noche || Ihr startet nur mit einem Lagerfeuer auf einer Lichtung. Bäume und Steine gehen zur Neige: Was gefällt wird, verschwindet von der Karte. Baut Häuser vor Einbruch der Nacht || 你们一开始只有空地上的一堆篝火。树木和石头会用完：砍掉的就会从地图上消失。天黑前先建好房子 || 最初は空き地に焚き火があるだけ。木や石は有限で、切ったものは地図から消えます。夜になる前に家を建てましょう
+498 || Going back home || Volviendo a casa || Geht nach Hause zurück || 正在回家 || 家に帰る途中
+499 || Back || Volver || Zurück || 返回 || 戻る
+500 || Back to menu || Volver al menú || Zurück zum Menü || 返回菜单 || メニューに戻る
+501 || Effects volume || Volumen de efectos || Effektlautstärke || 音效音量 || 効果音の音量
+502 || Effects volume separate from the master volume and the music || Volumen de efectos separado del volumen general y de la música || Effektlautstärke getrennt von Gesamtlautstärke und Musik || 音效音量与总音量和音乐音量分开 || 効果音の音量を全体の音量・音楽と分けました
+503 || Master volume || Volumen general || Gesamtlautstärke || 总音量 || 全体の音量
+504 || go || van || gehen || 会去 || 行く
+505 || come here during the day. || vienen aquí durante el día. || kommen tagsüber hierher. || 白天会来这里。 || 昼間にここへ来ます。
+506 || · attack tonight! || · ¡ataque esta noche! || · Angriff heute Nacht! || · 今晚有袭击！ || · 今夜は襲撃あり！
+507 || · level || · nivel || · Stufe || · 等级 || · レベル
+508 || At night the wolves attack! Let's build a || ¡De noche atacan los lobos! Vamos a construir una || Nachts greifen die Wölfe an! Wir bauen ein || 夜里狼会来袭！我们来建一座 || 夜はオオカミが襲ってくる！建てよう：
+509 || At night only these count || De noche solo cuentan || Nachts zählen nur || 夜里只有这些算数： || 夜に有効なのは次だけ：
+510 || Water for the fields: whoever has Farming fills the watering can here. Without a well, the field dries out and stops growing. || Agua para los huertos: quien tiene Agricultura llena aquí la regadera. Sin pozo, el huerto se seca y deja de crecer. || Wasser für die Felder: Wer Landwirtschaft hat, füllt hier die Gießkanne. Ohne Brunnen trocknet das Feld aus und wächst nicht mehr. || 田地用水：负责“农耕”的小猪在这里装水壶。没有水井，田地会干涸并停止生长。 || 畑の水：「農業」担当の子ブタがここでじょうろに水をくみます。井戸がないと畑は乾いて成長が止まります。
+511 || Tree || Árbol || Baum || 树 || 木
+512 || Tree felled! || ¡Árbol talado! || Baum gefällt! || 树砍倒了！ || 木を切り倒した！
+513 || Marked tree: whoever has Wood gathering will cut it first. || Árbol marcado: quien tiene Recolección de madera lo talará primero. || Markierter Baum: Wer Holz sammeln kann, fällt ihn zuerst. || 已标记的树：负责“采集木材”的小猪会先砍它。 || 印をつけた木：「木材の採集」担当が最初に切ります。
+514 || Trees / rocks remaining || Árboles / piedras restantes || Verbleibende Bäume / Steine || 剩余树木 / 石头 || 残りの木 / 石
+515 || is always chosen before Normal and Low; at the same level, the closer job wins. Exclusive jobs (a tree, a site, a tower) only accept one piglet at a time. || se elige siempre antes que Normal y Baja; en el mismo nivel, gana el trabajo más cercano. Los trabajos exclusivos (un árbol, una obra, una torre) solo aceptan un cerdito a la vez. || wird immer vor Normal und Niedrig gewählt; auf gleicher Stufe gewinnt die nähere Arbeit. Exklusive Arbeiten (ein Baum, eine Baustelle, ein Turm) nehmen nur ein Schweinchen auf einmal an. || 总是排在“普通”和“低”之前；同级时，离得近的工作优先。独占工作（一棵树、一个工地、一座塔）一次只接受一只小猪。 || 常に「普通」「低」より先に選ばれます。同じレベルなら近い仕事が優先。専用の仕事（1本の木、1つの建設、1つの塔）は同時に1匹だけです。
+516 || Epic || Épica || Episch || 史诗 || エピック
+517 || ✓ Marked to chop || ✓ Marcado para talar || ✓ Zum Fällen markiert || ✓ 已标记砍伐 || ✓ 伐採の印あり
+518 || ✓ Marked to break || ✓ Marcada para romper || ✓ Zum Zerschlagen markiert || ✓ 已标记砸碎 || ✓ 破壊の印あり

@@ -1,4 +1,4 @@
-﻿# Empacota os efeitos gerados no ElevenLabs (8 sons x 2 variacoes de 3 s) num unico assets/sfx/sfx.mp3 + atlas.json.
+# Empacota os efeitos gerados no ElevenLabs (8 sons x 2 variacoes de 3 s) num unico assets/sfx/sfx.mp3 + atlas.json.
 # Uso (na raiz do repo): python tools/arte/sfx_elevenlabs_pack.py <pasta com abelha_1.mp3 ... carrinho_2.mp3>
 # Cada recorte: [arquivo, inicio, fim]. one-shots normalizados em pico 0,9 (fade 4 ms); loops em RMS 0,12 com emenda em crossfade.
 import sys, json, subprocess, pathlib, numpy as np
@@ -15,6 +15,12 @@ ONE = {   # categoria -> lista de (arquivo, ini, fim)
  'sapo': [('sapo_1',0.30,0.95),('sapo_1',1.92,2.55),('sapo_2',0.32,1.65),('sapo_2',1.95,2.25)],
  'peixe': [('peixe_1',0.0,1.15),('peixe_2',0.0,1.3)],
  'passarinho': [('passarinho_1',0.12,2.1),('passarinho_2',0.08,0.85),('passarinho_2',0.83,2.5)],
+ # v1.27
+ 'galo': [('galo_1',0.03,2.45),('galo_2',0.03,2.4)],
+ 'cortar': [('cortar_1',0.52,1.0),('cortar_1',0.99,1.54),('cortar_1',1.56,2.06),('cortar_2',0.54,1.4),('cortar_2',1.43,2.26),('cortar_2',2.28,2.95)],
+ 'minerar': [('minerar_1',0.38,0.92),('minerar_1',0.92,1.45),('minerar_1',1.71,2.3),('minerar_1',2.32,2.9),('minerar_2',0.57,1.03),('minerar_2',1.03,1.44),('minerar_2',1.44,2.04),('minerar_2',2.04,2.8)],
+ 'besta': [('besta_1',0.0,0.9),('besta_2',0.0,0.9)],
+ 'catapulta': [('catapulta_1',0.0,0.65),('catapulta_1',1.0,1.65),('catapulta_2',0.0,0.7),('catapulta_2',2.0,2.5)],
 }
 LOOP = {'abelha': [('abelha_2',0.2,2.9),('abelha_1',0.62,2.2)], 'carrinho': [('carrinho_2',0.6,2.3),('carrinho_1',1.08,2.48)]}
 XF = int(0.25*SR); out = []; atlas = {}; cur = 0; GAP = np.zeros(int(0.12*SR)); cache = {}
@@ -27,7 +33,7 @@ def put(cat, y, loop):
 for cat, L in ONE.items():
     for n,a,b in L:
         y = get(n)[int(a*SR):int(b*SR)].copy(); y /= np.abs(y).max()+1e-9; y *= 0.9
-        f = int(0.004*SR); y[:f] *= np.linspace(0,1,f); y[-f:] *= np.linspace(1,0,f); put(cat, y, False)
+        f = int(0.004*SR); fo = int(0.012*SR); y[:f] *= np.linspace(0,1,f); y[-fo:] *= np.linspace(1,0,fo); put(cat, y, False)
 for cat, L in LOOP.items():
     for n,a,b in L:
         x = get(n)[int(a*SR):int(b*SR)].copy(); x *= 0.12/(np.sqrt((x**2).mean())+1e-9)

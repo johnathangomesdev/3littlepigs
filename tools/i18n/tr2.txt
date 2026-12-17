@@ -1,0 +1,130 @@
+﻿131 || Combat || Combate || Kampf || 战斗 || 戦闘
+132 || Fighting a wolf || Luchando contra un lobo || Kämpft gegen einen Wolf || 正在与狼战斗 || オオカミと戦闘中
+133 || Food || Comida || Nahrung || 食物 || 食料
+134 || How to survive || Cómo sobrevivir || Wie man überlebt || 生存指南 || 生き残り方
+135 || Common || Común || Gewöhnlich || 普通 || コモン
+136 || completed! || ¡completada! || abgeschlossen! || 完成！ || 完了！
+137 || Settings || Configuración || Einstellungen || 设置 || 設定
+138 || Settings (Esc) || Configuración (Esc) || Einstellungen (Esc) || 设置 (Esc) || 設定 (Esc)
+139 || Settings: screen shake can be reduced or turned off || Configuración: el temblor de pantalla se puede reducir o desactivar || Einstellungen: Das Bildschirmwackeln lässt sich verringern oder ausschalten || 设置：屏幕震动可以减弱或关闭 || 設定：画面の揺れを弱めたりオフにしたりできます
+140 || Confirm || Confirmar || Bestätigen || 确认 || 決定
+141 || Building || Construyendo || Baut || 建造中 || 建設中
+142 || Build || Construir || Bauen || 建造 || 建てる
+143 || Meticulous builder: builds and repairs 35% faster. || Constructor meticuloso: construye y repara un 35% más rápido. || Sorgfältiger Baumeister: baut und repariert 35 % schneller. || 一丝不苟的建筑工：建造和修理速度 +35%。 || 丁寧な建築家：建築と修理が35%速い。
+144 || Building || Construcción || Bauen || 建造 || 建設
+145 || Buildings || Construcciones || Gebäude || 建筑 || 建物
+146 || Daily food consumption || Consumo diario de comida || Täglicher Nahrungsverbrauch || 每日食物消耗 || 1日の食料消費
+147 || Tell us what you think or report a problem (needs a GitHub account) || Cuéntanos qué te pareció o reporta un problema (requiere cuenta de GitHub) || Sag uns deine Meinung oder melde ein Problem (GitHub-Konto nötig) || 告诉我们你的想法或反馈问题（需要 GitHub 账号） || 感想や不具合を送ってください（GitHubアカウントが必要です）
+148 || Continue || Continuar || Weiter || 继续 || 続ける
+149 || Controls || Controles || Steuerung || 操作方式 || 操作方法
+150 || Cursor color || Color del cursor || Cursorfarbe || 光标颜色 || カーソルの色
+151 || Brave and quick: +30% damage with the crossbow. || Valiente y veloz: +30% de daño con la ballesta. || Mutig und flink: +30 % Schaden mit der Armbrust. || 勇敢又敏捷：使用弩时伤害 +30%。 || 勇敢で素早い：クロスボウのダメージ +30%。
+152 || Chop || Talar || Fällen || 砍伐 || 伐採
+153 || chop this tree || talar este árbol || diesen Baum fällen || 砍这棵树 || この木を切る
+154 || take care of that, even at night. || se ocupan de eso, incluso de noche. || kümmern sich darum, auch nachts. || 会负责这件事，夜里也不例外。 || が担当します。夜でもです。
+155 || Cost || Coste || Kosten || 花费 || コスト
+156 || Damaged || Dañada || Beschädigt || 受损 || 損傷
+157 || Damage || Daño || Schaden || 伤害 || ダメージ
+158 || Stone: very sturdy and holds twice as much as the wood one. || De piedra: muy resistente y guarda el doble que el de madera. || Aus Stein: sehr robust und fasst doppelt so viel wie das Holzlager. || 石制：非常坚固，容量是木制的两倍。 || 石造り：とても頑丈で、木造の2倍しまえる。
+159 || of health. Piglets with || de vida. Los cerditos con || Lebenspunkten. Schweinchen mit || 生命。拥有 || の体力。次の担当の子ブタ：
+160 || Defending || Defendiendo || Verteidigt || 防守中 || 防衛中
+161 || Defender || Defensor || Verteidiger || 守卫 || 守り手
+162 || Defense || Defensa || Verteidigung || 防御 || 防衛
+163 || Defense for the Brave one || Defensa para el Valiente || Verteidigung für den Tapferen || 为勇士开启防御 || ユウカンに防衛を
+164 || of it (the hammer) until it is || de él (el martillo) hasta que esté || davon (dem Hammer), bis es || 的（锤子）直到 || の（ハンマー）が
+165 || Demolished || Demolido || Abgerissen || 已拆除 || 解体済み
+166 || Demolish || Demoler || Abreißen || 拆除 || 解体
+167 || Inside now || Dentro ahora || Gerade drin || 现在在里面 || 今は中にいる
+168 || Defeated || Derrotado || Besiegt || 已击败 || 倒した
+169 || Felling the tree || Derribando el árbol || Fällt den Baum || 正在砍树 || 木を切り倒し中
+170 || Resting at home || Descansando en casa || Ruht zu Hause || 在家休息 || 家で休憩中
+171 || Resting at the campfire || Descansando en la hoguera || Ruht am Lagerfeuer || 在篝火旁休息 || 焚き火で休憩中
+172 || Off || Desactivada || Aus || 关闭 || オフ
+173 || destroyed by the wolves! || ¡destruida por los lobos! || von den Wölfen zerstört! || 被狼摧毁了！ || オオカミに壊された！
+174 || Day || Día || Tag || 天数 || Day
+175 || Day 1 — a clearing in the forest || Día 1: un claro en el bosque || Tag 1 — eine Lichtung im Wald || 第 1 天——森林里的一片空地 || Day 1 ― 森の中の空き地
+176 || directly (Buildings menu). || directamente (menú Construcciones). || direkt (Menü „Gebäude“). || （建筑菜单）。 || 直接（建物メニュー）。
+177 || Owner || Dueño || Besitzer || 主人 || 持ち主
+178 || Sleeping || Durmiendo || Schläft || 睡觉中 || 睡眠中
+179 || Sleeping outdoors by the campfire || Durmiendo al raso junto a la hoguera || Schläft draußen am Lagerfeuer || 在篝火旁露宿 || 焚き火のそばで野宿中
+180 || Effect || Efecto || Wirkung || 效果 || 効果
+181 || Effects || Efectos || Effekte || 音效 || 効果音
+182 || Eliminated || Eliminado || Ausgeschieden || 已淘汰 || 脱落
+183 || on top. If all the piglets are caught, the game is over. || encima. Si atrapan a todos los cerditos, se acaba el juego. || oben. Wenn alle Schweinchen gefangen werden, ist das Spiel vorbei. || 上面。如果所有小猪都被抓住，游戏就结束了。 || の上に。子ブタが全員捕まるとゲームオーバーです。
+184 || Under construction ( || En construcción ( || Im Bau ( || 建造中（ || 建設中（
+185 || In ruins — repair to rebuild || En ruinas: repara para reconstruir || In Trümmern — repariere, um wieder aufzubauen || 已成废墟——修理后可重建 || 廃墟 ― 修理すれば再建できます
+186 || Choose the spot || Elige el lugar || Wähle den Ort || 选择位置 || 場所を選ぶ
+187 || Choose the piglet || Elige al cerdito || Wähle das Schweinchen || 选择小猪 || 子ブタを選ぶ
+188 || Choose a card || Elige una carta || Wähle eine Karte || 选择一张卡牌 || カードを選ぶ
+189 || Space || Espacio || Leertaste || 空格 || スペース
+190 || Waiting for the site to finish. Next: || Esperando a que termine la obra. Siguiente: || Warte, bis die Baustelle fertig ist. Als Nächstes: || 等待工程完成。接下来： || 建設の完了待ち。次は：
+191 || Clever || Astuto || Schlau || 机灵 || カシコ
+192 || That upgrade is already in progress. || Esa mejora ya está en marcha. || Dieses Upgrade läuft bereits. || 这项升级已在进行中。 || その強化はすでに進行中です。
+193 || That tower has no weapon. Equip a crossbow or a catapult first. || Esa torre no tiene arma. Equipa primero una ballesta o una catapulta. || Dieser Turm hat keine Waffe. Rüste zuerst eine Armbrust oder ein Katapult aus. || 这座塔没有武器。请先装备弩或投石机。 || その塔には武器がありません。先にクロスボウかカタパルトを装備してください。
+194 || This tower already has a weapon. || Esta torre ya tiene un arma. || Dieser Turm hat schon eine Waffe. || 这座塔已有武器。 || この塔にはすでに武器があります。
+195 || This is the || Esta es la || Das ist das || 这是 || これは
+196 || State || Estado || Zustand || 状态 || 状態
+197 || This is the || Este es el || Das ist der || 这是 || これは
+198 || Total stock || Existencias totales || Gesamtvorrat || 总库存 || 在庫合計
+199 || Damaged structures || Estructuras dañadas || Beschädigte Bauten || 受损建筑 || 傷んだ建物
+200 || is || está || ist || 正在 || は
+201 || is heading to || va hacia || geht zu || 正前往 || が向かっています：
+202 || is heading there. || va hacia allí. || geht dorthin. || 正前往那里。 || が向かっています。
+203 || is heading to the tower. || va hacia la torre. || geht zum Turm. || 正前往塔。 || が塔に向かっています。
+204 || is ready to defend, but still lacks a || está listo para defender, pero aún falta una || ist bereit zu verteidigen, aber es fehlt noch ein || 已准备好防守，但还缺少一件 || は防衛の準備ができていますが、まだ足りません：
+205 || Out of food! The piglets woke up weak. || ¡Se acabó la comida! Los cerditos se despertaron débiles. || Das Essen ist ausgegangen! Die Schweinchen sind geschwächt aufgewacht. || 食物耗尽了！小猪们醒来时很虚弱。 || 食料切れ！子ブタたちは弱って目を覚ましました。
+206 || Village lighthouse || Faro de la aldea || Leuchtturm des Dorfes || 村庄灯塔 || 村の灯台
+207 || Stone lighthouse with a rotating light: lights up the whole middle of the village. || Faro de piedra con luz giratoria: ilumina todo el centro de la aldea. || Steinerner Leuchtturm mit rotierendem Licht: erhellt die ganze Dorfmitte. || 带旋转灯光的石灯塔：照亮整个村庄中心。 || 回転する光を持つ石の灯台。村の中心全体を照らします。
+208 || Build wheelbarrow || Hacer carretilla || Schubkarre bauen || 制作手推车 || 手押し車を作る
+209 || Feedback and bugs || Comentarios y errores || Feedback und Fehler || 反馈与问题 || フィードバックと不具合
+210 || Wounded || Herido || Verletzt || 受伤 || 負傷
+211 || Storehouse tool || Herramienta del almacén || Werkzeug des Lagerhauses || 仓库工具 || 倉庫の道具
+212 || stay on the ground until a piglet takes them to the storehouse. || se quedan en el suelo hasta que un cerdito las lleve al almacén. || bleiben am Boden liegen, bis ein Schweinchen sie ins Lagerhaus bringt. || 会留在地上，直到有小猪把它们送进仓库。 || 子ブタが倉庫に運ぶまで地面に残ります。
+213 || Camp campfire || Hoguera del campamento || Lagerfeuer des Lagers || 营地篝火 || キャンプの焚き火
+214 || was destroyed! || ¡fue destruida! || wurde zerstört! || 被摧毁了！ || が壊された！
+215 || Leaves fall when trees are chopped and chips fly when mining; carried stone is centered; plants on lake shores || Caen hojas al talar árboles y vuelan lascas al picar piedra; la piedra que se lleva va centrada; plantas en las orillas de los lagos || Beim Fällen fallen Blätter und beim Abbau fliegen Splitter; getragener Stein zentriert; Pflanzen an den Seeufern || 砍树时落叶飘下，采石时碎石飞溅；搬运的石头居中显示；湖边新增植物 || 木を切ると葉が舞い、石を掘ると破片が飛びます。運ぶ石は中央に表示、湖畔に植物を追加
+216 || Wolf strength = current wave ( || Fuerza de los lobos = oleada actual ( || Wolfsstärke = aktuelle Welle ( || 狼的强度 = 当前波数（ || オオカミの強さ＝現在のウェーブ（
+217 || Fleeing || Huyendo || Flieht || 逃跑中 || 逃走中
+218 || Fleeing the wolf || Huyendo del lobo || Flieht vor dem Wolf || 正在躲避狼 || オオカミから逃げている
+219 || Fleeing the wolf to go home || Huyendo del lobo hacia casa || Flieht vor dem Wolf nach Hause || 正躲着狼跑回家 || オオカミから逃げて家へ
+220 || Blind fury || Furia ciega || Blinde Wut || 狂怒 || 猛り狂い
+221 || Wooden shed: holds twice as much. || Cobertizo de madera: guarda el doble. || Holzschuppen: fasst doppelt so viel. || 木棚屋：容量翻倍。 || 木の小屋：2倍しまえる。
+222 || Heavy hits have impact: the game freezes for a moment and the screen shakes (Alpha Wolf falling, a piglet's death, a building destroyed, catapult stone) || Los golpes fuertes tienen impacto: el juego se detiene un instante y la pantalla tiembla (caída del Lobo Alfa, muerte de un cerdito, construcción destruida, piedra de catapulta) || Harte Treffer wirken: Das Spiel stockt kurz und der Bildschirm wackelt (Fall des Alphawolfs, Tod eines Schweinchens, zerstörtes Gebäude, Katapultstein) || 重击有冲击感：游戏会短暂停顿，屏幕震动（头狼倒下、小猪死亡、建筑被毁、投石机石块） || 強い攻撃には手応えがあります。一瞬止まって画面が揺れます（アルファウルフの撃破、子ブタの死、建物の破壊、カタパルトの石）
+223 || Like the spot? Press || ¿Te gusta el lugar? Pulsa || Gefällt dir der Ort? Drücke || 喜欢这个位置吗？按 || この場所でいい？押す：
+224 || Guard || Guardia || Wache || 守卫 || 見張り
+225 || Stores wood, stone, food and straw (the campfire stores nothing). Upgrade to wood and then stone: stores much more. || Guarda madera, piedra, comida y paja (la hoguera no guarda nada). Mejora a madera y luego a piedra: guarda mucho más. || Lagert Holz, Stein, Nahrung und Stroh (das Lagerfeuer lagert nichts). Ausbau zu Holz und dann Stein: fasst viel mehr. || 存放木材、石头、食物和稻草（篝火不存放任何东西）。先升级为木制再升级为石制：容量大得多。 || 木材・石・食料・わらをしまえます（焚き火は何もしまえません）。木造、さらに石造に強化すると、ずっと多くしまえます。
+226 || Guarding the square || Guardando la plaza || Bewacht den Platz || 守卫广场 || 広場を警備中
+227 || Food field || Huerto de comida || Nahrungsbeet || 食物田 || 食料の畑
+228 || Straw field || Huerto de paja || Strohfeld || 稻草田 || わらの畑
+229 || Fields || Huertos || Felder || 田地 || 畑
+230 || Heading to the indicated spot || Yendo al lugar indicado || Geht zum angegebenen Ort || 前往指定地点 || 指定の場所へ移動中
+231 || Going to attack || Yendo a atacar || Geht zum Angriff || 前去攻击 || 攻撃に向かっている
+232 || Going to fetch || Yendo a buscar || Holt || 去取 || 取りに行く：
+233 || Going to fetch wood from the ground || Yendo a buscar madera del suelo || Holt Holz vom Boden || 去捡地上的木材 || 地面の木材を取りに行く
+234 || Going to fetch stones from the ground || Yendo a buscar piedras del suelo || Holt Steine vom Boden || 去捡地上的石头 || 地面の石を取りに行く
+235 || Going to chop a tree || Yendo a talar un árbol || Geht einen Baum fällen || 去砍一棵树 || 木を切りに行く
+236 || Heading to the field || Yendo al huerto || Geht zum Feld || 前往田地 || 畑に向かっている
+237 || Heading to the tower || Yendo a la torre || Geht zum Turm || 前往塔 || 塔に向かっている
+238 || Going to break a rock || Yendo a romper una piedra || Geht einen Stein zerschlagen || 去砸一块石头 || 石を割りに行く
+239 || Going home to heal || Yendo a casa a curarse || Geht heim, um sich zu erholen || 回家疗伤 || 治療のため家へ
+240 || Village info || Información de la aldea || Dorfinfos || 村庄信息 || 村の情報
+241 || installed! Turn on the Defense task on some piglet to operate it. || ¡instalada! Activa la tarea Defensa en algún cerdito para manejarla. || installiert! Aktiviere die Aufgabe Verteidigung bei einem Schweinchen, um sie zu bedienen. || 已安装！给某只小猪开启“防御”任务来操作它。 || 設置しました！操作するには、子ブタの「防衛」の仕事をオンにしてください。
+242 || installed! The defender climbs the tower at nightfall. || ¡instalada! El defensor sube a la torre al anochecer. || installiert! Der Verteidiger steigt bei Einbruch der Nacht auf den Turm. || 已安装！守卫会在夜幕降临时爬上塔。 || 設置しました！夜になると守り手が塔に登ります。
+243 || Install the crossbow || Instala la ballesta || Installiere die Armbrust || 安装弩 || クロスボウを設置
+244 || Intact || Intacta || Unversehrt || 完好 || 無傷
+245 || Patient gardener || Jardinero paciente || Geduldiger Gärtner || 耐心的园丁 || 辛抱強い庭師
+246 || Play || Jugar || Spielen || 开始游戏 || プレイ
+247 || Play again || Jugar de nuevo || Nochmal spielen || 再玩一次 || もう一度プレイ
+248 || Gathering || Recogiendo || Sammelt || 收集中 || 集めている
+249 || Gathering wood || Recogiendo madera || Sammelt Holz || 收集木材 || 木材を集めている
+250 || Gathering stones || Recogiendo piedras || Sammelt Steine || 收集石头 || 石を集めている
+251 || is already in that house. || ya está en esa casa. || ist schon in diesem Haus. || 已经在那座房子里了。 || はすでにその家にいます。
+252 || is already in that tower. || ya está en esa torre. || ist schon in diesem Turm. || 已经在那座塔上了。 || はすでにその塔にいます。
+253 || is already at that post. || ya está en ese puesto. || ist schon auf diesem Posten. || 已经在那个岗位上了。 || はすでにその見張り台にいます。
+254 || You already have 1 wheelbarrow. Upgrade a storehouse to stone to have 2. || Ya tienes 1 carretilla. Mejora un almacén a piedra para tener 2. || Du hast schon 1 Schubkarre. Baue ein Lagerhaus zu Stein aus, um 2 zu haben. || 已经有 1 辆手推车。把一座仓库升级为石制可拥有 2 辆。 || すでに手押し車が1台あります。倉庫を石造にすると2台になります。
+255 || You already have both wheelbarrows. || Ya tienes las 2 carretillas. || Du hast schon beide Schubkarren. || 已经有 2 辆手推车了。 || 手押し車は2台とも持っています。
+256 || It is already night. || Ya es de noche. || Es ist schon Nacht. || 已经是夜晚了。 || もう夜です。
+257 || Village lamp || Farol de la plaza || Platzlaterne || 广场路灯 || 広場のランプ
+258 || Dropped || Soltó || Abgelegt || 放下了 || 置いた
+259 || East || Este || Ost || 东 || 東
+260 || Carrying || Llevando || Bringt || 正运送 || 運んでいる

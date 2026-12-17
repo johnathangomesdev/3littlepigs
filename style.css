@@ -572,3 +572,6 @@ a.btn { text-decoration: none; display: inline-block; text-align: center; }
 #end-extra ul.preview { list-style: none; padding: 0; }
 #end-extra .thanks { font-size: 17px; margin: 8px 0 6px; }
 #end-extra .links { justify-content: center; flex-wrap: wrap; }
+/* v1.33: botoes das redes com logo */
+.btn.soc { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.btn.soc svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
