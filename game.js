@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.35 · 17/12/2026';
+const GAME_VERSION = 'v1.36 · 17/12/2026';
 const CHANGELOG = [
+  { v: 'v1.36', d: '17/12/2026', items: [
+    'Sons novos: pedra da catapulta batendo no chão e flecha da besta acertando o lobo',
+  ] },
   { v: 'v1.35', d: '17/12/2026', items: [
     'Configurações enxutas (tremor, sons, tela cheia e cor do cursor), iguais no menu inicial e no jogo; a engrenagem abre um menu com Continuar, Configurações e Sair',
   ] },
@@ -1951,7 +1954,7 @@ const MUSB = Object.assign(Object.create(MUS), {
   },
 });
 // v1.18: efeitos gerados no ElevenLabs (8 sons x 2 variacoes de 3 s), recortados e empacotados por tools/arte/sfx_elevenlabs_pack.py em assets/sfx/sfx.mp3; categoria -> lista de [inicio, duracao] em segundos. Sem o arquivo (ou file://) o jogo usa a sintese antiga.
-const SFX_ATLAS = {"martelada":[[0.0,0.21],[0.33,0.21],[0.66,0.21],[0.99,0.21],[1.32,0.21],[1.65,0.21],[1.98,0.21],[2.31,0.21],[2.64,0.21],[2.97,0.21],[3.3,0.21],[3.63,0.21],[3.96,0.21],[4.29,0.21]],"passos":[[4.62,0.2],[4.94,0.2],[5.26,0.2],[5.58,0.2],[5.9,0.2],[6.22,0.2],[6.54,0.2]],"armazem":[[6.86,0.96],[7.94,0.82]],"sapo":[[8.88,0.65],[9.65,0.63],[10.4,1.33],[11.85,0.3]],"peixe":[[12.27,1.15],[13.54,1.3]],"passarinho":[[14.96,1.98],[17.06,0.77],[17.95,1.67]],"galo":[[19.74,2.42],[22.28,2.37]],"cortar":[[24.77,0.48],[25.37,0.55],[26.04,0.5],[26.66,0.86],[27.64,0.83],[28.59,0.67]],"minerar":[[29.38,0.54],[30.04,0.53],[30.69,0.59],[31.4,0.58],[32.1,0.46],[32.68,0.41],[33.21,0.6],[33.93,0.76]],"besta":[[34.81,0.9],[35.83,0.9]],"catapulta":[[36.85,0.65],[37.62,0.65],[38.39,0.7],[39.21,0.5]],"abelha":[[39.83,2.45],[42.4,1.33]],"carrinho":[[43.85,1.45],[45.42,1.15]]};
+const SFX_ATLAS = {"martelada":[[0.0,0.21],[0.33,0.21],[0.66,0.21],[0.99,0.21],[1.32,0.21],[1.65,0.21],[1.98,0.21],[2.31,0.21],[2.64,0.21],[2.97,0.21],[3.3,0.21],[3.63,0.21],[3.96,0.21],[4.29,0.21]],"passos":[[4.62,0.2],[4.94,0.2],[5.26,0.2],[5.58,0.2],[5.9,0.2],[6.22,0.2],[6.54,0.2]],"armazem":[[6.86,0.96],[7.94,0.82]],"sapo":[[8.88,0.65],[9.65,0.63],[10.4,1.33],[11.85,0.3]],"peixe":[[12.27,1.15],[13.54,1.3]],"passarinho":[[14.96,1.98],[17.06,0.77],[17.95,1.67]],"galo":[[19.74,2.42],[22.28,2.37]],"cortar":[[24.77,0.48],[25.37,0.55],[26.04,0.5],[26.66,0.86],[27.64,0.83],[28.59,0.67]],"minerar":[[29.38,0.54],[30.04,0.53],[30.69,0.59],[31.4,0.58],[32.1,0.46],[32.68,0.41],[33.21,0.6],[33.93,0.76]],"besta":[[34.81,0.9],[35.83,0.9]],"catapulta":[[36.85,0.65],[37.62,0.65],[38.39,0.7],[39.21,0.5]],"pedraimpacto":[[39.83,1.45],[41.4,1.32]],"flechaimpacto":[[42.84,0.52],[43.48,0.31],[43.91,0.45]],"abelha":[[44.48,2.45],[47.05,1.33]],"carrinho":[[48.5,1.45],[50.07,1.15]]};
 const SFX = {
   ctx: null, out: null, master: null, on: true, last: {}, nb: null, AB: null, li: {},   // out = barramento dos efeitos (todo som de ação liga nele); master = volume geral (efeitos + música) → saída
   vol: (() => { try { const v = parseFloat(localStorage.getItem('tlp_volume')); return v >= 0 && v <= 1 ? v : 1; } catch (e) { return 1; } })(),   // volume geral 0-1 (Configuracoes), multiplica o ganho mestre 0,32
@@ -2097,6 +2100,8 @@ const SFX = {
     if (name === 'pick' && this.smp('minerar', 0.8 * v * rv(), rr(0.94, 1.06))) return;         // minerar pedra
     if (name === 'shoot' && this.smp('besta', 0.75 * v * rv(), rr(0.95, 1.05))) return;         // flecha da besta
     if (name === 'throw' && this.smp('catapulta', 0.85 * v * rv(), rr(0.95, 1.05))) return;     // disparo da catapulta
+    if (name === 'boom' && this.smp('pedraimpacto', 0.95 * v * rv(), rr(0.93, 1.07))) return;      // v1.36: pedra da catapulta batendo no chao
+    if (name === 'bolthit' && this.smp('flechaimpacto', 0.85 * v * rv(), rr(0.94, 1.06))) return;  // v1.36: flecha da besta acertando o lobo
     if (name === 'rooster' && this.smp('galo', 0.55, rr(0.97, 1.03))) return;                   // galo ao amanhecer (sem posicao: toca igual em qualquer lugar)
     if (name === 'hammer' && this.smp('martelada', 0.7 * v * rv(), rr(0.95, 1.1))) return;
     if (name === 'store' && this.smp('armazem', 0.7 * v * rv(), rr(0.92, 1.08))) return;
@@ -2129,6 +2134,7 @@ const SFX = {
       case 'frog': { const n = 2 + Math.floor(Math.random() * 2), r = 0.92 + Math.random() * 0.2; for (let i = 0; i < n; i++) this.render(0.28 * v, i * 0.53 / r, r, this.frogCroak()); break; }   // 2-3 coaxos de ~0,12 s a cada 0,53 s
       case 'splash': this.splash(v); break;
       case 'step': this.noise(0.05, 0.14 * v, 420, 'lowpass'); this.tone(95, 0.05, 'sine', 0.08 * v, 60); break;                // passo do porquinho
+      case 'bolthit': this.play('hit', wx, wy); break;   // sem o arquivo: usa o golpe sintetico de antes
       case 'bell': [880, 1320, 1760].forEach((f, i) => this.tone(f, 1.1 - i * 0.25, 'sine', 0.12 / (i + 1))); break;
       case 'howl': {
         const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
@@ -3214,7 +3220,7 @@ class Bolt {
     const dx = this.tx - this.x, dy = this.ty - this.y, d = Math.hypot(dx, dy), s = this.speed * dt; this.ang = Math.atan2(dy, dx);
     if (d <= s + 4) {
       this.x = this.tx; this.y = this.ty; this.dead = true;
-      if (this.target && !this.target.dead) { this.target.damage(this.dmg, this.owner); if (this.target instanceof Wolf && !this.target.dead) this.target.knock(Math.cos(this.ang), Math.sin(this.ang), 150); SFX.play('hit', this.x, this.y); for (let i = 0; i < 5; i++) spark(this.x, this.y, '#ffe08a'); }
+      if (this.target && !this.target.dead) { this.target.damage(this.dmg, this.owner); if (this.target instanceof Wolf && !this.target.dead) this.target.knock(Math.cos(this.ang), Math.sin(this.ang), 150); SFX.play('bolthit', this.x, this.y); for (let i = 0; i < 5; i++) spark(this.x, this.y, '#ffe08a'); }
       else G.particles.push({ x: this.x, y: this.y + 12, vx: 0, vy: 0, life: 3, max: 3, c: '#8a5a2b', s: 3, g: 0, bolt: this.ang });
       return;
     }

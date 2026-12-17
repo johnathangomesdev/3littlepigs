@@ -21,6 +21,9 @@ ONE = {   # categoria -> lista de (arquivo, ini, fim)
  'minerar': [('minerar_1',0.38,0.92),('minerar_1',0.92,1.45),('minerar_1',1.71,2.3),('minerar_1',2.32,2.9),('minerar_2',0.57,1.03),('minerar_2',1.03,1.44),('minerar_2',1.44,2.04),('minerar_2',2.04,2.8)],
  'besta': [('besta_1',0.0,0.9),('besta_2',0.0,0.9)],
  'catapulta': [('catapulta_1',0.0,0.65),('catapulta_1',1.0,1.65),('catapulta_2',0.0,0.7),('catapulta_2',2.0,2.5)],
+ # v1.36
+ 'pedraimpacto': [('impacto_pedra_1',0.05,1.5),('impacto_pedra_2',0.08,1.4)],
+ 'flechaimpacto': [('impacto_flecha_1',0.03,0.55),('impacto_flecha_1',1.74,2.05),('impacto_flecha_2',0.5,0.95)],
 }
 LOOP = {'abelha': [('abelha_2',0.2,2.9),('abelha_1',0.62,2.2)], 'carrinho': [('carrinho_2',0.6,2.3),('carrinho_1',1.08,2.48)]}
 XF = int(0.25*SR); out = []; atlas = {}; cur = 0; GAP = np.zeros(int(0.12*SR)); cache = {}
