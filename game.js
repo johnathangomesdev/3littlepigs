@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.44 · 17/12/2026';
+const GAME_VERSION = 'v1.45 · 17/12/2026';
 const CHANGELOG = [
+  { v: 'v1.45', d: '17/12/2026', items: [
+    'Tela de cartas refeita igual ao modelo: jogo pausado, fundo escurecido, faixa vermelha de título, cartas com brilho da raridade, bônus verde e custo vermelho com ícones, botões Rolar de novo (1 vez por escolha) e Pular cartas',
+  ] },
   { v: 'v1.44', d: '17/12/2026', items: [
     'Nova tela de cartas: ilustração grande, rosto do porquinho no círculo, nome, bônus (verde) e custo (vermelho), botão Pegar e opção de não pegar nada',
   ] },
@@ -4074,17 +4077,23 @@ const Cards = {
     this.hand = this.roll();
     if (this.auto) return this.pick(Bot.on ? Bot.bestCard(this.hand) : Math.floor(Math.random() * this.hand.length));
     if (Bot.on) return this.pick(Bot.bestCard(this.hand));                    // robô escolhe sozinho
-    UI.el('cards-title').textContent = `Onda ${n} vencida! Escolha uma carta`;
-    UI.el('cards-row').innerHTML = this.hand.map((c, i) => {
-      const faces = (c.pig ? [c.pig] : G.pigs.filter(p => !p.dead)).map(p => `<img class="rc-face" src="${pigFaceUrl(p.def.id)}" alt="">`).join('');
-      return `<div class="rcard-wrap"><div class="rcard ${c.rar.r}">
-      <div class="rc-art" style="background-image:url(assets/cards/${c.art}.png)"><div class="rc-badge ${c.pig ? '' : 'multi'}" title="${c.pig ? c.pig.name : 'Todos os porquinhos'}">${faces}</div></div>
-      <div class="rc-name">${c.name}</div>
-      <div class="rc-box"><div class="rc-up">▲ ${c.upTxt}</div><div class="rc-down">▼ ${c.downTxt}</div></div>
-      <div class="rc-rar">${c.rar.name}</div></div>
-      <button class="btn green rc-take" data-act="card" data-i="${i}">Pegar</button></div>`; }).join('');
+    this.n = n; this.rerolled = false; this.render();
     UI.showScreen('cards'); SFX.play('bell');
   },
+  render() {
+    UI.el('cards-title').textContent = 'Escolha uma carta';
+    UI.el('cards-sub').textContent = `Onda ${this.n} vencida!`;
+    const ICON = { speed: '👟', gather: '⛏️', build: '🔨', repair: '🔧', farm: '🌱', combat: '⚔️', hp: '❤️', carry: '🎒', food: '🍗' };
+    UI.el('cards-row').innerHTML = this.hand.map((c, i) => {
+      const faces = (c.pig ? [c.pig] : G.pigs.filter(p => !p.dead)).map(p => `<img class="rc-face" src="${pigFaceUrl(p.def.id)}" alt="">`).join('');
+      return `<div class="rcard-wrap"><div class="rcard ${c.rar.r}" data-act="card" data-i="${i}">
+      <div class="rc-art" style="background-image:url(assets/cards/${c.art}.png)"><div class="rc-badge ${c.pig ? '' : 'multi'}" title="${c.pig ? c.pig.name : 'Todos os porquinhos'}">${faces}</div></div>
+      <div class="rc-name">${c.name}</div>
+      <div class="rc-box"><div class="rc-up"><i>${ICON[c.up.k] || ''}</i><span>${c.upTxt}</span></div><div class="rc-down"><i>${ICON[c.down.k] || ''}</i><span>${c.downTxt}</span></div></div>
+      <div class="rc-rar"><b>${c.rar.name}</b></div></div></div>`; }).join('');
+    const rb = UI.el('cards-reroll'); rb.disabled = this.rerolled; rb.classList.toggle('used', this.rerolled);
+  },
+  reroll() { if (this.rerolled || !this.hand.length) return; this.rerolled = true; this.hand = this.roll(); this.render(); SFX.play('bell'); },
   apply(p, e, sign) {
     const k = e.k, v = e.v * sign;
     if (k === 'carry') p.carryCap = Math.max(1, p.carryCap + v);
@@ -5107,6 +5116,7 @@ case 'pause-back': this.el('pause-cfg').classList.add('hidden'); this.el('pause-
       case 'resume': this.showScreen(null); G.paused = false; break;
       case 'card': Cards.pick(+d.i); break;
       case 'card-skip': Cards.skip(); break;
+      case 'card-reroll': Cards.reroll(); break;
       case 'tomenu': Save.write(); this.showScreen('start'); G.paused = true; break;
       default: if (a.startsWith('dev')) DEV.act(a);
     }

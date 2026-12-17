@@ -620,3 +620,37 @@ a.btn { text-decoration: none; display: inline-block; text-align: center; }
 .rcard-wrap { justify-content: space-between; }
 .rcard-wrap .rcard { flex: 1; }
 .rc-box { flex: 1; justify-content: center; }
+
+/* cartas v1.45 (modelo do usuario) */
+#screen-cards.overlay { background: rgba(0,0,0,.78); }
+#screen-cards .cards-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(96vw, 680px); max-height: 100%; padding: 6px 0; }
+.cards-ribbon { position: relative; padding: 6px 44px 8px; background: #a1242b; border-top: 4px solid #5a1015; border-bottom: 4px solid #5a1015; box-shadow: inset 0 0 0 2px #d8a23a; margin: 0 26px; }
+.cards-ribbon::before, .cards-ribbon::after { content: ""; position: absolute; top: 10px; width: 34px; height: 100%; background: #7d1a20; border-top: 4px solid #5a1015; border-bottom: 4px solid #5a1015; z-index: -1; }
+.cards-ribbon::before { left: -26px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 30% 50%); }
+.cards-ribbon::after { right: -26px; clip-path: polygon(0 0, 100% 0, 70% 50%, 100% 100%, 0 100%); }
+.cards-ribbon span { font: 400 clamp(28px, 6vw, 46px) 'Jersey 15', sans-serif; color: #ffd24a; text-transform: uppercase; letter-spacing: 2px; text-shadow: 0 3px 0 #5a2a00, 2px 2px 0 #24150c, -2px 2px 0 #24150c, 2px -2px 0 #24150c, -2px -2px 0 #24150c; white-space: nowrap; }
+.cards-sub { font-size: 20px; color: #fff6dc; text-shadow: 0 2px 0 #24150c; margin-top: -2px; }
+#screen-cards #cards-row { margin: 8px 0; gap: clamp(8px, 2vw, 18px); align-items: stretch; flex-wrap: nowrap; width: 100%; padding: 0 6px; box-sizing: border-box; }
+#screen-cards .rcard-wrap { flex: 1 1 0; min-width: 0; max-width: 196px; display: flex; }
+#screen-cards .rcard { border: 4px solid #a9824a; border-image: none; border-radius: 8px; background: #ecd7a4; box-shadow: 0 0 0 2px #6b4a22, 0 0 20px 6px #e6c25a99; width: 100%; padding: 6px; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 6px; align-items: stretch; transition: transform .12s; }
+#screen-cards .rcard:hover { transform: translateY(-6px) scale(1.03); }
+#screen-cards .rcard.rara { border-color: #a9824a; box-shadow: 0 0 0 2px #6b4a22, 0 0 22px 8px #3d9bffcc; }
+#screen-cards .rcard.epica { border-color: #a9824a; box-shadow: 0 0 0 2px #6b4a22, 0 0 24px 9px #b45cffcc; }
+#screen-cards .rc-art { width: 100%; height: clamp(84px, 22vh, 150px); margin: 0; border: 2px solid #6b4a22; border-radius: 4px; box-shadow: none; background-size: cover; position: relative; overflow: visible; }
+#screen-cards .rc-badge { right: 0; top: 0; width: 46px; height: 40px; border: 0; border-radius: 0 3px 0 14px; background: #ecd7a4; box-shadow: none; }
+#screen-cards .rc-badge .rc-face { width: 40px; height: 26px; }
+#screen-cards .rc-badge.multi { width: auto; height: 30px; padding: 0 5px 0 9px; min-width: 0; right: 0; border-radius: 0 3px 0 14px; }
+#screen-cards .rc-badge.multi .rc-face { width: 24px; height: 16px; margin-right: -3px; }
+#screen-cards .rc-name { width: calc(100% + 20px); margin: 0 -10px; box-sizing: border-box; padding: 4px 6px 5px; font-size: clamp(15px, 2.9vw, 22px); line-height: 1.05; color: #fff; text-align: center; background: #5b7f99; border: 3px solid #24150c; border-radius: 3px; text-shadow: 0 2px 0 #24150c; }
+#screen-cards .rcard.rara .rc-name { background: #2f6fc0; } #screen-cards .rcard.epica .rc-name { background: #7a3fc0; }
+#screen-cards .rc-box { flex: 1; width: 100%; padding: 2px 0; display: flex; flex-direction: column; gap: 6px; justify-content: center; background: none; box-sizing: border-box; }
+#screen-cards .rc-up, #screen-cards .rc-down { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 40px; padding: 4px 6px; border-radius: 6px; font-size: clamp(14px, 2.6vw, 20px); line-height: 1.05; text-align: center; color: #fff; text-shadow: 1px 1px 0 #24150c, -1px 1px 0 #24150c, 1px -1px 0 #24150c, -1px -1px 0 #24150c; }
+#screen-cards .rc-up { background: #8fd36a; border: 3px solid #3f7d28; } #screen-cards .rc-down { background: #f08f84; border: 3px solid #a8392e; }
+#screen-cards .rc-up i, #screen-cards .rc-down i { font-style: normal; font-size: 1.2em; flex: none; }
+#screen-cards .rc-rar { width: auto; align-self: center; padding: 1px 18px 2px; background: #d9c08a; border: 2px solid #8a6a3a; border-radius: 3px; font-size: 14px; color: #6b4a22; }
+#screen-cards .rcard.rara .rc-rar { background: #2f5f9e; color: #cfe4ff; border-color: #1b3a66; } #screen-cards .rcard.epica .rc-rar { background: #5b2f94; color: #e8d0ff; border-color: #34185a; }
+#screen-cards .rc-rar b { font-weight: 400; text-transform: uppercase; letter-spacing: 1px; }
+.cards-btns { display: flex; gap: 16px; margin-top: 4px; }
+.cards-btns .btn { font-size: 22px; padding: 6px 26px; }
+#cards-reroll.used { opacity: .4; filter: grayscale(.7); }
+#screen-cards .rc-name { min-height: 2.3em; display: flex; align-items: center; justify-content: center; }

@@ -121,11 +121,14 @@
 
   <!-- Cartas (roguelike) -->
   <div id="screen-cards" class="overlay hidden">
-    <div class="card wood">
-      <div class="title sm" id="cards-title">Escolha uma carta</div>
-      <p class="muted">Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.</p>
+    <div class="cards-wrap">
+      <div class="cards-ribbon"><span id="cards-title">Escolha uma carta</span></div>
+      <div class="cards-sub" id="cards-sub"></div>
       <div id="cards-row"></div>
-      <button class="btn red" id="cards-skip" data-act="card-skip">Não pegar nada</button>
+      <div class="cards-btns">
+        <button class="btn green" id="cards-reroll" data-act="card-reroll">🎲 Rolar de novo</button>
+        <button class="btn red" id="cards-skip" data-act="card-skip">Pular cartas</button>
+      </div>
     </div>
   </div>
 

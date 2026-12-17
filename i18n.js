@@ -662,7 +662,10 @@ const I18N = {
     "Pegar": "Take",
     "Não pegar nada": "Take nothing",
     "Você não pegou nenhuma carta": "You took no card",
-    "Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.": "Add an upgrade to your team! Bonus (green) and cost (red) last until the end of the match."
+    "Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.": "Add an upgrade to your team! Bonus (green) and cost (red) last until the end of the match.",
+    "Rolar de novo": "Reroll",
+    "Pular cartas": "Skip cards",
+    "vencida!": "cleared!"
   },
   es: {
     "! Maior, mais forte e de armadura.": "¡Más grande, más fuerte y con armadura!",
@@ -1324,7 +1327,10 @@ const I18N = {
     "Pegar": "Tomar",
     "Não pegar nada": "No coger nada",
     "Você não pegou nenhuma carta": "No cogiste ninguna carta",
-    "Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.": "¡Añade una mejora a tu equipo! El bono (verde) y el coste (rojo) duran hasta el final de la partida."
+    "Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.": "¡Añade una mejora a tu equipo! El bono (verde) y el coste (rojo) duran hasta el final de la partida.",
+    "Rolar de novo": "Volver a tirar",
+    "Pular cartas": "Saltar cartas",
+    "vencida!": "¡superada!"
   },
   de: {
     "! Maior, mais forte e de armadura.": "! Größer, stärker und gepanzert.",
@@ -1986,7 +1992,10 @@ const I18N = {
     "Pegar": "Nehmen",
     "Não pegar nada": "Nichts nehmen",
     "Você não pegou nenhuma carta": "Du hast keine Karte genommen",
-    "Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.": "Füge deinem Team eine Verbesserung hinzu! Bonus (grün) und Kosten (rot) gelten bis zum Spielende."
+    "Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.": "Füge deinem Team eine Verbesserung hinzu! Bonus (grün) und Kosten (rot) gelten bis zum Spielende.",
+    "Rolar de novo": "Neu würfeln",
+    "Pular cartas": "Karten überspringen",
+    "vencida!": "geschafft!"
   },
   zh: {
     "! Maior, mais forte e de armadura.": "！更大、更强，还穿着盔甲。",
@@ -2176,7 +2185,7 @@ const I18N = {
     "Em ruínas — repare para reerguer": "已成废墟——修理后可重建",
     "Escolha o lugar": "选择位置",
     "Escolha o porquinho": "选择小猪",
-    "Escolha uma carta": "选择一张卡牌",
+    "Escolha uma carta": "选择一张卡",
     "Espaço": "空格",
     "Esperando a obra terminar. Próximo:": "等待工程完成。接下来：",
     "Esperto": "机灵",
@@ -2648,7 +2657,10 @@ const I18N = {
     "Pegar": "拿取",
     "Não pegar nada": "什么都不拿",
     "Você não pegou nenhuma carta": "你没有拿卡",
-    "Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.": "为你的队伍添加升级！奖励（绿色）和代价（红色）持续到本局结束。"
+    "Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.": "为你的队伍添加升级！奖励（绿色）和代价（红色）持续到本局结束。",
+    "Rolar de novo": "重掷",
+    "Pular cartas": "跳过卡牌",
+    "vencida!": "通关！"
   },
   ja: {
     "! Maior, mais forte e de armadura.": "！より大きく、より強く、鎧をまとっている。",
@@ -2838,7 +2850,7 @@ const I18N = {
     "Em ruínas — repare para reerguer": "廃墟 ― 修理すれば再建できます",
     "Escolha o lugar": "場所を選ぶ",
     "Escolha o porquinho": "子ブタを選ぶ",
-    "Escolha uma carta": "カードを選ぶ",
+    "Escolha uma carta": "カードを選ぼう",
     "Espaço": "スペース",
     "Esperando a obra terminar. Próximo:": "建設の完了待ち。次は：",
     "Esperto": "カシコ",
@@ -3310,7 +3322,10 @@ const I18N = {
     "Pegar": "取る",
     "Não pegar nada": "何も取らない",
     "Você não pegou nenhuma carta": "カードを取らなかった",
-    "Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.": "チームを強化しよう！ボーナス（緑）とコスト（赤）は試合終了まで続く。"
+    "Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.": "チームを強化しよう！ボーナス（緑）とコスト（赤）は試合終了まで続く。",
+    "Rolar de novo": "引き直す",
+    "Pular cartas": "カードをスキップ",
+    "vencida!": "クリア！"
   }
 };
 
