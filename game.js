@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.26 · 16/12/2026';
+const GAME_VERSION = 'v1.27 · 17/12/2026';
 const CHANGELOG = [
+  { v: 'v1.27', d: '17/12/2026', items: [
+    'A barra de baixo agora tem só os ícones; o nome aparece ao passar o mouse',
+  ] },
   { v: 'v1.26', d: '16/12/2026', items: [
     'A câmera fica presa ao mapa: não dá mais para ver fora das bordas (o zoom mínimo faz o mapa preencher a tela)',
     'Os lobos só começam a aparecer depois que a névoa cobre o mapa',
@@ -5220,8 +5223,8 @@ const UI = {
     const pigSlot = p => `<button class="slot pig ${G.selected === p ? 'on' : ''} ${p.dead ? 'off' : ''}" data-act="selpig" data-id="${p.id}" title="${p.name}"><img src="${portraitOf(p.def.id)}" alt=""></button>`;
     const shut = this.dockShut && !pTab;   // clicar de novo na aba aberta esconde os quadrados (só ficam as abas)
     return `${shut ? '' : `<div class="dock-main parch"><div class="dock-slots">${pTab ? G.pigs.map(pigSlot).join('') : T.items.map(slot).join('')}</div></div>`}
-      <div class="dock-tabs parch ${shut ? 'solo' : ''}">${DOCK_TABS.map((d, i) => `<button class="dtab ${i === this.tab && !pTab && !shut ? 'on' : ''}" data-act="tab" data-i="${i}"><img src="${ICON[d.icon]}" alt="">${d.name}</button>`).join('')}${
-        PT.map(([p, ic, n]) => `<button class="dtab ${this.panel === p ? 'on' : ''}" data-act="panel" data-p="${p}"><img src="${ICON[ic]}" alt="">${n}</button>`).join('')}</div>`;
+      <div class="dock-tabs parch ${shut ? 'solo' : ''}">${DOCK_TABS.map((d, i) => `<button class="dtab ${i === this.tab && !pTab && !shut ? 'on' : ''}" data-act="tab" data-i="${i}" title="${d.name}" aria-label="${d.name}"><img src="${ICON[d.icon]}" alt=""></button>`).join('')}${
+        PT.map(([p, ic, n]) => `<button class="dtab ${this.panel === p ? 'on' : ''}" data-act="panel" data-p="${p}" title="${n}" aria-label="${n}"><img src="${ICON[ic]}" alt=""></button>`).join('')}</div>`;
   },
   buildCard(key) {
     const row = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
