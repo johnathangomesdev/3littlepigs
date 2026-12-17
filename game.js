@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.43 · 17/12/2026';
+const GAME_VERSION = 'v1.44 · 17/12/2026';
 const CHANGELOG = [
+  { v: 'v1.44', d: '17/12/2026', items: [
+    'Nova tela de cartas: ilustração grande, rosto do porquinho no círculo, nome, bônus (verde) e custo (vermelho), botão Pegar e opção de não pegar nada',
+  ] },
   { v: 'v1.43', d: '17/12/2026', items: [
     'Animação de levar golpe (gemido e susto, feita no Sprite Forge) completa: os três lobos (comum, arqueiro e alfa) e os três porquinhos (Prático, Valente e Esperto)',
   ] },
@@ -4072,12 +4075,14 @@ const Cards = {
     if (this.auto) return this.pick(Bot.on ? Bot.bestCard(this.hand) : Math.floor(Math.random() * this.hand.length));
     if (Bot.on) return this.pick(Bot.bestCard(this.hand));                    // robô escolhe sozinho
     UI.el('cards-title').textContent = `Onda ${n} vencida! Escolha uma carta`;
-    UI.el('cards-row').innerHTML = this.hand.map((c, i) => `<button class="rcard ${c.rar.r}" data-act="card" data-i="${i}">
-      <div class="rc-rar">${c.rar.name}</div>
+    UI.el('cards-row').innerHTML = this.hand.map((c, i) => {
+      const faces = (c.pig ? [c.pig] : G.pigs.filter(p => !p.dead)).map(p => `<img class="rc-face" src="${pigFaceUrl(p.def.id)}" alt="">`).join('');
+      return `<div class="rcard-wrap"><div class="rcard ${c.rar.r}">
+      <div class="rc-art" style="background-image:url(assets/cards/${c.art}.png)"><div class="rc-badge ${c.pig ? '' : 'multi'}" title="${c.pig ? c.pig.name : 'Todos os porquinhos'}">${faces}</div></div>
       <div class="rc-name">${c.name}</div>
-      <div class="rc-art" style="background-image:url(assets/cards/${c.art}.png)"><div class="rc-faces">${(c.pig ? [c.pig] : G.pigs.filter(p => !p.dead)).map(p => `<img class="rc-face" src="${pigFaceUrl(p.def.id)}" alt="">`).join('')}</div></div>
-      <div class="rc-who">${c.pig ? c.pig.name : 'Todos os porquinhos'}</div>
-      <div class="rc-up">${c.upTxt}</div><div class="rc-down">${c.downTxt}</div></button>`).join('');
+      <div class="rc-box"><div class="rc-up">▲ ${c.upTxt}</div><div class="rc-down">▼ ${c.downTxt}</div></div>
+      <div class="rc-rar">${c.rar.name}</div></div>
+      <button class="btn green rc-take" data-act="card" data-i="${i}">Pegar</button></div>`; }).join('');
     UI.showScreen('cards'); SFX.play('bell');
   },
   apply(p, e, sign) {
@@ -4087,6 +4092,7 @@ const Cards = {
     else if (k === 'hp') { const add = Math.round(p.def.hp * v); p.maxHp = Math.max(20, p.maxHp + add); p.hp = Math.min(p.maxHp, Math.max(1, p.hp + add)); }
     else p.bon[k] = Math.max(0.3, (p.bon[k] || 1) + v);
   },
+  skip() { this.hand = []; UI.showScreen(null); UI.toast('Você não pegou nenhuma carta', 'good'); },
   pick(i) {
     const c = this.hand[i]; if (!c) return;
     const pigs = c.pig ? [c.pig] : G.pigs.filter(p => !p.dead);
@@ -5100,6 +5106,7 @@ case 'pause-back': this.el('pause-cfg').classList.add('hidden'); this.el('pause-
       case 'restart': SFX.init(); Game.newGame(G.endless); this.showScreen(null); G.running = true; G.paused = false; this.introBanner(); Tut.begin(); break;
       case 'resume': this.showScreen(null); G.paused = false; break;
       case 'card': Cards.pick(+d.i); break;
+      case 'card-skip': Cards.skip(); break;
       case 'tomenu': Save.write(); this.showScreen('start'); G.paused = true; break;
       default: if (a.startsWith('dev')) DEV.act(a);
     }

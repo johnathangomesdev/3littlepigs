@@ -588,3 +588,35 @@ a.btn { text-decoration: none; display: inline-block; text-align: center; }
 .rc-faces { position: absolute; left: -8px; top: -10px; display: flex; }
 .rc-face { width: 50px; height: 33px; image-rendering: pixelated; background: #f1d9a8; border: 3px solid #24150c; border-radius: 8px; box-shadow: 0 2px 0 #24150c; margin-right: -12px; object-fit: cover; }
 .rc-faces .rc-face:first-child:last-child { width: 62px; height: 40px; }
+
+/* cartas v1.44 */
+#cards-row { gap: 12px; align-items: flex-start; }
+.rcard-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.rcard-wrap .rcard { cursor: default; width: 176px; min-height: 0; padding: 0; gap: 0; }
+.rcard-wrap .rcard:hover { transform: none; }
+.rcard .rc-art { width: 100%; height: 138px; margin: 0; border: 0; border-radius: 4px 4px 0 0; box-shadow: none; }
+.rc-badge { position: absolute; right: -6px; top: -6px; width: 50px; height: 50px; border-radius: 50%; background: #f1d9a8; border: 4px solid #24150c; box-shadow: 0 2px 0 #24150c, inset 0 0 0 2px #fff6dc; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.rc-badge .rc-face { width: 46px; height: 30px; margin: 0; border: 0; border-radius: 0; box-shadow: none; background: none; }
+.rc-badge.multi { width: auto; min-width: 50px; padding: 0 6px; border-radius: 22px; right: 2px; }
+.rc-badge.multi .rc-face { width: 26px; height: 17px; margin-right: -4px; }
+.rcard .rc-name { width: 100%; box-sizing: border-box; padding: 3px 4px; font-size: 20px; color: #fff; background: #3d78c4; border-top: 3px solid #24150c; border-bottom: 3px solid #24150c; text-shadow: 0 2px 0 #24150c; }
+.rcard.rara .rc-name { background: #7a44c4; } .rcard.epica .rc-name { background: #d6a21c; }
+.rc-box { width: 100%; box-sizing: border-box; padding: 5px 6px; display: flex; flex-direction: column; gap: 4px; background: #f1d9a8; }
+.rc-box .rc-up, .rc-box .rc-down { text-shadow: none; font-size: 17px; line-height: 1.1; border-radius: 5px; padding: 3px 4px; border: 2px solid #24150c; }
+.rc-box .rc-up { color: #1d5c12; background: #b6ec96; } .rc-box .rc-down { color: #8a1f17; background: #ffb4a6; }
+.rcard .rc-rar { width: 100%; padding: 2px 0 3px; font-size: 13px; background: #f1d9a8; color: #6b4220; opacity: 1; border-radius: 0 0 4px 4px; }
+.rcard.rara .rc-rar { color: #5a2f9e; } .rcard.epica .rc-rar { color: #a8740a; }
+.rc-take { font-size: 20px; padding: 4px 22px; }
+#cards-skip { margin-top: 8px; font-size: 18px; }
+.overlay > .card { width: min(94vw, 640px); max-width: none; }
+#cards-row { flex-wrap: nowrap; justify-content: center; }
+.rcard-wrap { flex: 1 1 0; min-width: 0; max-width: 176px; }
+.rcard-wrap .rcard { width: 100%; box-sizing: border-box; }
+.rcard .rc-art { height: clamp(90px, 20vh, 138px); }
+.rcard .rc-name { font-size: clamp(15px, 3vw, 20px); }
+.rc-box .rc-up, .rc-box .rc-down { font-size: clamp(13px, 2.6vw, 17px); }
+#screen-cards .card .muted { margin: 4px 0; font-size: 16px; }
+#cards-row { align-items: stretch; }
+.rcard-wrap { justify-content: space-between; }
+.rcard-wrap .rcard { flex: 1; }
+.rc-box { flex: 1; justify-content: center; }

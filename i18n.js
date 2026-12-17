@@ -658,7 +658,11 @@ const I18N = {
     "Lobos derrotados:": "Wolves defeated:",
     "Recorde:": "Best:",
     "e derrotou": "and defeated",
-    "Sons": "Sounds"
+    "Sons": "Sounds",
+    "Pegar": "Take",
+    "Não pegar nada": "Take nothing",
+    "Você não pegou nenhuma carta": "You took no card",
+    "Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.": "Add an upgrade to your team! Bonus (green) and cost (red) last until the end of the match."
   },
   es: {
     "! Maior, mais forte e de armadura.": "¡Más grande, más fuerte y con armadura!",
@@ -1316,7 +1320,11 @@ const I18N = {
     "Lobos derrotados:": "Lobos derrotados:",
     "Recorde:": "Récord:",
     "e derrotou": "y derrotó a",
-    "Sons": "Sonidos"
+    "Sons": "Sonidos",
+    "Pegar": "Tomar",
+    "Não pegar nada": "No coger nada",
+    "Você não pegou nenhuma carta": "No cogiste ninguna carta",
+    "Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.": "¡Añade una mejora a tu equipo! El bono (verde) y el coste (rojo) duran hasta el final de la partida."
   },
   de: {
     "! Maior, mais forte e de armadura.": "! Größer, stärker und gepanzert.",
@@ -1974,7 +1982,11 @@ const I18N = {
     "Lobos derrotados:": "Besiegte Wölfe:",
     "Recorde:": "Rekord:",
     "e derrotou": "und besiegte",
-    "Sons": "Töne"
+    "Sons": "Töne",
+    "Pegar": "Nehmen",
+    "Não pegar nada": "Nichts nehmen",
+    "Você não pegou nenhuma carta": "Du hast keine Karte genommen",
+    "Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.": "Füge deinem Team eine Verbesserung hinzu! Bonus (grün) und Kosten (rot) gelten bis zum Spielende."
   },
   zh: {
     "! Maior, mais forte e de armadura.": "！更大、更强，还穿着盔甲。",
@@ -2632,7 +2644,11 @@ const I18N = {
     "Lobos derrotados:": "击败的狼：",
     "Recorde:": "纪录：",
     "e derrotou": "并击败了",
-    "Sons": "声音"
+    "Sons": "声音",
+    "Pegar": "拿取",
+    "Não pegar nada": "什么都不拿",
+    "Você não pegou nenhuma carta": "你没有拿卡",
+    "Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.": "为你的队伍添加升级！奖励（绿色）和代价（红色）持续到本局结束。"
   },
   ja: {
     "! Maior, mais forte e de armadura.": "！より大きく、より強く、鎧をまとっている。",
@@ -3290,7 +3306,11 @@ const I18N = {
     "Lobos derrotados:": "倒したオオカミ：",
     "Recorde:": "記録：",
     "e derrotou": "そして倒した数：",
-    "Sons": "サウンド"
+    "Sons": "サウンド",
+    "Pegar": "取る",
+    "Não pegar nada": "何も取らない",
+    "Você não pegou nenhuma carta": "カードを取らなかった",
+    "Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.": "チームを強化しよう！ボーナス（緑）とコスト（赤）は試合終了まで続く。"
   }
 };
 

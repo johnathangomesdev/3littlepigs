@@ -136,3 +136,7 @@ Lobos derrotados: || Wolves defeated: || Lobos derrotados: || Besiegte Wölfe: |
 Recorde: || Best: || Récord: || Rekord: || 纪录： || 記録：
 e derrotou || and defeated || y derrotó a || und besiegte || 并击败了 || そして倒した数：
 Sons || Sounds || Sonidos || Töne || 声音 || サウンド
+Pegar || Take || Tomar || Nehmen || 拿取 || 取る
+Não pegar nada || Take nothing || No coger nada || Nichts nehmen || 什么都不拿 || 何も取らない
+Você não pegou nenhuma carta || You took no card || No cogiste ninguna carta || Du hast keine Karte genommen || 你没有拿卡 || カードを取らなかった
+Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida. || Add an upgrade to your team! Bonus (green) and cost (red) last until the end of the match. || ¡Añade una mejora a tu equipo! El bono (verde) y el coste (rojo) duran hasta el final de la partida. || Füge deinem Team eine Verbesserung hinzu! Bonus (grün) und Kosten (rot) gelten bis zum Spielende. || 为你的队伍添加升级！奖励（绿色）和代价（红色）持续到本局结束。 || チームを強化しよう！ボーナス（緑）とコスト（赤）は試合終了まで続く。
