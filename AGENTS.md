@@ -134,6 +134,7 @@ Legenda: `[x]` pronto · `[~]` parcial · `[ ]` falta · `[?]` não verificado �
 
 ## 7. Histórico (o que mudou e como)
 
+- **v1.51:** **aviso de DEMO**: #demo-notice no menu inicial (index/jogar), GAME_VERSION = 'DEMO v1.51 · …' (o TELEM tira o prefixo 'DEMO ' do er). Texto traduzido em 	ools/i18n/extras.txt. O portal Steamboat Games marca os dois jogos como DEMO.
 - **Hospedagem extra (2026-12-18):** o jogo também é servido em https://healerhero.nhojsilva.workers.dev/piglets/ pelo portal **Steamboat Games** (Worker em Desktop\HealerHero-cloud; o deploy.ps1 de lá clona a main deste repo e usa jogar.html como index). Mudou a main → rode o deploy.ps1 (ou 
 px wrangler deploy após copiar) para atualizar essa cópia; o GitHub Pages continua valendo.
 - **v1.50:** **estatísticas anônimas** no jogo (TELEM, antes do oot(); no fim do game.js): POST https://healerhero.nhojsilva.workers.dev/api/t (text/plain, game:'piglets') com id aleatório do aparelho (pm_vid), tempo ativo, dia/onda e cliques (0–1000); vitória chama TELEM.win() em Game.end. Desligado em file://, localhost e navegador automatizado. O **Painel Jogos** (/api/painel do Worker healerhero, pasta Desktop\HealerHero-cloud, mesma senha) tem seletor Healer Heros / Piglets Must Live; o Worker guarda tudo no mesmo D1 com a coluna game (migrate_2026-12-18_jogos.sql). Jogo novo = acrescentar o id em GAMES no worker.js, no seletor do painel.html e mandar game no /api/t. CORS não é problema (no-cors).

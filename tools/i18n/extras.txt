@@ -144,3 +144,4 @@ Escolha uma carta || Choose a card || Elige una carta || Wähle eine Karte || �
 Rolar de novo || Reroll || Volver a tirar || Neu würfeln || 重掷 || 引き直す
 Pular cartas || Skip cards || Saltar cartas || Karten überspringen || 跳过卡牌 || カードをスキップ
 vencida! || cleared! || ¡superada! || geschafft! || 通关！ || クリア！
+Versão de demonstração. O jogo ainda está em desenvolvimento: pode ter bugs e mudanças, e o progresso pode ser reiniciado. || Demo version. The game is still in development: it may have bugs and changes, and progress may be reset. || Versión de demostración. El juego sigue en desarrollo: puede tener errores y cambios, y el progreso puede reiniciarse. || Demoversion. Das Spiel ist noch in Entwicklung: Es kann Fehler und Änderungen geben, und der Fortschritt kann zurückgesetzt werden. || 演示版。游戏仍在开发中：可能有错误和改动，进度可能会被重置。 || デモ版です。ゲームは開発中のため、不具合や変更があり、進行状況がリセットされる場合があります。

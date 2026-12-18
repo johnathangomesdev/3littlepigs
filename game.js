@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.50 · 18/12/2026';
+const GAME_VERSION = 'DEMO v1.51 · 18/12/2026';
 const CHANGELOG = [
+  { v: 'v1.51', d: '18/12/2026', items: [
+    'Aviso de DEMO no menu inicial e na versão: o jogo está em desenvolvimento e pode ter bugs e mudanças',
+  ] },
   { v: 'v1.50', d: '18/12/2026', items: [
     'Estatísticas anônimas de jogo (sem dados pessoais) para o Painel Jogos',
   ] },
@@ -6431,7 +6434,7 @@ const TELEM = (() => {
   const payload = () => {
     tick(); const c = clk; clk = [];
     let w = 1, d = 1; try { w = (G && G.wave) || 1; d = (typeof Clock !== 'undefined' && Clock.day) || 1; } catch (e) {}
-    return JSON.stringify({ game: 'piglets', sid, vid, start: t0, ver: String(GAME_VERSION).split(' ')[0], host: h.slice(0, 30), lang: (document.documentElement.lang || navigator.language || '').slice(0, 2).toLowerCase(),
+    return JSON.stringify({ game: 'piglets', sid, vid, start: t0, ver: String(GAME_VERSION).replace(/^DEMO /, '').split(' ')[0], host: h.slice(0, 30), lang: (document.documentElement.lang || navigator.language || '').slice(0, 2).toLowerCase(),
       mob: matchMedia('(pointer:coarse)').matches ? 1 : 0, play: Math.floor(active), arena: 0, st: { lvl: d, stage: 'onda ' + w, act: w, cyc: won, tut: 1 }, clk: c });
   };
   const send = beacon => {

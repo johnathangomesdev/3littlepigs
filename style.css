@@ -1,4 +1,4 @@
-@font-face { font-family: "Jersey 15"; src: url("assets/fonts/Jersey15-Regular.ttf"); font-display: swap; }
+﻿@font-face { font-family: "Jersey 15"; src: url("assets/fonts/Jersey15-Regular.ttf"); font-display: swap; }
 * { font-synthesis: none; }   /* fonte de um peso só: sem negrito falso borrado */
 /* ===== The Three Little Pigs — estilo (madeira, placas, bordas escuras) ===== */
 * { box-sizing: border-box; }
@@ -721,3 +721,9 @@ a.btn { text-decoration: none; display: inline-block; text-align: center; }
 .cx-up span, .cx-down span { transform: translateY(-.4cqw); }
 .cx-name span { transform: translateY(-1.3cqw); }
 .cx-name.long { font-size: 7.6cqw; line-height: .9; }
+
+/* v1.51 aviso de DEMO no menu */
+#demo-notice { position: absolute; left: 50%; top: calc(3vh + clamp(90px, 25vh, 250px) + 8px); transform: translateX(-50%); z-index: 6; max-width: min(92vw, 780px); display: flex; align-items: center; gap: 10px; padding: 6px 16px 6px 7px; border-radius: 22px; background: rgba(20,12,6,.82); border: 3px solid #ffd966; color: #fff6dc; font: 400 18px/1.15 'Jersey 15', sans-serif; text-shadow: 0 1px 0 #24150c; pointer-events: none; box-shadow: 0 3px 0 rgba(0,0,0,.4); }
+#demo-notice b { flex: none; padding: 2px 12px; border-radius: 14px; background: #ffd966; color: #3b2208; letter-spacing: 2px; font-weight: 400; text-shadow: none; }
+#screen-start:has(#menu-config:not(.hidden)) #demo-notice { display: none; }
+@media (max-height: 520px) { #demo-notice { font-size: 14px; padding: 3px 12px 3px 5px; } }

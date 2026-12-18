@@ -665,7 +665,8 @@ const I18N = {
     "Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.": "Add an upgrade to your team! Bonus (green) and cost (red) last until the end of the match.",
     "Rolar de novo": "Reroll",
     "Pular cartas": "Skip cards",
-    "vencida!": "cleared!"
+    "vencida!": "cleared!",
+    "Versão de demonstração. O jogo ainda está em desenvolvimento: pode ter bugs e mudanças, e o progresso pode ser reiniciado.": "Demo version. The game is still in development: it may have bugs and changes, and progress may be reset."
   },
   es: {
     "! Maior, mais forte e de armadura.": "¡Más grande, más fuerte y con armadura!",
@@ -1330,7 +1331,8 @@ const I18N = {
     "Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.": "¡Añade una mejora a tu equipo! El bono (verde) y el coste (rojo) duran hasta el final de la partida.",
     "Rolar de novo": "Volver a tirar",
     "Pular cartas": "Saltar cartas",
-    "vencida!": "¡superada!"
+    "vencida!": "¡superada!",
+    "Versão de demonstração. O jogo ainda está em desenvolvimento: pode ter bugs e mudanças, e o progresso pode ser reiniciado.": "Versión de demostración. El juego sigue en desarrollo: puede tener errores y cambios, y el progreso puede reiniciarse."
   },
   de: {
     "! Maior, mais forte e de armadura.": "! Größer, stärker und gepanzert.",
@@ -1995,7 +1997,8 @@ const I18N = {
     "Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.": "Füge deinem Team eine Verbesserung hinzu! Bonus (grün) und Kosten (rot) gelten bis zum Spielende.",
     "Rolar de novo": "Neu würfeln",
     "Pular cartas": "Karten überspringen",
-    "vencida!": "geschafft!"
+    "vencida!": "geschafft!",
+    "Versão de demonstração. O jogo ainda está em desenvolvimento: pode ter bugs e mudanças, e o progresso pode ser reiniciado.": "Demoversion. Das Spiel ist noch in Entwicklung: Es kann Fehler und Änderungen geben, und der Fortschritt kann zurückgesetzt werden."
   },
   zh: {
     "! Maior, mais forte e de armadura.": "！更大、更强，还穿着盔甲。",
@@ -2660,7 +2663,8 @@ const I18N = {
     "Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.": "为你的队伍添加升级！奖励（绿色）和代价（红色）持续到本局结束。",
     "Rolar de novo": "重掷",
     "Pular cartas": "跳过卡牌",
-    "vencida!": "通关！"
+    "vencida!": "通关！",
+    "Versão de demonstração. O jogo ainda está em desenvolvimento: pode ter bugs e mudanças, e o progresso pode ser reiniciado.": "演示版。游戏仍在开发中：可能有错误和改动，进度可能会被重置。"
   },
   ja: {
     "! Maior, mais forte e de armadura.": "！より大きく、より強く、鎧をまとっている。",
@@ -3325,7 +3329,8 @@ const I18N = {
     "Adicione uma melhoria ao seu time! Bônus (verde) e custo (vermelho) valem até o fim da partida.": "チームを強化しよう！ボーナス（緑）とコスト（赤）は試合終了まで続く。",
     "Rolar de novo": "引き直す",
     "Pular cartas": "カードをスキップ",
-    "vencida!": "クリア！"
+    "vencida!": "クリア！",
+    "Versão de demonstração. O jogo ainda está em desenvolvimento: pode ter bugs e mudanças, e o progresso pode ser reiniciado.": "デモ版です。ゲームは開発中のため、不具合や変更があり、進行状況がリセットされる場合があります。"
   }
 };
 
