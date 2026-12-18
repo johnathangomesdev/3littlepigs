@@ -134,6 +134,7 @@ Legenda: `[x]` pronto · `[~]` parcial · `[ ]` falta · `[?]` não verificado �
 
 ## 7. Histórico (o que mudou e como)
 
+- **v1.52:** **a partida começa SEM armazém** (removido o placeBuilding('storage') do Game.newGame; sem armazém valem CAMP_CAP/dropPoints()=[G.camp]): o tutorial é quem ensina a construir o primeiro (passo 'Armazém de palha', já com T.gift de 12 madeira + 4 palha). Pergaminho do tutorial: nos passos com map:true sem escurecer (placeStep, Selecione a obra/torre) o Tut.place chama placeAside, que põe o pergaminho num dos 4 cantos que não toca o alvo (obra, quadrado-sugestão, botão) nem o lugar escolhido; passos modal continuam como antes. Testes: ?autotest=1500 errors=0.
 - **v1.51:** **aviso de DEMO**: #demo-notice no menu inicial (index/jogar), GAME_VERSION = 'DEMO v1.51 · …' (o TELEM tira o prefixo 'DEMO ' do er). Texto traduzido em 	ools/i18n/extras.txt. O portal Steamboat Games marca os dois jogos como DEMO.
 - **Hospedagem extra (2026-12-18):** o jogo também é servido em https://healerhero.nhojsilva.workers.dev/piglets/ pelo portal **Steamboat Games** (Worker em Desktop\HealerHero-cloud; o deploy.ps1 de lá clona a main deste repo e usa jogar.html como index). Mudou a main → rode o deploy.ps1 (ou 
 px wrangler deploy após copiar) para atualizar essa cópia; o GitHub Pages continua valendo.

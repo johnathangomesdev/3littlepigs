@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'DEMO v1.51 · 18/12/2026';
+const GAME_VERSION = 'DEMO v1.52 · 18/12/2026';
 const CHANGELOG = [
+  { v: 'v1.52', d: '18/12/2026', items: [
+    'A partida começa sem o armazém: quem constrói é o jogador (o tutorial ensina o passo a passo)',
+    'Tutorial: nos passos em que você precisa clicar no mapa, o pergaminho sai da frente e vai para um canto',
+  ] },
   { v: 'v1.51', d: '18/12/2026', items: [
     'Aviso de DEMO no menu inicial e na versão: o jogo está em desenvolvimento e pode ter bugs e mudanças',
   ] },
@@ -4156,14 +4160,13 @@ const Game = {
     Clock.reset(); Waves.reset(); Build.cancel(); Tut.disable();
     G.seed = Game.fixedSeed || ((Math.random() * 2147483646) | 0) + 1;   // mapa novo a cada partida (?seed=N fixa o mapa)
     World.gen(G.seed);
-    // começo: uma clareira na floresta, a fogueira (não guarda nada) e um armazém de palha ao lado
+    // começo: uma clareira na floresta e a fogueira (não guarda nada); o armazém de palha o jogador constrói (o tutorial ensina)
     G.camp = {
       kind: 'camp', name: 'Fogueira do acampamento', tx: CAMP.tx, ty: CAMP.ty, w: CAMP.w, h: CAMP.h,
       rect: { x: CAMP.tx, y: CAMP.ty, w: CAMP.w, h: CAMP.h }, cx: (CAMP.tx + CAMP.w / 2) * TILE, cy: (CAMP.ty + CAMP.h / 2) * TILE,
       lv: 0, upg: null, complete: true, ruined: false, removed: false, reservedBy: null, prio: false, bottom: (CAMP.ty + CAMP.h) * TILE,
     };
     for (let j = 0; j < CAMP.h; j++) for (let i = 0; i < CAMP.w; i++) World.noBuild[World.idx(CAMP.tx + i, CAMP.ty + j)] = 1;
-    placeBuilding(new Building('storage', CAMP.tx - 3, CAMP.ty, { complete: true }));
     World.populate();
     World.renderGround();
     PIG_DEFS.forEach((def, i) => G.pigs.push(new Pig(def, CAMP.tx - 1 + i * 2, CAMP.ty + CAMP.h + 1)));
@@ -6247,6 +6250,8 @@ const Tut = {
     ring.classList.toggle('dim', dim); ring.classList.toggle('no-target', !rs.length);
     ring.style.display = (rs.length || dim) ? 'block' : 'none';
     const H = innerHeight, h = box.offsetHeight;
+    box.style.left = '50%'; box.style.translate = '-50% 0';
+    if (s.map && !dim) return this.placeAside(s, box, rs, h);   // passos que usam o mapa: o pergaminho sai da frente do que é para clicar
     if (!rs.length) {
       Object.assign(ring.style, { left: '50%', top: '50%', width: '0px', height: '0px' });
       box.style.translate = '-50% 0'; box.style.top = (s.mode === 'wait' ? 70 : Math.max(8, (H - h) / 2)) + 'px';
@@ -6256,6 +6261,17 @@ const Tut = {
     Object.assign(ring.style, { left: (l - pad) + 'px', top: (t - pad) + 'px', width: (r - l + pad * 2) + 'px', height: (b - t + pad * 2) + 'px' });
     box.style.translate = '-50% 0';
     box.style.top = ((t + b) / 2 > H / 2 ? Math.max(4, t - pad - h - 8) : Math.min(H - h - 4, b + pad + 8)) + 'px';   // acima do destaque se ele está embaixo, senão abaixo
+  },
+  // v1.52: pergaminho nos cantos, longe do alvo (obra, quadrado-sugestão ou botão) e do lugar escolhido no mapa
+  placeAside(s, box, rs, h) {
+    const W = innerWidth, H = innerHeight, w = box.offsetWidth, m = 10, pad = 28, dock = this.q('#dock'), top0 = this.q('#topbar');
+    const floor = dock && dock.getClientRects().length ? dock.getBoundingClientRect().top - 8 : H - 8, ceil = top0 && top0.getClientRects().length ? top0.getBoundingClientRect().bottom + 8 : 8;
+    const avoid = rs.slice(); if (this.ctx.spot && s.keepBuild) { const q = this.rectOf({ world: { x: this.ctx.spot.tx * TILE, y: this.ctx.spot.ty * TILE, w: this.ctx.spot.w * TILE, h: this.ctx.spot.h * TILE } }); if (q) avoid.push(q); }
+    const cands = [[m, ceil], [W - w - m, ceil], [m, floor - h], [W - w - m, floor - h]];
+    const hit = (c, r) => c[0] < r.r + pad && c[0] + w > r.l - pad && c[1] < r.b + pad && c[1] + h > r.t - pad;
+    const dist = c => Math.min(...avoid.map(r => Math.hypot(Math.max(r.l - (c[0] + w), c[0] - r.r, 0), Math.max(r.t - (c[1] + h), c[1] - r.b, 0))), 1e9);
+    const best = cands.find(c => !avoid.some(r => hit(c, r))) || cands.sort((a, b) => dist(b) - dist(a))[0];
+    box.style.left = Math.max(m, Math.min(W - w - m, best[0])) + 'px'; box.style.top = Math.max(4, best[1]) + 'px'; box.style.translate = '0 0';
   },
   tick() {
     if (!this.key) return;
