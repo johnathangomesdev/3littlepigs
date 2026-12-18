@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.48 · 17/12/2026';
+const GAME_VERSION = 'v1.49 · 18/12/2026';
 const CHANGELOG = [
+  { v: 'v1.49', d: '18/12/2026', items: [
+    'Ilustrações novas em todas as cartas (15) e texto do título e dos bônus/custos centralizado na vertical',
+  ] },
   { v: 'v1.48', d: '17/12/2026', items: [
     'Novo título do jogo no menu principal',
     'Cartas: rosto centralizado, nome maior e centralizado na faixa, arte não cobre mais a faixa, sem ícones nos bônus/custos; botões Rolar de novo e Pular cartas do mesmo tamanho',
@@ -4098,7 +4101,7 @@ const Cards = {
       const faces = (c.pig ? [c.pig] : G.pigs.filter(p => !p.dead)).map(p => `<img class="rc-face" src="${pigFaceUrl(p.def.id)}" alt="">`).join('');
       return `<div class="cx-wrap ${c.rar.r}"><div class="cx ${c.rar.r}" data-act="card" data-i="${i}">
       <div class="cx-art" style="background-image:url(assets/cards/${c.art}.png)"><div class="cx-badge ${c.pig ? '' : 'multi'}" title="${c.pig ? c.pig.name : 'Todos os porquinhos'}">${faces}</div></div>
-      <div class="cx-name"><span>${c.name}</span></div>
+      <div class="cx-name${c.name.length > 15 ? ' long' : ''}"><span>${c.name}</span></div>
       <div class="cx-up"><span>${c.upTxt}</span></div>
       <div class="cx-down"><span>${c.downTxt}</span></div>
       <div class="cx-rar">${c.rar.name}</div></div></div>`; }).join('');

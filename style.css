@@ -716,3 +716,8 @@ a.btn { text-decoration: none; display: inline-block; text-align: center; }
 .cards-btns .btn { width: 230px; height: 56px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; box-sizing: border-box; font-size: 22px; line-height: 1; }
 #menu-title img { height: clamp(90px, 25vh, 250px); }
 #cards-skip, #cards-reroll { margin: 0 !important; width: 230px; height: 56px; align-self: center; }
+.cx-art { image-rendering: auto; background-color: #3a2a18; }
+.cx-name span { transform: translateY(-.5cqw); }
+.cx-up span, .cx-down span { transform: translateY(-.4cqw); }
+.cx-name span { transform: translateY(-1.3cqw); }
+.cx-name.long { font-size: 7.6cqw; line-height: .9; }
