@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'v1.49 · 18/12/2026';
+const GAME_VERSION = 'v1.50 · 18/12/2026';
 const CHANGELOG = [
+  { v: 'v1.50', d: '18/12/2026', items: [
+    'Estatísticas anônimas de jogo (sem dados pessoais) para o Painel Jogos',
+  ] },
   { v: 'v1.49', d: '18/12/2026', items: [
     'Ilustrações novas em todas as cartas (15) e texto do título e dos bônus/custos centralizado na vertical',
   ] },
@@ -4249,7 +4252,7 @@ const Game = {
     if (G.pigs.every(p => p.dead)) return this.end(false, 'Todos os porquinhos foram eliminados.');
   },
   end(win, why) {
-    G.over = true; Build.cancel();
+    G.over = true; Build.cancel(); if (win) TELEM.win();
     SFX.play(win ? 'wavewin' : 'wavelose');
     UI.showEnd(win, why);
   },
@@ -6415,4 +6418,37 @@ function runWolfTest() {
   } catch (e) { log.push('EXCEPTION: ' + e.message + '\n' + e.stack); }
   out.textContent = log.join('\n'); out.hidden = false; document.title = 'TEST DONE';
 }
+/* ============ ESTATISTICAS ANONIMAS (Painel Jogos) ============
+   Mesmo Worker do Healer Heros: POST /api/t com game:'piglets'. Sem login, sem dados pessoais: id aleatorio do aparelho,
+   tempo ativo, onda/dia, e onde clicou (0-1000). Desligado em file://, localhost e navegador automatizado. */
+const TELEM = (() => {
+  const URL_T = 'https://healerhero.nhojsilva.workers.dev/api/t';
+  const h = location.hostname, off = location.protocol === 'file:' || /^(localhost|127\.|0\.0\.0\.0)/.test(h) || navigator.webdriver;
+  const rid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
+  let vid = ''; try { vid = localStorage.getItem('pm_vid') || ''; if (!/^[a-z0-9]{8,40}$/.test(vid)) { vid = rid(); localStorage.setItem('pm_vid', vid); } } catch (e) { vid = rid(); }
+  const sid = rid(), t0 = Date.now(); let active = 0, last = Date.now(), clk = [], won = 0;
+  const tick = () => { const n = Date.now(); if (document.visibilityState === 'visible') active += Math.min(5, (n - last) / 1000); last = n; };
+  const payload = () => {
+    tick(); const c = clk; clk = [];
+    let w = 1, d = 1; try { w = (G && G.wave) || 1; d = (typeof Clock !== 'undefined' && Clock.day) || 1; } catch (e) {}
+    return JSON.stringify({ game: 'piglets', sid, vid, start: t0, ver: String(GAME_VERSION).split(' ')[0], host: h.slice(0, 30), lang: (document.documentElement.lang || navigator.language || '').slice(0, 2).toLowerCase(),
+      mob: matchMedia('(pointer:coarse)').matches ? 1 : 0, play: Math.floor(active), arena: 0, st: { lvl: d, stage: 'onda ' + w, act: w, cyc: won, tut: 1 }, clk: c });
+  };
+  const send = beacon => {
+    if (off) return; const b = payload();
+    try { if (beacon && navigator.sendBeacon) navigator.sendBeacon(URL_T, b); else fetch(URL_T, { method: 'POST', body: b, keepalive: true, mode: 'no-cors', headers: { 'content-type': 'text/plain' } }).catch(() => {}); } catch (e) {}
+  };
+  if (!off) {
+    addEventListener('pointerdown', e => {
+      if (clk.length >= 100) return;
+      const el = e.target.closest ? e.target.closest('[data-act],[id]') : null;
+      const k = el ? (el.dataset.act || el.id) + (el.dataset.i != null && el.dataset.act === 'card' ? '' : '') : (e.target.tagName || '').toLowerCase();
+      const scr = (typeof UI !== 'undefined' && UI.screen === 'start') ? 'menu' : 'jogo';
+      clk.push([Date.now() - t0, scr, String(k).slice(0, 40), Math.round(1000 * e.clientX / innerWidth), Math.round(1000 * e.clientY / innerHeight)]);
+    }, { capture: true, passive: true });
+    setTimeout(() => send(), 8000); setInterval(() => send(), 45000); setInterval(tick, 1000);
+    addEventListener('pagehide', () => send(true)); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') send(true); });
+  }
+  return { win() { won = 1; send(); } };
+})();
 boot();
