@@ -727,3 +727,12 @@ a.btn { text-decoration: none; display: inline-block; text-align: center; }
 #demo-notice b { flex: none; padding: 2px 12px; border-radius: 14px; background: #ffd966; color: #3b2208; letter-spacing: 2px; font-weight: 400; text-shadow: none; }
 #screen-start:has(#menu-config:not(.hidden)) #demo-notice { display: none; }
 @media (max-height: 520px) { #demo-notice { font-size: 14px; padding: 3px 12px 3px 5px; } }
+
+/* v1.53 dificuldade no menu */
+#diff-row { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 10px; width: 280px; }
+#diff-row.hidden { display: none; }
+.diff-title { font: 400 22px 'Jersey 15', sans-serif; color: #fff6dc; text-shadow: 0 2px 0 #24150c; }
+.diff-btns { display: flex; gap: 6px; }
+.msign.dsign { width: 88px; height: 44px; font-size: 21px; }
+.msign.dsign.on { filter: brightness(1.25); outline: 3px solid #ffd966; outline-offset: -3px; border-radius: 6px; transform: translateY(2px); }
+#diff-hint { font: 400 17px/1.15 'Jersey 15', sans-serif; color: #fff6dc; text-align: center; background: rgba(36,21,12,.78); border: 2px solid #8a5a2b; border-radius: 8px; padding: 5px 8px; min-height: 2.4em; }

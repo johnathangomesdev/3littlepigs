@@ -23,8 +23,12 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'DEMO v1.52 · 18/12/2026';
+const GAME_VERSION = 'DEMO v1.53 · 18/12/2026';
 const CHANGELOG = [
+  { v: 'v1.53', d: '18/12/2026', items: [
+    'Três dificuldades: Fácil (ataque a cada 2 noites), Normal (toda noite, lobos crescendo em linha reta) e Difícil (toda noite, crescimento exponencial)',
+    'Agora a primeira noite já tem um lobo, em todas as dificuldades',
+  ] },
   { v: 'v1.52', d: '18/12/2026', items: [
     'A partida começa sem o armazém: quem constrói é o jogador (o tutorial ensina o passo a passo)',
     'Tutorial: nos passos em que você precisa clicar no mapa, o pergaminho sai da frente e vai para um canto',
@@ -626,8 +630,15 @@ const WEAPONS = {
 };
 function weaponEff(k, lv) { return k === 'cata' ? `pedra em área (dano ${CATA.dmg}, raio ${(CATA.radius[lv - 1] / TILE).toFixed(1)} quadros)` : `${lv} flecha${lv > 1 ? 's' : ''} por disparo (dano ${TOWER.dmg} cada)`; }
 const START_RES = { wood: 0, stone: 0, food: 20, straw: 25 };   // um fardo de palha para as primeiras obras (a horta só dá palha no 3º dia)   // começo humilde: só uma clareira na floresta
-const ATTACK_EVERY = 2;   // os lobos atacam 1 noite a cada 2 dias (noites dos dias 2, 4, 6…); nas outras a noite é tranquila
-const attackDay = d => d % ATTACK_EVERY === 0;
+// v1.53: dificuldades. A 1ª noite sempre tem 1 lobo (onda 1). Fácil: ataque a cada 2 noites (noites dos dias 1, 3, 5…), ondas feitas à mão (WAVE_MIX).
+// Normal: ataque TODA noite, lobos crescem em linha reta (1 + 4·(onda−1)). Difícil: toda noite, crescimento exponencial (1,58^(onda−1)).
+const DIFFS = {
+  easy: { name: 'Fácil', hint: 'Ataque a cada 2 noites, começando na primeira. Ondas moderadas.' },
+  normal: { name: 'Normal', hint: 'Ataque toda noite. Cada onda traz mais lobos, de forma constante (progressão linear).' },
+  hard: { name: 'Difícil', hint: 'Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).' },
+};
+const curDiff = () => { try { const d = localStorage.getItem('tlp_diff'); return DIFFS[d] ? d : 'normal'; } catch (e) { return 'normal'; } };
+const attackDay = d => G.diff === 'easy' ? d % 2 === 1 : true;
 const TOTAL_WAVES = 11;   // a 11ª noite traz o Lobo Alfa
 const FIRST_WAVE_NIGHT = 1;       // a onda 1 (1 lobo) já vem na primeira noite
 const NODE_AMOUNT = { tree: 10, rock: 20 };   // recursos acabam: árvore/pedra esgotada some do mapa
@@ -804,7 +815,21 @@ function endlessWave(n) {
   const def = mixWave(total - archers - alphas, archers, alphas);
   ENDLESS_CACHE.set(n, def); return def;
 }
-const waveDef = n => (G.endless && n > TOTAL_WAVES) ? endlessWave(n) : WAVES[n - 1];
+const DIFF_CACHE = new Map();
+function diffWave(d, n) {   // Normal e Difícil: ondas geradas por fórmula (teto igual ao do Infinito)
+  const key = d + n; if (DIFF_CACHE.has(key)) return DIFF_CACHE.get(key);
+  const k = n - TOTAL_WAVES;
+  const total = Math.min(ENDLESS_MAX_WOLVES, Math.max(1, d === 'hard' ? Math.round(Math.pow(1.58, n - 1)) : 1 + 4 * (n - 1)));
+  const archers = n >= (d === 'hard' ? 4 : 3) ? Math.round(total * 0.25) : 0;
+  const alphas = n === TOTAL_WAVES ? (d === 'hard' ? 3 : 2) : (n > TOTAL_WAVES && (n - 1) % 5 === 0 ? 2 + Math.floor(k / 5) : 0);
+  const def = mixWave(Math.max(0, total - archers - alphas), archers, alphas); DIFF_CACHE.set(key, def); return def;
+}
+const waveDef = n => {
+  const d = G.diff || 'normal';
+  if (!G.endless && n > TOTAL_WAVES) return undefined;
+  if (d === 'easy') return (G.endless && n > TOTAL_WAVES) ? endlessWave(n) : WAVES[n - 1];
+  return diffWave(d, n);
+};
 
 /* =================================== 2. UTIL =================================== */
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -4146,16 +4171,16 @@ const G = {
   running: false, paused: false, speed: 1, over: false, started: false, time: 0,
   res: { ...START_RES }, wstock: { xbow: [1], cata: [] }, maxTier: {}, carts: [], pigs: [], wolves: [], buildings: [], bmap: new Map(), nodes: [], piles: [],
   projectiles: [], particles: [], texts: [], graves: [], torches: [], guardPosts: [],
-  wave: 1, waveCleared: false, quiet: false, kills: 0, selected: null, camp: null, msgT: {},
+  diff: 'normal', wave: 1, waveCleared: false, quiet: false, kills: 0, selected: null, camp: null, msgT: {},
   msgOnce(key, msg, kind) { if ((this.msgT[key] || 0) > this.time) return; this.msgT[key] = this.time + 6; UI.toast(msg, kind); },
 };
 const Game = {
-  newGame(endless) {
+  newGame(endless, diff) {
     NEXT_ID = 1; SPR.forEach((v, k) => { if (k.startsWith('pig|') || k.startsWith('wolf|')) SPR.delete(k); });
     Object.assign(G, {
       running: false, paused: false, speed: 1, over: false, time: 0, res: { ...START_RES }, wstock: { xbow: [1], cata: [] }, maxTier: {}, carts: [],
       pigs: [], wolves: [], buildings: [], bmap: new Map(), nodes: [], piles: [], projectiles: [], particles: [], texts: [], graves: [], torches: [],
-      wave: 1, waveCleared: false, quiet: false, kills: 0, selected: null, msgT: {}, bites: {}, endless: !!endless, rabbit: null, rabbitDay: 0,
+      wave: 1, waveCleared: false, quiet: false, kills: 0, selected: null, msgT: {}, bites: {}, endless: !!endless, diff: DIFFS[diff] ? diff : curDiff(), rabbit: null, rabbitDay: 0,
     });
     Clock.reset(); Waves.reset(); Build.cancel(); Tut.disable();
     G.seed = Game.fixedSeed || ((Math.random() * 2147483646) | 0) + 1;   // mapa novo a cada partida (?seed=N fixa o mapa)
@@ -5089,6 +5114,12 @@ const UI = {
     this.el('buildbar').style.bottom = px(bot);
   },
   dirty() { this._dirty = true; },
+  renderDiff() {
+    const cur = curDiff(), row = this.el('diff-row'); if (!row) return;
+    row.classList.toggle('hidden', !!(G.started && G.running && !G.over));
+    row.querySelectorAll('[data-diff]').forEach(b => b.classList.toggle('on', b.dataset.diff === cur));
+    this.el('diff-hint').textContent = DIFFS[cur].hint;
+  },
   onNewGame() { this.panel = null; this.moveMode = false; this.dockShut = true; this.lastMain = this.lastSel = this.lastBar = ''; this.dirty(); this.el('toasts').innerHTML = ''; },
   act(a, d) {
     switch (a) {
@@ -5134,8 +5165,9 @@ case 'pause-back': this.el('pause-cfg').classList.add('hidden'); this.el('pause-
       case 'speed': this.setSpeed(+d.v); break;
       case 'sound': SFX.on = !SFX.on; this.el('btn-sound').classList.toggle('on', !SFX.on); this.el('btn-sound').querySelector('img').src = ICON[SFX.on ? 'sound' : 'mute']; { const cs = this.el('cfg-sound'); if (cs) cs.textContent = 'Som: ' + (SFX.on ? 'ligado' : 'desligado'); } break;
       case 'menu': if (G.started && !G.over) this.showScreen('pause'); break;
-      case 'play': { SFX.init(); const fresh = !G.running || G.over || (d.mode === 'endless') !== !!G.endless; if (!G.started || G.over || (d.mode === 'endless') !== !!G.endless) Game.newGame(d.mode === 'endless'); this.showScreen(null); G.running = true; G.paused = false; if (fresh) { this.introBanner(); Tut.begin(); } break; }
-      case 'restart': SFX.init(); Game.newGame(G.endless); this.showScreen(null); G.running = true; G.paused = false; this.introBanner(); Tut.begin(); break;
+      case 'play': { SFX.init(); const fresh = !G.running || G.over || (d.mode === 'endless') !== !!G.endless; if (!G.started || G.over || (d.mode === 'endless') !== !!G.endless) Game.newGame(d.mode === 'endless', curDiff()); this.showScreen(null); G.running = true; G.paused = false; if (fresh) { this.introBanner(); Tut.begin(); } break; }
+      case 'setdiff': try { localStorage.setItem('tlp_diff', d.diff); } catch (e) { /* sem armazenamento */ } this.renderDiff(); break;
+      case 'restart': SFX.init(); Game.newGame(G.endless, G.diff); this.showScreen(null); G.running = true; G.paused = false; this.introBanner(); Tut.begin(); break;
       case 'resume': this.showScreen(null); G.paused = false; break;
       case 'card': Cards.pick(+d.i); break;
       case 'card-skip': Cards.skip(); break;
@@ -5165,6 +5197,7 @@ case 'pause-back': this.el('pause-cfg').classList.add('hidden'); this.el('pause-
     this.screen = s;
     document.getElementById('app').classList.toggle('menu', s === 'start');
     if (s === 'start') { this.menuView('menu-main'); this.el('menu-normal').textContent = G.started && G.running && !G.over ? 'Continuar' : 'Novo jogo'; const l = this.el('menu-load'); l.disabled = !Save.has(); l.title = l.disabled ? 'Ainda não há jogo salvo' : 'Carregar o jogo salvo'; }
+    if (s === 'start') this.renderDiff();
     for (const k of ['start', 'pause', 'end', 'cards']) this.el('screen-' + k).classList.toggle('hidden', s !== k);
     if (s === 'pause') { G.paused = true; this.act('pause-back', {}); }   // a pausa sempre abre no menu de 3 botoes
     if (!s && this.ready) this.layout();
@@ -5310,7 +5343,8 @@ case 'pause-back': this.el('pause-cfg').classList.add('hidden'); this.el('pause-
       const dmg = G.buildings.filter(b => b.complete && b.bt.attackable && b.hp < b.maxHp).length, alive = G.pigs.filter(p => !p.dead).length;
       return head('Informações da vila', 'house') + `<div class="inset">
         <div class="kv"><span>Dia</span><b>${Clock.day} · ${fmtClock(Clock.min)} (${Clock.period()})</b></div>
-        <div class="kv"><span>Onda</span><b>${G.endless ? `${G.wave} (Infinito · recorde ${endlessBest()})` : `${Math.min(G.wave, TOTAL_WAVES)} de ${TOTAL_WAVES}`}</b></div>
+        <div class="kv"><span>Dificuldade</span><b>${(DIFFS[G.diff] || DIFFS.normal).name}</b></div>
+      <div class="kv"><span>Onda</span><b>${G.endless ? `${G.wave} (Infinito · recorde ${endlessBest()})` : `${Math.min(G.wave, TOTAL_WAVES)} de ${TOTAL_WAVES}`}</b></div>
         <div class="kv"><span>Lobos derrotados</span><b>${G.kills}</b></div>
         <div class="kv"><span>Porquinhos vivos</span><b>${alive}/3</b></div>
         <div class="kv"><span>Consumo diário de comida</span><b>${foodNeed()} (ao amanhecer)</b></div></div>
@@ -5958,7 +5992,7 @@ const Save = {
   has() { try { return !!localStorage.getItem(this.KEY); } catch (e) { return false; } },
   snapshot() {
     return {
-      v: 1, seed: G.seed, endless: !!G.endless,
+      v: 1, seed: G.seed, endless: !!G.endless, diff: G.diff,
       clock: { abs: Clock.abs, day: Clock.day, phase: Clock.phase },
       g: this.data({ res: G.res, wstock: G.wstock, maxTier: G.maxTier, wave: G.wave, waveCleared: G.waveCleared, quiet: G.quiet, kills: G.kills, time: G.time, bites: G.bites || {}, graves: G.graves }),
       camp: { lv: G.camp.lv, name: G.camp.name, upg: this.data(G.camp.upg) },
@@ -5981,7 +6015,7 @@ const Save = {
   load() {
     let d; try { d = JSON.parse(localStorage.getItem(this.KEY)); } catch (e) { d = null; }
     if (!d || d.v !== 1) return false;
-    const fixed = Game.fixedSeed; Game.fixedSeed = d.seed; Game.newGame(d.endless); Game.fixedSeed = fixed;
+    const fixed = Game.fixedSeed; Game.fixedSeed = d.seed; Game.newGame(d.endless, d.diff || 'easy'); Game.fixedSeed = fixed;
     for (const b of [...G.buildings]) removeBuilding(b);
     Object.assign(Clock, d.clock); Object.assign(G, d.g);
     const byId = new Map();

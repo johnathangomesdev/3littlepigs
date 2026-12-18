@@ -1,4 +1,4 @@
-﻿Idioma || Language || Idioma || Sprache || 语言 || 言語
+Idioma || Language || Idioma || Sprache || 语言 || 言語
 Normal || Normal || Normal || Normal || 普通 || ふつう
 normal || normal || normal || normal || 普通 || ふつう
 reduzido || reduced || reducido || reduziert || 减弱 || 弱め
@@ -145,3 +145,9 @@ Rolar de novo || Reroll || Volver a tirar || Neu würfeln || 重掷 || 引き直
 Pular cartas || Skip cards || Saltar cartas || Karten überspringen || 跳过卡牌 || カードをスキップ
 vencida! || cleared! || ¡superada! || geschafft! || 通关！ || クリア！
 Versão de demonstração. O jogo ainda está em desenvolvimento: pode ter bugs e mudanças, e o progresso pode ser reiniciado. || Demo version. The game is still in development: it may have bugs and changes, and progress may be reset. || Versión de demostración. El juego sigue en desarrollo: puede tener errores y cambios, y el progreso puede reiniciarse. || Demoversion. Das Spiel ist noch in Entwicklung: Es kann Fehler und Änderungen geben, und der Fortschritt kann zurückgesetzt werden. || 演示版。游戏仍在开发中：可能有错误和改动，进度可能会被重置。 || デモ版です。ゲームは開発中のため、不具合や変更があり、進行状況がリセットされる場合があります。
+Dificuldade || Difficulty || Dificultad || Schwierigkeit || 难度 || 難易度
+Fácil || Easy || Fácil || Leicht || 简单 || かんたん
+Difícil || Hard || Difícil || Schwer || 困难 || むずかしい
+Ataque a cada 2 noites, começando na primeira. Ondas moderadas. || An attack every 2 nights, starting on the first. Moderate waves. || Un ataque cada 2 noches, empezando por la primera. Oleadas moderadas. || Alle 2 Nächte ein Angriff, beginnend mit der ersten. Moderate Wellen. || 每两晚一次进攻，从第一晚开始。波次适中。 || 最初の夜から2晩に1回襲撃。ウェーブは控えめ。
+Ataque toda noite. Cada onda traz mais lobos, de forma constante (progressão linear). || An attack every night. Each wave brings more wolves at a steady pace (linear growth). || Ataque todas las noches. Cada oleada trae más lobos a ritmo constante (progresión lineal). || Jede Nacht ein Angriff. Jede Welle bringt gleichmäßig mehr Wölfe (lineares Wachstum). || 每晚进攻。每波狼的数量稳定增加（线性增长）。 || 毎晩襲撃。ウェーブごとにオオカミが一定の割合で増える（線形）。
+Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial). || An attack every night. Each wave brings far more wolves than the last (exponential growth). || Ataque todas las noches. Cada oleada trae muchos más lobos que la anterior (progresión exponencial). || Jede Nacht ein Angriff. Jede Welle bringt viel mehr Wölfe als die vorige (exponentielles Wachstum). || 每晚进攻。每波狼的数量远超上一波（指数增长）。 || 毎晩襲撃。ウェーブごとにオオカミが前の何倍にも増える（指数的）。

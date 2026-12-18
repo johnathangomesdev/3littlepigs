@@ -666,7 +666,13 @@ const I18N = {
     "Rolar de novo": "Reroll",
     "Pular cartas": "Skip cards",
     "vencida!": "cleared!",
-    "Versão de demonstração. O jogo ainda está em desenvolvimento: pode ter bugs e mudanças, e o progresso pode ser reiniciado.": "Demo version. The game is still in development: it may have bugs and changes, and progress may be reset."
+    "Versão de demonstração. O jogo ainda está em desenvolvimento: pode ter bugs e mudanças, e o progresso pode ser reiniciado.": "Demo version. The game is still in development: it may have bugs and changes, and progress may be reset.",
+    "Dificuldade": "Difficulty",
+    "Fácil": "Easy",
+    "Difícil": "Hard",
+    "Ataque a cada 2 noites, começando na primeira. Ondas moderadas.": "An attack every 2 nights, starting on the first. Moderate waves.",
+    "Ataque toda noite. Cada onda traz mais lobos, de forma constante (progressão linear).": "An attack every night. Each wave brings more wolves at a steady pace (linear growth).",
+    "Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).": "An attack every night. Each wave brings far more wolves than the last (exponential growth)."
   },
   es: {
     "! Maior, mais forte e de armadura.": "¡Más grande, más fuerte y con armadura!",
@@ -1332,7 +1338,13 @@ const I18N = {
     "Rolar de novo": "Volver a tirar",
     "Pular cartas": "Saltar cartas",
     "vencida!": "¡superada!",
-    "Versão de demonstração. O jogo ainda está em desenvolvimento: pode ter bugs e mudanças, e o progresso pode ser reiniciado.": "Versión de demostración. El juego sigue en desarrollo: puede tener errores y cambios, y el progreso puede reiniciarse."
+    "Versão de demonstração. O jogo ainda está em desenvolvimento: pode ter bugs e mudanças, e o progresso pode ser reiniciado.": "Versión de demostración. El juego sigue en desarrollo: puede tener errores y cambios, y el progreso puede reiniciarse.",
+    "Dificuldade": "Dificultad",
+    "Fácil": "Fácil",
+    "Difícil": "Difícil",
+    "Ataque a cada 2 noites, começando na primeira. Ondas moderadas.": "Un ataque cada 2 noches, empezando por la primera. Oleadas moderadas.",
+    "Ataque toda noite. Cada onda traz mais lobos, de forma constante (progressão linear).": "Ataque todas las noches. Cada oleada trae más lobos a ritmo constante (progresión lineal).",
+    "Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).": "Ataque todas las noches. Cada oleada trae muchos más lobos que la anterior (progresión exponencial)."
   },
   de: {
     "! Maior, mais forte e de armadura.": "! Größer, stärker und gepanzert.",
@@ -1998,7 +2010,13 @@ const I18N = {
     "Rolar de novo": "Neu würfeln",
     "Pular cartas": "Karten überspringen",
     "vencida!": "geschafft!",
-    "Versão de demonstração. O jogo ainda está em desenvolvimento: pode ter bugs e mudanças, e o progresso pode ser reiniciado.": "Demoversion. Das Spiel ist noch in Entwicklung: Es kann Fehler und Änderungen geben, und der Fortschritt kann zurückgesetzt werden."
+    "Versão de demonstração. O jogo ainda está em desenvolvimento: pode ter bugs e mudanças, e o progresso pode ser reiniciado.": "Demoversion. Das Spiel ist noch in Entwicklung: Es kann Fehler und Änderungen geben, und der Fortschritt kann zurückgesetzt werden.",
+    "Dificuldade": "Schwierigkeit",
+    "Fácil": "Leicht",
+    "Difícil": "Schwer",
+    "Ataque a cada 2 noites, começando na primeira. Ondas moderadas.": "Alle 2 Nächte ein Angriff, beginnend mit der ersten. Moderate Wellen.",
+    "Ataque toda noite. Cada onda traz mais lobos, de forma constante (progressão linear).": "Jede Nacht ein Angriff. Jede Welle bringt gleichmäßig mehr Wölfe (lineares Wachstum).",
+    "Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).": "Jede Nacht ein Angriff. Jede Welle bringt viel mehr Wölfe als die vorige (exponentielles Wachstum)."
   },
   zh: {
     "! Maior, mais forte e de armadura.": "！更大、更强，还穿着盔甲。",
@@ -2664,7 +2682,13 @@ const I18N = {
     "Rolar de novo": "重掷",
     "Pular cartas": "跳过卡牌",
     "vencida!": "通关！",
-    "Versão de demonstração. O jogo ainda está em desenvolvimento: pode ter bugs e mudanças, e o progresso pode ser reiniciado.": "演示版。游戏仍在开发中：可能有错误和改动，进度可能会被重置。"
+    "Versão de demonstração. O jogo ainda está em desenvolvimento: pode ter bugs e mudanças, e o progresso pode ser reiniciado.": "演示版。游戏仍在开发中：可能有错误和改动，进度可能会被重置。",
+    "Dificuldade": "难度",
+    "Fácil": "简单",
+    "Difícil": "困难",
+    "Ataque a cada 2 noites, começando na primeira. Ondas moderadas.": "每两晚一次进攻，从第一晚开始。波次适中。",
+    "Ataque toda noite. Cada onda traz mais lobos, de forma constante (progressão linear).": "每晚进攻。每波狼的数量稳定增加（线性增长）。",
+    "Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).": "每晚进攻。每波狼的数量远超上一波（指数增长）。"
   },
   ja: {
     "! Maior, mais forte e de armadura.": "！より大きく、より強く、鎧をまとっている。",
@@ -3330,7 +3354,13 @@ const I18N = {
     "Rolar de novo": "引き直す",
     "Pular cartas": "カードをスキップ",
     "vencida!": "クリア！",
-    "Versão de demonstração. O jogo ainda está em desenvolvimento: pode ter bugs e mudanças, e o progresso pode ser reiniciado.": "デモ版です。ゲームは開発中のため、不具合や変更があり、進行状況がリセットされる場合があります。"
+    "Versão de demonstração. O jogo ainda está em desenvolvimento: pode ter bugs e mudanças, e o progresso pode ser reiniciado.": "デモ版です。ゲームは開発中のため、不具合や変更があり、進行状況がリセットされる場合があります。",
+    "Dificuldade": "難易度",
+    "Fácil": "かんたん",
+    "Difícil": "むずかしい",
+    "Ataque a cada 2 noites, começando na primeira. Ondas moderadas.": "最初の夜から2晩に1回襲撃。ウェーブは控えめ。",
+    "Ataque toda noite. Cada onda traz mais lobos, de forma constante (progressão linear).": "毎晩襲撃。ウェーブごとにオオカミが一定の割合で増える（線形）。",
+    "Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).": "毎晩襲撃。ウェーブごとにオオカミが前の何倍にも増える（指数的）。"
   }
 };
 
