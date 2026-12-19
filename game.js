@@ -38,6 +38,7 @@ const CHANGELOG = [
     'Um porquinho acende a fogueira ao anoitecer e a apaga com um balde ao amanhecer',
     'A névoa agora entra por um lado do mapa e vai se espalhando',
     'A noite só acelera depois que os porquinhos entram em casa e dormem',
+    'Contador de FPS, ligado ou desligado em Configurações',
     'A música de ataque entra aos poucos, assim que o aviso de ataque aparece',
   ] },
   { v: 'v1.56', d: '19/12/2026', items: [
@@ -5639,6 +5640,7 @@ const UI = {
       case 'menu-config': this.menuView('menu-config'); break;
       case 'menu-back': this.menuView('menu-main'); break;
       case 'menu-exit': window.close(); this.menuView('menu-bye'); break;   // o navegador só fecha abas abertas por script
+      case 'fps': FPS.set(!FPS.on); break;
       case 'shake': Juice.setShake(Juice.shakeLv ? 0 : 1); break;   // v1.35: so liga/desliga (saves antigos com 0,5 contam como ligado)
 case 'pause-cfg': this.el('pause-main').classList.add('hidden'); this.el('pause-cfg').classList.remove('hidden'); break;
 case 'pause-back': this.el('pause-cfg').classList.add('hidden'); this.el('pause-main').classList.remove('hidden'); break;
@@ -6863,7 +6865,9 @@ function boot() {
   else if (qs.has('bottest')) return runBotTest((qs.get('bottest') || '1,2,3').split(',').map(Number));
   else if (qs.has('wolftest')) return runWolfTest();
   let last = performance.now();
+  FPS.set(FPS.on);
   function frame(now) {
+    FPS.tick(now);
     const rdt = Math.min(0.1, (now - last) / 1000); last = now;
     const ts = Clip.scale();
     Input.updateCamera(Clip.on ? 0 : rdt);
@@ -6878,6 +6882,22 @@ function boot() {
   window.addEventListener('pagehide', () => Save.write());
 }
 
+// Contador de FPS (Configurações): quadros realmente desenhados por segundo, atualizado 2x por segundo
+const FPS = {
+  on: (() => { try { return localStorage.getItem('tlp_fps') === '1'; } catch (e) { return false; } })(), el: null, n: 0, t: 0,
+  label() { return 'Contador de FPS: ' + (this.on ? 'ligado' : 'desligado'); },
+  set(v) {
+    this.on = v; this.n = this.t = 0; try { localStorage.setItem('tlp_fps', v ? '1' : '0'); } catch (e) { /* sem armazenamento */ }
+    for (const b of document.querySelectorAll('[data-act="fps"]')) b.textContent = this.label();
+    if (v && !this.el) { this.el = document.createElement('div'); this.el.id = 'fps'; this.el.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:999;padding:2px 8px;background:rgba(0,0,0,.6);color:#fff;font:16px "Jersey 15",monospace;pointer-events:none'; document.body.appendChild(this.el); }
+    if (this.el) { this.el.hidden = !v; this.el.textContent = 'FPS --'; }
+  },
+  tick(now) {
+    if (!this.on) return;
+    if (!this.t) { this.t = now; return; }
+    this.n++; if (now - this.t >= 500) { this.el.textContent = 'FPS ' + Math.round(this.n * 1000 / (now - this.t)); this.n = 0; this.t = now; }
+  },
+};
 // Teste do robô (sem timers): ?bottest=1,2,3 — uma partida inteira por semente com o Robô ligado; resultado na página.
 function runBotTest(seeds) {
   const out = [], log = document.getElementById('testlog');

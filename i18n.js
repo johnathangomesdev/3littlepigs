@@ -674,7 +674,9 @@ const I18N = {
     "Ataque toda noite. Cada onda traz mais lobos, de forma constante (progressão linear).": "An attack every night. Each wave brings more wolves at a steady pace (linear growth).",
     "Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).": "An attack every night. Each wave brings far more wolves than the last (exponential growth).",
     "A matilha tem um líder": "The pack has a leader",
-    "LOBO ALFA": "ALPHA WOLF"
+    "LOBO ALFA": "ALPHA WOLF",
+    "Contador de FPS: ligado": "FPS counter: on",
+    "Contador de FPS: desligado": "FPS counter: off"
   },
   es: {
     "! Maior, mais forte e de armadura.": "¡Más grande, más fuerte y con armadura!",
@@ -1348,7 +1350,9 @@ const I18N = {
     "Ataque toda noite. Cada onda traz mais lobos, de forma constante (progressão linear).": "Ataque todas las noches. Cada oleada trae más lobos a ritmo constante (progresión lineal).",
     "Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).": "Ataque todas las noches. Cada oleada trae muchos más lobos que la anterior (progresión exponencial).",
     "A matilha tem um líder": "La manada tiene un líder",
-    "LOBO ALFA": "LOBO ALFA"
+    "LOBO ALFA": "LOBO ALFA",
+    "Contador de FPS: ligado": "Contador de FPS: activado",
+    "Contador de FPS: desligado": "Contador de FPS: desactivado"
   },
   de: {
     "! Maior, mais forte e de armadura.": "! Größer, stärker und gepanzert.",
@@ -2022,7 +2026,9 @@ const I18N = {
     "Ataque toda noite. Cada onda traz mais lobos, de forma constante (progressão linear).": "Jede Nacht ein Angriff. Jede Welle bringt gleichmäßig mehr Wölfe (lineares Wachstum).",
     "Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).": "Jede Nacht ein Angriff. Jede Welle bringt viel mehr Wölfe als die vorige (exponentielles Wachstum).",
     "A matilha tem um líder": "Das Rudel hat einen Anführer",
-    "LOBO ALFA": "ALPHA-WOLF"
+    "LOBO ALFA": "ALPHA-WOLF",
+    "Contador de FPS: ligado": "FPS-Anzeige: an",
+    "Contador de FPS: desligado": "FPS-Anzeige: aus"
   },
   zh: {
     "! Maior, mais forte e de armadura.": "！更大、更强，还穿着盔甲。",
@@ -2696,7 +2702,9 @@ const I18N = {
     "Ataque toda noite. Cada onda traz mais lobos, de forma constante (progressão linear).": "每晚进攻。每波狼的数量稳定增加（线性增长）。",
     "Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).": "每晚进攻。每波狼的数量远超上一波（指数增长）。",
     "A matilha tem um líder": "狼群有首领",
-    "LOBO ALFA": "头狼"
+    "LOBO ALFA": "头狼",
+    "Contador de FPS: ligado": "帧率显示：开",
+    "Contador de FPS: desligado": "帧率显示：关"
   },
   ja: {
     "! Maior, mais forte e de armadura.": "！より大きく、より強く、鎧をまとっている。",
@@ -3370,7 +3378,9 @@ const I18N = {
     "Ataque toda noite. Cada onda traz mais lobos, de forma constante (progressão linear).": "毎晩襲撃。ウェーブごとにオオカミが一定の割合で増える（線形）。",
     "Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).": "毎晩襲撃。ウェーブごとにオオカミが前の何倍にも増える（指数的）。",
     "A matilha tem um líder": "群れにはリーダーがいる",
-    "LOBO ALFA": "アルファウルフ"
+    "LOBO ALFA": "アルファウルフ",
+    "Contador de FPS: ligado": "FPS表示：オン",
+    "Contador de FPS: desligado": "FPS表示：オフ"
   }
 };
 
