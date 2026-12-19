@@ -4960,7 +4960,9 @@ const R = {
   drawWater(L, V) {
     const g = this.g, wc = this.waterCache();
     g.save(); g.clip(wc.clip); g.globalAlpha = 0.28;
+    const perto = (x, y) => World.ponds.some(p => x > p.tx * TILE - 96 && x < (p.tx + p.rows[0].length) * TILE + 96 && y > p.ty * TILE - 96 && y < (p.ty + p.rows.length) * TILE + 96);
     for (const [, k, e] of L) {
+      const px = e.cx ?? e.x, py = e.bottom ?? e.cy ?? e.y; if (!perto(px, py)) continue;
       const o = this.casterSprite(k, e); if (!o) continue;
       const { s, x, y, flip } = o, balanco = Math.round(Math.sin(this.t * 2 + x * 0.05)) * 2;
       g.save(); g.translate(Math.round(x) + balanco, Math.round(y)); g.scale(flip ? -1 : 1, -1);
@@ -5317,7 +5319,7 @@ const R = {
   shadowOf(l, cv) {
     const R = Math.ceil(Math.max(l.r, l.fog || 0) * 1.15), bx = l.bx, by = l.by, S = cv.getContext('2d'), obst = [];
     if (cv.width !== R) { cv.width = cv.height = R; } else S.clearRect(0, 0, R, R);
-    cv.R = R;
+    cv.R = R; cv.v = (cv.v || 0) + 1;   // avisa as imagens de luz guardadas que a sombra mudou
     const add = (k, e, x, y, hw, hh) => {   // (x, y) = centro da base; hw, hh = meia largura e meia altura
       const d = dist(bx, by, x, y);
       if (d < R && !(Math.abs(bx - x) <= hw + 4 && Math.abs(by - y) <= hh + 4)) obst.push({ d, k, e, x, y, hw, hh });
@@ -5353,21 +5355,32 @@ const R = {
     }
     return cv;
   },
-  // mancha de luz redonda de raio r (pixels da tela) no contexto ctx; chama aberta (l.sombra) sai recortada pelas sombras
-  glow(ctx, l, sx, sy, r, stops) {
-    const z = Cam.z * this.dpr, S = l.sombra;
-    let g = ctx, x = sx, y = sy, raio = r;
+  // mancha de luz redonda de raio r (pixels da tela) no contexto ctx. A imagem é montada uma vez e depois só copiada: criar degradê
+  // e recortar sombra a cada quadro era o maior custo da noite. Chama aberta (l.sombra) guarda a sua, refeita quando a sombra muda.
+  glow(ctx, l, sx, sy, r, stops, alfa = 1) {
+    const z = Cam.z * this.dpr, S = l.sombra, chave = stops.join();
+    const pintar = (c, raio) => {
+      const g = c.getContext('2d'), m = c.width / 2, gr = g.createRadialGradient(m, m, 0, m, m, raio); for (const [p, cor] of stops) gr.addColorStop(p, cor);
+      g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.width, c.height); g.fillStyle = gr; g.fillRect(m - raio, m - raio, raio * 2, raio * 2);
+      return g;
+    };
+    let img, meio = r;
     if (S) {
-      const T = this.glowTmp || (this.glowTmp = document.createElement('canvas'));
-      if (T.width !== S.width) { T.width = T.height = S.width; }
-      g = T.getContext('2d'); g.clearRect(0, 0, T.width, T.height); x = y = T.width / 2; raio = r / z / 2;
+      const marcas = S.marcas || (S.marcas = new Map());
+      let m = marcas.get(chave);
+      if (!m) marcas.set(chave, m = { c: document.createElement('canvas'), v: -1 });
+      if (m.v !== S.v) {
+        if (m.c.width !== S.width) m.c.width = m.c.height = S.width;
+        const g = pintar(m.c, l.r / 2); g.globalCompositeOperation = 'destination-out'; g.drawImage(S, 0, 0); m.v = S.v;
+      }
+      img = m.c; meio = S.R * z;   // tamanho fixo (a sombra não treme); o fogo oscila na intensidade
+      alfa *= Math.min(1, (r / (l.r * z)) ** 2);
+    } else {
+      const cache = this.glowCache || (this.glowCache = new Map());
+      img = cache.get(chave);
+      if (!img) { img = document.createElement('canvas'); img.width = img.height = 128; pintar(img, 64); cache.set(chave, img); }
     }
-    const gr = g.createRadialGradient(x, y, 0, x, y, raio); for (const [p, c] of stops) gr.addColorStop(p, c);
-    g.fillStyle = gr; g.fillRect(x - raio, y - raio, raio * 2, raio * 2);
-    if (S) {
-      g.globalCompositeOperation = 'destination-out'; g.drawImage(S, 0, 0); g.globalCompositeOperation = 'source-over';
-      ctx.imageSmoothingEnabled = false; ctx.drawImage(g.canvas, sx - S.R * z, sy - S.R * z, S.R * 2 * z, S.R * 2 * z);
-    }
+    ctx.imageSmoothingEnabled = !S; ctx.globalAlpha = alfa; ctx.drawImage(img, sx - meio, sy - meio, meio * 2, meio * 2); ctx.globalAlpha = 1;
   },
   // amanhecer (5h-7h): posição, no mapa, da linha em que o sol está chegando (entra pela esquerda); null fora desse horário
   dawnX() {
@@ -5447,7 +5460,7 @@ const R = {
     if (frente !== null) this.clearLit(wg, frente);
     g.globalCompositeOperation = 'multiply'; g.globalAlpha = k; g.drawImage(W, 0, 0); g.globalAlpha = 1;
     g.globalCompositeOperation = 'lighter';
-    for (const [l, sx, sy, r, a] of brilhos) this.glow(g, l, sx, sy, r, [[0, `rgba(255,160,50,${a})`], [1, 'rgba(255,120,30,0)']]);
+    for (const [l, sx, sy, r, a] of brilhos) this.glow(g, l, sx, sy, r, [[0, 'rgba(255,160,50,1)'], [1, 'rgba(255,120,30,0)']], a);
     if (G.camp && G.camp.lv === 2 && d > 0.15) {
       const s = this.w2s(G.camp.cx, G.camp.bottom - CAMP_TIERS[2].glow), sx = s.x * this.dpr, sy = s.y * this.dpr, len = 300 * z, a0 = this.t * 0.9;
       const gr = g.createRadialGradient(sx, sy, 0, sx, sy, len); gr.addColorStop(0, `rgba(255,236,160,${0.34 * d / 0.62})`); gr.addColorStop(1, 'rgba(255,236,160,0)');
