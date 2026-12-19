@@ -30,6 +30,7 @@ const CHANGELOG = [
     'À noite a luz de fogo é âmbar e tremula, diferente da luz do dia',
     'Fogueira, tochas e casas agora tiram a névoa e mostram os lobos que entram na luz',
     'A luz das tochas e da fogueira é bloqueada por árvores, pedras, construções e bichos, que fazem sombra',
+    'De dia o sol ilumina árvores, pedras, porquinhos e lobos pelo lado em que ele está',
   ] },
   { v: 'v1.56', d: '19/12/2026', items: [
     'Visual: a pixel art do jogo agora usa uma paleta única de 46 cores, a mesma dos porquinhos',
@@ -4777,11 +4778,11 @@ const R = {
   drawNode(n) {
     const g = this.g, x = n.cx + (n.shake > 0 ? Math.sin(n.shake * 60) * 2 : 0);
     if (n.kind === 'tree') {
-      if (n.amount > 0) { if (!imgReady('tree' + n.variant)) { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(n.cx, n.ty * TILE + 28, 18, 6, 0, 0, 7); g.fill(); } drawSpr(g, propSpr('tree' + n.variant) || sprite('tree' + n.variant, () => mk(artTree(n.variant % 3), 15, 39)), x, n.ty * TILE + TILE - 1, !!n.flip); }
+      if (n.amount > 0) { if (!imgReady('tree' + n.variant)) { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(n.cx, n.ty * TILE + 28, 18, 6, 0, 0, 7); g.fill(); } const a = propSpr('tree' + n.variant) || sprite('tree' + n.variant, () => mk(artTree(n.variant % 3), 15, 39)), ay = n.ty * TILE + TILE - 1; drawSpr(g, a, x, ay, !!n.flip); this.sunOn(a, x, ay, !!n.flip); }
       else drawSpr(g, sprite('stump', () => mk(artStump(), 7, 9)), n.cx, n.ty * TILE + 26, !!n.flip);
     } else {
       const big = n.amount > n.max * 0.5;
-      if (n.amount > 0) drawSpr(g, propSpr('rock' + n.variant + (big ? '' : 's')) || sprite('rock' + (big ? 1 : 0), () => mk(artRock(big), 11, 15)), x, n.ty * TILE + TILE - 2, !!n.flip);
+      if (n.amount > 0) { const r = propSpr('rock' + n.variant + (big ? '' : 's')) || sprite('rock' + (big ? 1 : 0), () => mk(artRock(big), 11, 15)), ry = n.ty * TILE + TILE - 2; drawSpr(g, r, x, ry, !!n.flip); this.sunOn(r, x, ry, !!n.flip); }
       else { g.fillStyle = '#8f949f'; g.fillRect(n.cx - 6, n.cy + 6, 4, 3); g.fillRect(n.cx + 3, n.cy + 8, 3, 2); }
     }
   },
@@ -4968,7 +4969,7 @@ const R = {
     const view = p.view || 'side', cart = () => this.drawCart(x + (view === 'side' ? (p.dir < 0 ? -26 : 26) : 0), y + (view === 'up' ? -22 : view === 'down' ? 16 : 0), p.dir < 0 ? -1 : 1, p.carry.amount > 0 ? p.carry.type : null, p.movingT > 0 ? p.walkT : 0, view);
     if (p.cart && view === 'up') cart();
     const hs = p.hurtT > 0 && !p.dead ? (() => { const el = 0.3 - p.hurtT; return el < 0.24 ? pigHitSprite(p.def.id, el < 0.08 ? 1 : 0, el < 0.04 ? 1 : 0) : null; })() : null;   // levando golpe: susto e depois gemido
-    drawSpr(g, hs || pigSprite(p.def.id, f), x, y, p.dir < 0);
+    const corpo = hs || pigSprite(p.def.id, f); drawSpr(g, corpo, x, y, p.dir < 0); this.sunOn(corpo, x, y, p.dir < 0);
     if (p.cart && view !== 'up') cart();
     if (p.carry.amount > 0 && p.carry.type && !p.cart) {   // com carrinho de mão a carga vai na caçamba, não na cabeça
       g.save(); g.translate(0, f.load);
@@ -4988,7 +4989,7 @@ const R = {
     const sc = S ? ART : ART * (w.def.scale || 1);   // o Alfa em PNG já é maior na própria arte
     const spr = dead => S ? wolfSheetSprite(look, dead ? 0 : wolfFrame(w, S), dead ? 0 : f.flash) : wolfSprite(look, dead ? { leg: 0, atk: 0, flash: 0 } : f);
     if (w.dead) { g.save(); g.translate(w.x, w.y + 8); g.scale(1, -1); drawSpr(g, spr(true), 0, 10, w.dir < 0, sc); g.restore(); }
-    else drawSpr(g, spr(false), w.x, w.y + 10, w.dir < 0, sc);
+    else { const corpo = spr(false); drawSpr(g, corpo, w.x, w.y + 10, w.dir < 0, sc); this.sunOn(corpo, w.x, w.y + 10, w.dir < 0, sc); }
     g.globalAlpha = 1;
   },
   bar(x, y, w, frac, col) {
@@ -5027,6 +5028,25 @@ const R = {
       img.data[i * 4 + 3] = 215 * (1 - clamp(luz * 1.6 + 0.2, 0, 1));
     }
     q.putImageData(img, 0, 0); cache.set(key, c); return c;
+  },
+  // sol no normal map (árvores, pedras, porquinhos e lobos; construções ficam de fora, o volume gerado as deixaria almofadadas).
+  // Desenhar logo depois do sprite: pixel virado para o sol ganha luz quente, o virado para o outro lado, sombra fria; o plano fica igual.
+  sunOn(s, x, y, flip = false, scale = ART) {
+    const sol = this.sun(); if (sol.alpha <= 0.01) return;
+    const N = this.normalMap(s); if (!N) return;
+    const q = Math.round(sol.c * (flip ? -1 : 1) * 5), cache = s.solar || (s.solar = new Map());
+    let c = cache.get(q);
+    if (!c) {
+      c = document.createElement('canvas'); c.width = s.cv.width; c.height = s.cv.height;
+      const g = c.getContext('2d'), img = g.createImageData(c.width, c.height), lx = q / 5, ly = 0.8, lz = 0.6, m = Math.hypot(lx, ly, lz);
+      for (let i = 0; i < N.dentro.length; i++) if (N.dentro[i]) {
+        const v = (N.n[i * 3] * lx + N.n[i * 3 + 1] * ly + N.n[i * 3 + 2] * lz - lz) / m;   // diferença para um pixel plano
+        img.data.set(v > 0 ? [254, 246, 147, 110 * Math.min(1, v * 1.5)] : [20, 28, 70, 130 * Math.min(1, -v * 1.3)], i * 4);
+      }
+      g.putImageData(img, 0, 0); cache.set(q, c);
+    }
+    const g = this.g; g.save(); g.globalAlpha *= sol.alpha / 0.27; g.translate(Math.round(x), Math.round(y)); if (flip) g.scale(-1, 1);
+    g.drawImage(c, -s.ax * scale, -s.ay * scale, c.width * scale, c.height * scale); g.restore();
   },
   // Sombra de uma chama aberta, em coordenadas do mundo (meia resolução, borda em pixel art). A luz sai do pé da chama (bx, by):
   // cada obstáculo apaga o que está atrás dele; o lado virado para a chama continua aceso.
