@@ -23,6 +23,7 @@ Feito só com HTML5, CSS3, JavaScript puro e Canvas 2D, sem bibliotecas nem buil
 - **Comida:** a cada amanhecer cada porquinho come 1 comida (3 no total). Faltando comida, eles acordam fracos.
 - **Os lobos atacam 1 noite a cada 2 dias** (noites dos dias 2, 4, 6…; a 11ª onda vem no dia 22) e as ondas crescem a cada ataque. Nas noites sem ataque todos vão dormir e a noite passa rápido. Eles chegam pelas **4 trilhas** (oeste, leste, norte e sul).
 - **Névoa:** à noite a floresta fica coberta de névoa. Os lobos só aparecem quando entram na **luz de uma torre** (o alcance inteiro dela), e a torre só atira no que enxerga.
+- **Fogo da noite:** um porquinho acende a fogueira às 17:30 e a apaga com água às 6:15. Fogueira, tochas e casas tiram a névoa, mostram os lobos que entram na luz e fazem sombra. A noite só passa rápido depois que todos os porquinhos estão dormindo.
 - **Caminhos:** no menu Construções, arraste para desenhar caminhos de terra (grátis). Os porquinhos andam 20% mais rápido neles e preferem passar por ali; melhore para madeira (+35%) e pedra (+50%).
 - **Construir direto no nível alcançado:** depois de melhorar uma torre, cerca, portão, armazém ou caminho até madeira (ou pedra), o card no menu Construções ganha botões para construir esse nível direto (custa a obra + as melhorias).
 - **Prioridade de obra:** selecione uma construção (obra, melhoria ou estrago) e clique em **☆ Prioridade**: os porquinhos com Construção/Reparação fazem essa antes das outras (ex.: reerguer a torre antes do poço). Aparece uma ★ no mapa.

@@ -33,7 +33,6 @@ const CHANGELOG = [
     'De dia o sol ilumina árvores e pedras pelo lado em que ele está',
     'As casas iluminam bem mais do lado de fora, e os lobos somem e aparecem aos poucos na névoa',
     'Ao amanhecer a luz do sol entra pela esquerda e avança pelo mapa',
-    'Robô (modo DEV): a muralha agora passa encostada nas torres',
     'À noite a fogueira, as tochas e as casas fazem sombra a partir de um mapa de alturas',
     'Um porquinho acende a fogueira ao anoitecer e a apaga com um balde ao amanhecer',
     'A névoa agora entra por um lado do mapa e vai se espalhando',
