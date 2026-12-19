@@ -27,6 +27,7 @@ const GAME_VERSION = 'DEMO v1.57 · 19/12/2026';
 const CHANGELOG = [
   { v: 'v1.57', d: '19/12/2026', items: [
     'Os lagos agora cintilam e refletem o que está na margem',
+    'À noite a luz de fogo é âmbar e tremula, diferente da luz do dia',
   ] },
   { v: 'v1.56', d: '19/12/2026', items: [
     'Visual: a pixel art do jogo agora usa uma paleta única de 46 cores, a mesma dos porquinhos',
@@ -4996,8 +4997,10 @@ const R = {
     lg.fillStyle = `rgba(8,12,40,${d})`; lg.fillRect(0, 0, L.width, L.height);
     lg.globalCompositeOperation = 'destination-out';
     const lights = this.lights();
+    // tremular do fogo: f = quanto a luz oscila (1 = chama aberta, menor = lampião ou janela)
+    const pisca = l => 1 + (l.warm ? l.f || 0.4 : 0.2) * (0.07 * Math.sin(this.t * 11 + l.x) + 0.05 * Math.sin(this.t * 23 + l.y));
     for (const l of lights) {
-      const s = this.w2s(l.x, l.y), sx = s.x * this.dpr, sy = s.y * this.dpr, r = l.r * z * (1 + Math.sin(this.t * 9 + l.x) * 0.04);
+      const s = this.w2s(l.x, l.y), sx = s.x * this.dpr, sy = s.y * this.dpr, r = l.r * z * pisca(l);
       if (sx < -r || sy < -r || sx > L.width + r || sy > L.height + r) continue;
       const gr = lg.createRadialGradient(sx, sy, 0, sx, sy, r); gr.addColorStop(0, `rgba(0,0,0,${l.a})`); gr.addColorStop(0.55, `rgba(0,0,0,${l.a * 0.55})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
       lg.fillStyle = gr; lg.fillRect(sx - r, sy - r, r * 2, r * 2);
@@ -5022,11 +5025,23 @@ const R = {
       lg.globalCompositeOperation = 'source-over'; lg.drawImage(F, 0, 0);
     }
     const g = this.g; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(L, 0, 0);
-    g.globalCompositeOperation = 'lighter';
+    // luz de fogo: âmbar, diferente da luz do dia. Primeiro tinge (numa camada só, para luzes juntas não saturarem), depois o miolo brilha
+    const W = this.warmLayer || (this.warmLayer = document.createElement('canvas')), wg = W.getContext('2d');
+    if (W.width !== L.width || W.height !== L.height) { W.width = L.width; W.height = L.height; }
+    wg.clearRect(0, 0, W.width, W.height);
+    const k = Math.min(1, d / 0.62), brilhos = [];
     for (const l of lights) {
       if (!l.warm) continue;
-      const s = this.w2s(l.x, l.y), sx = s.x * this.dpr, sy = s.y * this.dpr, r = l.r * z * 0.6;
-      const gr = g.createRadialGradient(sx, sy, 0, sx, sy, r); gr.addColorStop(0, `rgba(255,150,60,${0.22 * d / 0.62})`); gr.addColorStop(1, 'rgba(255,150,60,0)');
+      const s = this.w2s(l.x, l.y), sx = s.x * this.dpr, sy = s.y * this.dpr, p = pisca(l), r = l.r * z * p;
+      if (sx < -r || sy < -r || sx > L.width + r || sy > L.height + r) continue;
+      const gr = wg.createRadialGradient(sx, sy, 0, sx, sy, r); gr.addColorStop(0, 'rgba(255,184,92,.9)'); gr.addColorStop(0.55, 'rgba(255,128,48,.6)'); gr.addColorStop(1, 'rgba(200,70,40,0)');
+      wg.fillStyle = gr; wg.fillRect(sx - r, sy - r, r * 2, r * 2);
+      brilhos.push([sx, sy, r * 0.62, 0.48 * k * p * p]);
+    }
+    g.globalCompositeOperation = 'multiply'; g.globalAlpha = k; g.drawImage(W, 0, 0); g.globalAlpha = 1;
+    g.globalCompositeOperation = 'lighter';
+    for (const [sx, sy, r, a] of brilhos) {
+      const gr = g.createRadialGradient(sx, sy, 0, sx, sy, r); gr.addColorStop(0, `rgba(255,160,50,${a})`); gr.addColorStop(1, 'rgba(255,120,30,0)');
       g.fillStyle = gr; g.fillRect(sx - r, sy - r, r * 2, r * 2);
     }
     if (G.camp && G.camp.lv === 2 && d > 0.15) {
@@ -5039,14 +5054,14 @@ const R = {
   },
   lights() {
     const out = [];
-    for (const t of G.torches) if (!(t.house && t.house.ruined)) out.push({ x: t.x, y: t.y - 32, r: 125, a: 0.95, warm: true });
+    for (const t of G.torches) if (!(t.house && t.house.ruined)) out.push({ x: t.x, y: t.y - 32, r: 125, a: 0.95, warm: true, f: 1 });
     for (const b of G.buildings) {
       if (b.type === 'tower' && b.complete) out.push({ x: b.cx, y: b.cy, r: towerLightR(b) * 1.15, a: 0.9, warm: true, tower: true });
       if (b.type === 'house' && b.complete && !b.ruined) out.push({ x: b.cx, y: b.bottom - 30, r: b.occupants.length ? 85 : 60, a: 0.75, warm: true });
     }
     if (G.camp) {
       const T = campTier();
-      out.push({ x: G.camp.cx, y: G.camp.cy - 4, r: T.light, a: 0.95, warm: true, camp: true, fog: T.fog, k: T.k });
+      out.push({ x: G.camp.cx, y: G.camp.cy - 4, r: T.light, a: 0.95, warm: true, camp: true, fog: T.fog, k: T.k, f: G.camp.lv ? 0.4 : 1 });
       if (T.glow) out.push({ x: G.camp.cx, y: G.camp.bottom - T.glow, r: 70, a: 0.9, warm: true });   // a própria lâmpada
     }
     for (const p of G.projectiles) out.push({ x: p.x, y: p.y, r: 30, a: 0.7 });
