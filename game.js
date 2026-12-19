@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'DEMO v1.54 · 19/12/2026';
+const GAME_VERSION = 'DEMO v1.55 · 19/12/2026';
 const CHANGELOG = [
+  { v: 'v1.55', d: '19/12/2026', items: [
+    'Corrigido: ao carregar um jogo salvo enquanto um porquinho puxava o carrinho, o jogo dava erro a cada quadro',
+  ] },
   { v: 'v1.54', d: '19/12/2026', items: [
     'Momento épico quando o Lobo Alfa aparece na tela: câmera aproxima, o tempo fica lento, faixas de cinema, título e rugido próprio',
   ] },
@@ -2137,6 +2140,7 @@ const SFX = {
   // carro de mao rolando (video de referencia: ruido claro 1-8 kHz, centroide ~2,3 kHz, pulsando ~1 Hz com rangidos de madeira em 300-900 Hz): ruido em laco -> passa-faixa -> AM 1,1 Hz + 1 rangido triangular ~560 Hz com vibrato; liga enquanto o porquinho empurra o carro andando
   cartHum(o, on, wx, wy) {
     const c = this.ctx; if (!c) return;
+    if (o.ch && !o.ch.g) o.ch = null;   // v1.55: save carregado trazia um `ch` sem o no de audio (quebrava o porquinho com carrinho)
     const v = on && this.on && c.state === 'running' ? clamp(1.15 - dist(wx, wy, Cam.x, Cam.y) * Cam.z / 900, 0, 1) : 0;
     if (!o.ch && this.AB) {
       if (v <= 0.02) return;
@@ -6031,7 +6035,7 @@ const Save = {
       buildings: G.buildings.map(b => ({ ...this.pick(b, ['bt', 'occupants', 'owner', 'reservedBy']), posts: b.type === 'tower' ? b.posts.map(s => ({ crossbow: s.crossbow, weapon: s.weapon, wlv: s.wlv })) : undefined })),
       pigs: G.pigs.map(p => {
         const inside = p.inHouse || p.onTower;   // quem está dentro de casa ou na torre volta ao lado dela
-        return { ...this.pick(p, ['def', 'job', 'path', 'goal', 'home', 'inHouse', 'onTower', 'slot', 'cart', 'forcedTower']), defId: p.def.id, homeId: p.home ? p.home.id : 0, state: p.dead ? p.state : 'IDLE',
+        return { ...this.pick(p, ['def', 'job', 'path', 'goal', 'home', 'inHouse', 'onTower', 'slot', 'cart', 'forcedTower', 'ch']), defId: p.def.id, homeId: p.home ? p.home.id : 0, state: p.dead ? p.state : 'IDLE',
           x: inside ? inside.cx : p.x, y: inside ? inside.bottom + 8 : p.y };
       }),
       nodes: G.nodes.map(n => this.pick(n, ['reservedBy'])),
