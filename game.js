@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'DEMO v1.53 · 18/12/2026';
+const GAME_VERSION = 'DEMO v1.54 · 19/12/2026';
 const CHANGELOG = [
+  { v: 'v1.54', d: '19/12/2026', items: [
+    'Momento épico quando o Lobo Alfa aparece na tela: câmera aproxima, o tempo fica lento, faixas de cinema, título e rugido próprio',
+  ] },
   { v: 'v1.53', d: '18/12/2026', items: [
     'Três dificuldades: Fácil (ataque a cada 2 noites), Normal (toda noite, lobos crescendo em linha reta) e Difícil (toda noite, crescimento exponencial)',
     'Agora a primeira noite já tem um lobo, em todas as dificuldades',
@@ -2221,6 +2224,7 @@ const SFX = {
       case 'coin': this.tone(660, 0.06, 'square', 0.06 * v, 990); break;
       case 'click': this.tone(880, 0.03, 'square', 0.04); break;
       case 'bad': this.tone(220, 0.15, 'square', 0.07, 160); break;
+      case 'alphaentry': this.tone(55, 0.9, 'sine', 0.34, 28); this.tone(72, 1.5, 'sawtooth', 0.16, 36); this.tone(108, 1.2, 'square', 0.08, 54, 0.06); this.tone(233, 0.9, 'sawtooth', 0.06, 165, 0.3); this.tone(220, 0.9, 'sawtooth', 0.06, 156, 0.3); this.noise(0.9, 0.22, 500, 'lowpass'); break;   // v1.54: rugido grave do Alfa (momento clipavel)
       case 'bird': this.render(0.12 * v, 0, null, this.birdTrill()); break;   // trinado de pulsos descendentes (medido de video de referencia)
       case 'frog': { const n = 2 + Math.floor(Math.random() * 2), r = 0.92 + Math.random() * 0.2; for (let i = 0; i < n; i++) this.render(0.28 * v, i * 0.53 / r, r, this.frogCroak()); break; }   // 2-3 coaxos de ~0,12 s a cada 0,53 s
       case 'splash': this.splash(v); break;
@@ -4038,7 +4042,7 @@ const Waves = {
       const s = this.queue.shift(), e = World.entrances[s.from];
       const vert = s.from === 'N' || s.from === 'S';
       G.wolves.push(new Wolf(s.type, tc(e.x) + rnd(-8, 8) + (vert ? 16 : 0), tc(e.y) + rnd(-8, 8) + (vert ? 0 : 16), this.mult));
-      if (ENEMY_TYPES[s.type].boss) { UI.toast(`O ${ENEMY_TYPES[s.type].name.toUpperCase()} chegou pelo ${{ W: 'oeste', E: 'leste', N: 'norte', S: 'sul' }[s.from]}! Maior, mais forte e de armadura.`, 'bad'); SFX.play('bad'); Juice.shake(0.5); }
+      if (ENEMY_TYPES[s.type].boss) { UI.toast(`O ${ENEMY_TYPES[s.type].name.toUpperCase()} chegou pelo ${{ W: 'oeste', E: 'leste', N: 'norte', S: 'sul' }[s.from]}! Maior, mais forte e de armadura.`, 'bad'); }
     }
     if (!this.queue.length && this.alive() === 0) { this.active = false; Clock.holdT = 0; Game.onWaveCleared(this.num); }
   },
@@ -4447,6 +4451,34 @@ const Cam = {
     this.x = clamp(this.x, hw, WORLD_W - hw); this.y = clamp(this.y, hh, WORLD_H - hh);
   },
   zoomAt(sx, sy, f) { const a = R.s2w(sx, sy); this.z = clamp(this.z * f, this.minZ(), 2.8); const b = R.s2w(sx, sy); this.x += a.x - b.x; this.y += a.y - b.y; this.clampPos(); },
+};
+// v1.54: MOMENTO CLIPAVEL — quando o Lobo Alfa entra na tela pela 1a vez em cada onda: camera vai ate ele e aproxima, o tempo
+// fica lento, faixas de cinema + vinheta vermelha + titulo "LOBO ALFA", rugido proprio e tremor (respeita a opcao de tremor).
+// Dura ~3 s reais. Nao roda no tutorial nem com menu aberto; no maximo uma vez por onda.
+const Clip = {
+  t: -1, w: null, from: null, wave: -1, DUR: 3.2,
+  get on() { return this.t >= 0; },
+  scale() { if (!this.on) return 1; const t = this.t; return t < 0.25 ? 1 - 0.8 * (t / 0.25) : t < 1.9 ? 0.2 : Math.min(1, 0.2 + 0.8 * ((t - 1.9) / 1.0)); },
+  seen(w) { const p = R.w2s(w.x, w.y); return p.x > 40 && p.x < R.W - 40 && p.y > 60 && p.y < R.H - 60; },
+  begin(w) {
+    this.t = 0; this.w = w; this.wave = Waves.num; this.from = { x: Cam.x, y: Cam.y, z: Cam.z };
+    SFX.play('alphaentry'); Juice.shake(0.8);
+    const el = document.getElementById('clip-moment'); if (el) { el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
+  },
+  update(rdt) {
+    if (!this.on) {
+      if (!Waves.active || this.wave === Waves.num || Tut.frozen || Tut.key) return;
+      const w = G.wolves.find(x => x.type === 'alpha' && !x.dead && !x.flee && this.seen(x));
+      if (w) this.begin(w);
+      return;
+    }
+    this.t += rdt; const t = this.t, e = k => k * k * (3 - 2 * k);
+    const zin = Math.min(2.4, this.from.z * 1.4), k1 = e(Math.min(1, t / 0.9)), k2 = t > 2.0 ? e(Math.min(1, (t - 2.0) / 1.1)) : 0;
+    const w = this.w && !this.w.dead ? this.w : null, tx = w ? w.x : Cam.x, ty = w ? w.y - 14 : Cam.y;
+    const mx = this.from.x + (tx - this.from.x) * k1, my = this.from.y + (ty - this.from.y) * k1, mz = this.from.z + (zin - this.from.z) * k1;
+    Cam.x = mx + (this.from.x - mx) * k2; Cam.y = my + (this.from.y - my) * k2; Cam.z = mz + (this.from.z - mz) * k2; Cam.clampPos();
+    if (t >= this.DUR) { this.t = -1; this.w = null; const el = document.getElementById('clip-moment'); if (el) el.classList.remove('on'); }
+  },
 };
 const Input = {
   keys: {}, mouse: { x: 0, y: 0, wx: 0, wy: 0, pan: false, lx: 0, ly: 0 },
@@ -6355,10 +6387,11 @@ function boot() {
   let last = performance.now();
   function frame(now) {
     const rdt = Math.min(0.1, (now - last) / 1000); last = now;
-    Input.updateCamera(rdt);
+    const ts = Clip.scale();
+    Input.updateCamera(Clip.on ? 0 : rdt);
     Juice.tick(rdt);
     if (Juice.stop > 0) Juice.stop = Math.max(0, Juice.stop - rdt);   // hitstop: o jogo congela por um instante (a tela e o tremor seguem)
-    else if (G.running && !G.paused && !G.over && !UI.screen && !Tut.frozen) { for (let i = 0; i < G.speed; i++) Game.update(Math.min(rdt, 0.05)); Save.tick(rdt); }
+    else if (G.running && !G.paused && !G.over && !UI.screen && !Tut.frozen) { for (let i = 0; i < G.speed; i++) Game.update(Math.min(rdt * ts, 0.05)); Save.tick(rdt); Clip.update(rdt); }
     R.draw(rdt); UI.tick(rdt); Tut.tick();
     if (UI.screen === 'start') Menu.draw(rdt);
     requestAnimationFrame(frame);

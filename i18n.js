@@ -672,7 +672,9 @@ const I18N = {
     "Difícil": "Hard",
     "Ataque a cada 2 noites, começando na primeira. Ondas moderadas.": "An attack every 2 nights, starting on the first. Moderate waves.",
     "Ataque toda noite. Cada onda traz mais lobos, de forma constante (progressão linear).": "An attack every night. Each wave brings more wolves at a steady pace (linear growth).",
-    "Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).": "An attack every night. Each wave brings far more wolves than the last (exponential growth)."
+    "Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).": "An attack every night. Each wave brings far more wolves than the last (exponential growth).",
+    "A matilha tem um líder": "The pack has a leader",
+    "LOBO ALFA": "ALPHA WOLF"
   },
   es: {
     "! Maior, mais forte e de armadura.": "¡Más grande, más fuerte y con armadura!",
@@ -1344,7 +1346,9 @@ const I18N = {
     "Difícil": "Difícil",
     "Ataque a cada 2 noites, começando na primeira. Ondas moderadas.": "Un ataque cada 2 noches, empezando por la primera. Oleadas moderadas.",
     "Ataque toda noite. Cada onda traz mais lobos, de forma constante (progressão linear).": "Ataque todas las noches. Cada oleada trae más lobos a ritmo constante (progresión lineal).",
-    "Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).": "Ataque todas las noches. Cada oleada trae muchos más lobos que la anterior (progresión exponencial)."
+    "Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).": "Ataque todas las noches. Cada oleada trae muchos más lobos que la anterior (progresión exponencial).",
+    "A matilha tem um líder": "La manada tiene un líder",
+    "LOBO ALFA": "LOBO ALFA"
   },
   de: {
     "! Maior, mais forte e de armadura.": "! Größer, stärker und gepanzert.",
@@ -2016,7 +2020,9 @@ const I18N = {
     "Difícil": "Schwer",
     "Ataque a cada 2 noites, começando na primeira. Ondas moderadas.": "Alle 2 Nächte ein Angriff, beginnend mit der ersten. Moderate Wellen.",
     "Ataque toda noite. Cada onda traz mais lobos, de forma constante (progressão linear).": "Jede Nacht ein Angriff. Jede Welle bringt gleichmäßig mehr Wölfe (lineares Wachstum).",
-    "Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).": "Jede Nacht ein Angriff. Jede Welle bringt viel mehr Wölfe als die vorige (exponentielles Wachstum)."
+    "Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).": "Jede Nacht ein Angriff. Jede Welle bringt viel mehr Wölfe als die vorige (exponentielles Wachstum).",
+    "A matilha tem um líder": "Das Rudel hat einen Anführer",
+    "LOBO ALFA": "ALPHA-WOLF"
   },
   zh: {
     "! Maior, mais forte e de armadura.": "！更大、更强，还穿着盔甲。",
@@ -2688,7 +2694,9 @@ const I18N = {
     "Difícil": "困难",
     "Ataque a cada 2 noites, começando na primeira. Ondas moderadas.": "每两晚一次进攻，从第一晚开始。波次适中。",
     "Ataque toda noite. Cada onda traz mais lobos, de forma constante (progressão linear).": "每晚进攻。每波狼的数量稳定增加（线性增长）。",
-    "Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).": "每晚进攻。每波狼的数量远超上一波（指数增长）。"
+    "Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).": "每晚进攻。每波狼的数量远超上一波（指数增长）。",
+    "A matilha tem um líder": "狼群有首领",
+    "LOBO ALFA": "头狼"
   },
   ja: {
     "! Maior, mais forte e de armadura.": "！より大きく、より強く、鎧をまとっている。",
@@ -3360,7 +3368,9 @@ const I18N = {
     "Difícil": "むずかしい",
     "Ataque a cada 2 noites, começando na primeira. Ondas moderadas.": "最初の夜から2晩に1回襲撃。ウェーブは控えめ。",
     "Ataque toda noite. Cada onda traz mais lobos, de forma constante (progressão linear).": "毎晩襲撃。ウェーブごとにオオカミが一定の割合で増える（線形）。",
-    "Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).": "毎晩襲撃。ウェーブごとにオオカミが前の何倍にも増える（指数的）。"
+    "Ataque toda noite. Cada onda traz muito mais lobos que a anterior (progressão exponencial).": "毎晩襲撃。ウェーブごとにオオカミが前の何倍にも増える（指数的）。",
+    "A matilha tem um líder": "群れにはリーダーがいる",
+    "LOBO ALFA": "アルファウルフ"
   }
 };
 

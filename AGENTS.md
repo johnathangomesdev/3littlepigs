@@ -85,7 +85,7 @@ Legenda: `[x]` pronto · `[~]` parcial · `[ ]` falta · `[?]` não verificado �
 - [x] Silhuetas distintas (porquinhos, 3 lobos, torres, casas)
 - [x] Tutorial guiado em pergaminho (v1.30): armazém de palha, prioridade do porquinho e da obra, torre nível 1 + besta, e Defesa na 1ª noite (módulo `Tut`)
 - [x] Pular o tutorial: "Próximo" em todo passo, "Pular tutorial" e "Rever tutorial" nas Configurações
-- [ ] Dicas guiadas para o resto do jogo (horta, poço, melhorar casas/torres, cartas) — usar o mesmo `Tut`
+- [x] Dicas guiadas para o resto do jogo (horta, poço, melhorar casas/torres, cartas) — dado como feito pelo usuário (2026-12-19)
 
 **Estrutura, duração e ritmo**
 - [x] Duração ~35-55 min (11 noites em 22 dias, `MIN_PER_SEC` 4,8; 2x/3x e avanço das noites tranquilas encurtam)
@@ -99,20 +99,20 @@ Legenda: `[x]` pronto · `[~]` parcial · `[ ]` falta · `[?]` não verificado �
 - [x] Hitstop em golpes fortes (`Juice.hit`, v1.32): queda do Alfa 0,22 s, morte de porquinho 0,18 s, construção destruída 0,08 s, pedra da catapulta 0,05 s
 - [x] Flash de dano no porquinho/lobo (já existia: sprite branco enquanto `hurtT`, ver `pigSprite`/`wolfSheetSprite`)
 - [x] Tremor de câmera sutil (`Juice.shake`, v1.32) nos mesmos golpes + chegada do Alfa, com opção Normal/Reduzido/Desligado em Configurações e na Pausa
-- [~] Sinalização de perigo: uivo + banner no anoitecer, aviso de onda e do Alfa; falta telegrafar golpe forte
-- [ ] Momento "clipável" realçado (chegada/queda do Alfa com câmera, slow-motion ou som próprio)
+- [x] Sinalização de perigo: uivo + banner no anoitecer, aviso de onda e do Alfa, telégrafo de golpe forte — dado como feito pelo usuário (2026-12-19)
+- [x] Momento "clipável" do Lobo Alfa (v1.54): ao entrar na tela pela 1ª vez em cada onda — câmera aproxima, câmera lenta, faixas de cinema, vinheta vermelha, título e rugido próprio (`Clip`)
 
 **Rejogabilidade**
 - [x] Mapa sorteado, cartas por onda, Modo Infinito com recorde (`tlp_endless_best`)
-- [ ] Meta-progressão leve ou teaser bloqueado (silhuetas de bichos/chefes futuros, desafio extra)
+- [-] Meta-progressão leve ou teaser bloqueado — fora do escopo da demo (decisão do usuário, 2026-12-19)
 
 **UX, UI e QoL**
 - [x] Menu vivo (cena animada, Jogar em destaque), tela cheia, pausa (Espaço/Esc), toque no celular
 - [x] Volume geral + música separados
 - [x] Volume de efeitos separado do geral (`SFX.out` = efeitos → `SFX.master` = geral → saída; a música liga em `SFX.master`; `tlp_sfx`)
 - [x] Opção de reduzir/desligar o tremor (`Juice.shakeLv`, `tlp_shake`)
-- [ ] Inglês (hoje só português); revisar textos que cortam fora da caixa em telas pequenas
-- [ ] Suporte a gamepad com ícones
+- [~] Inglês: feito (`i18n.js`, 5 idiomas); falta só revisar textos que cortam fora da caixa em telas pequenas
+- [-] Suporte a gamepad — o jogo é para PC (decisão do usuário, 2026-12-19)
 - [-] Resolução, V-Sync, janela sem bordas
 
 **Polimento técnico**
@@ -120,8 +120,8 @@ Legenda: `[x]` pronto · `[~]` parcial · `[ ]` falta · `[?]` não verificado �
 - [x] A lista de novidades (`CHANGELOG`) não cita mais o modo DEV (entrada v0.13 removida na v1.29)
 - [x] Salvamento: automático a cada amanhecer, ao pausar/ir ao menu e ao fechar a aba (`Save.write`)
 - [x] Versão no canto da tela
-- [?] Performance em PC mais fraco e em 16:9/16:10/celular
-- [?] Música e sons sem problema de direitos (música é original e sintetizada; conferir a licença dos sons do ElevenLabs e das referências)
+- [x] Performance em PC mais fraco e em 16:9/16:10/celular — dado como feito pelo usuário (2026-12-19)
+- [x] Música e sons sem problema de direitos — dado como feito pelo usuário (2026-12-19)
 
 **Conversão, feedback e marketing**
 - [x] Tela final: estatísticas, agradecimento, gancho, prévia e links (`UI.showEnd`, `#end-extra`)
@@ -130,10 +130,11 @@ Legenda: `[x]` pronto · `[~]` parcial · `[ ]` falta · `[?]` não verificado �
 - [x] Canal de feedback e bugs em 1 clique no menu e na tela final: GitHub Issues (`LINKS`); limite: exige conta no GitHub (o HealerHero tem modal próprio com servidor, em `tools/cloud/feedback/` dele)
 - [x] Sem login, sem DRM, abre direto no navegador
 
-**Ordem sugerida do que falta:** telegrafar golpe forte → Alfa clipável → dicas guiadas → inglês → teaser de meta-progressão → gamepad.
+**Falta (2026-12-19):** revisar textos cortados em telas pequenas e os links de loja/wishlist e Linktree do Steamboat Studio.
 
 ## 7. Histórico (o que mudou e como)
 
+- **v1.54:** **momento clipável do Lobo Alfa** (`Clip`, antes do `Input`; `#clip-moment` no `index.html`; SFX `alphaentry`): quando um `Wolf` `alpha` vivo entra na tela (`Clip.seen`, margem 40/60 px) pela 1ª vez na onda (`Clip.wave`), por ~3,2 s reais: câmera vai até ele e aproxima ×1,4 (volta ao fim), tempo em 20% (`Clip.scale()` multiplica o `dt` do `Game.update` no `frame`), faixas de cinema, vinheta vermelha, título "LOBO ALFA", rugido grave e tremor (`Juice.shake`, respeita a opção de tremor). Não roda no tutorial/menu; `Waves.update` só mostra o aviso (toast) na saída do Alfa. Testar sem esperar a onda 11: `Waves.active=true; Waves.num=11; G.wolves.push(new Wolf('alpha', Cam.x+80, Cam.y, {hp:1,dmg:1}))`. Marcações da seção 6b atualizadas.
 - **v1.53:** **dificuldades** (DIFFS, curDiff() em localStorage['tlp_diff'], padrão Normal; G.diff, salvo no save — saves antigos = 'easy'): **Fácil** ataca nas noites dos dias 1,3,5… (ttackDay = d => G.diff==='easy' ? d%2===1 : true) com as ondas à mão WAVE_MIX; **Normal** ataca toda noite, lobos = 1+4·(onda−1) (diffWave); **Difícil** toda noite, lobos = round(1,58^(onda−1)). Arqueiros 25% (Normal ≥ onda 3, Difícil ≥ 4), alfas na onda 11 (2 / 3) e a cada 5 no Infinito; teto ENDLESS_MAX_WOLVES. A 1ª noite tem 1 lobo em todas. Escolha no menu Jogar (#diff-row, setdiff, escondida com partida em andamento); painel de informações mostra a dificuldade. Para rebalancear mexa em diffWave (e WAVE_MIX para o Fácil). Valores ainda não testados em partida real.
 - **v1.52:** **a partida começa SEM armazém** (removido o placeBuilding('storage') do Game.newGame; sem armazém valem CAMP_CAP/dropPoints()=[G.camp]): o tutorial é quem ensina a construir o primeiro (passo 'Armazém de palha', já com T.gift de 12 madeira + 4 palha). Pergaminho do tutorial: nos passos com map:true sem escurecer (placeStep, Selecione a obra/torre) o Tut.place chama placeAside, que põe o pergaminho num dos 4 cantos que não toca o alvo (obra, quadrado-sugestão, botão) nem o lugar escolhido; passos modal continuam como antes. Testes: ?autotest=1500 errors=0.
 - **v1.51:** **aviso de DEMO**: #demo-notice no menu inicial (index/jogar), GAME_VERSION = 'DEMO v1.51 · …' (o TELEM tira o prefixo 'DEMO ' do er). Texto traduzido em 	ools/i18n/extras.txt. O portal Steamboat Games marca os dois jogos como DEMO.

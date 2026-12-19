@@ -736,3 +736,20 @@ a.btn { text-decoration: none; display: inline-block; text-align: center; }
 .msign.dsign { width: 88px; height: 44px; font-size: 21px; }
 .msign.dsign.on { filter: brightness(1.25); outline: 3px solid #ffd966; outline-offset: -3px; border-radius: 6px; transform: translateY(2px); }
 #diff-hint { font: 400 17px/1.15 'Jersey 15', sans-serif; color: #fff6dc; text-align: center; background: rgba(36,21,12,.78); border: 2px solid #8a5a2b; border-radius: 8px; padding: 5px 8px; min-height: 2.4em; }
+
+/* v1.54 momento clipavel do Lobo Alfa */
+#clip-moment { position: fixed; inset: 0; z-index: 70; pointer-events: none; display: none; }
+#clip-moment.on { display: block; }
+#clip-moment .cm-bar { position: absolute; left: 0; right: 0; height: 13vh; background: #000; }
+#clip-moment .cm-bar.top { top: 0; animation: cmTop 3.2s ease-in-out forwards; }
+#clip-moment .cm-bar.bot { bottom: 0; animation: cmBot 3.2s ease-in-out forwards; }
+#clip-moment .cm-vig { position: absolute; inset: 0; box-shadow: inset 0 0 14vw 4vw rgba(170, 10, 10, .75); animation: cmVig 3.2s ease-in-out forwards; }
+#clip-moment .cm-title { position: absolute; left: 0; right: 0; bottom: 17vh; text-align: center; font-family: 'Jersey 15', sans-serif; text-shadow: 0 4px 0 #24150c, 0 0 24px rgba(255, 40, 20, .9); animation: cmTitle 3.2s ease-out forwards; }
+#clip-moment .cm-title small { display: block; font-size: clamp(18px, 3vw, 30px); color: #fff6dc; letter-spacing: 6px; text-transform: uppercase; }
+#clip-moment .cm-title b { display: block; font-weight: 400; font-size: clamp(54px, 11vw, 140px); line-height: .95; color: #ff4a2e; -webkit-text-stroke: 3px #24150c; paint-order: stroke fill; letter-spacing: 4px; }
+@keyframes cmTop { 0% { transform: translateY(-100%); } 12%, 82% { transform: translateY(0); } 100% { transform: translateY(-100%); } }
+@keyframes cmBot { 0% { transform: translateY(100%); } 12%, 82% { transform: translateY(0); } 100% { transform: translateY(100%); } }
+@keyframes cmVig { 0% { opacity: 0; } 15% { opacity: 1; } 55% { opacity: .55; } 70% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cmTitle { 0% { opacity: 0; transform: scale(2.2); letter-spacing: 30px; } 14% { opacity: 1; transform: scale(1); letter-spacing: 4px; } 80% { opacity: 1; transform: scale(1.04); } 100% { opacity: 0; transform: scale(1.1); } }
+@media (prefers-reduced-motion: reduce) { #clip-moment .cm-title { animation-duration: 3.2s; } }
+#clip-moment .cm-title b { color: #ff4a2e !important; -webkit-text-stroke: 3px #24150c !important; } #clip-moment .cm-title small { color: #fff6dc !important; }
