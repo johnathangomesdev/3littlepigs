@@ -35,6 +35,7 @@ const CHANGELOG = [
     'Ao amanhecer a luz do sol entra pela esquerda e avança pelo mapa',
     'Robô (modo DEV): a muralha agora passa encostada nas torres',
     'À noite a fogueira, as tochas e as casas fazem sombra a partir de um mapa de alturas',
+    'Um porquinho acende a fogueira ao anoitecer e a apaga com um balde ao amanhecer',
   ] },
   { v: 'v1.56', d: '19/12/2026', items: [
     'Visual: a pixel art do jogo agora usa uma paleta única de 46 cores, a mesma dos porquinhos',
@@ -1669,7 +1670,7 @@ function artStorageSmall(dmg = 0) {
   return A;
 }
 // ---------- Acampamento: fogueira e pilhas de madeira/pedra ----------
-function artCampfire(fr, big) {
+function artCampfire(fr, big, apagada = false) {
   const A = new PixelArt(32, 36), cx = 16, cy = 25, base = 28, h = big ? 22 : 17, wob = [0, 1, -1][fr];
   A.ell(cx, cy, 13, 8.5, '#4a2217'); A.ell(cx, cy, 9, 5.5, '#2a1a14');                        // chão de cinza redondo
   const stones = [];
@@ -1685,8 +1686,10 @@ function artCampfire(fr, big) {
     if (t > 0.45) A.rect(Math.round(x - hw * 0.45), y, Math.max(1, Math.round(hw * 0.9)), 1, '#ffd23f');
     if (t > 0.7) A.rect(Math.round(x - hw * 0.2), y, Math.max(1, Math.round(hw * 0.4)), 1, '#fff6c0');
   } };
+  if (!apagada) {
   tongue(cx - 5, Math.round(h * 0.55) + wob, 3, -wob - 1); tongue(cx + 5, Math.round(h * 0.6) - wob, 3, wob + 1); tongue(cx, h, 5.5, wob * 1.5);
   A.p(cx + wob * 2 - 6, base - h + 4, '#ffb43f'); A.p(cx - wob * 2 + 6, base - h + 2, '#ffd23f'); A.p(cx + wob, base - h - 2, '#ff7a1a');   // fagulhas
+  }
   for (const s of stones) if (s[2] >= 0) stone(s);
   return A;
 }
@@ -2683,6 +2686,24 @@ function dropCrop(f, type, amount) {
   return out;
 }
 
+// ---------- fogueira: um porquinho acende ao anoitecer e apaga com água ao amanhecer ----------
+// Só a fogueira (nível 0); o lampião e o farol ficam sempre acesos. Se ninguém puder ir em 1 h de jogo, ela muda sozinha.
+const wantFire = () => { const h = Clock.min / 60; return h >= 17.5 || h < 6.25; };   // apaga 6h15: a linha do amanhecer já passou pelo acampamento
+const campLit = () => G.camp.lv > 0 || (G.camp.lit ?? wantFire());
+const FIRE_ACT = 2.6, FIRE_HIT = { on: 1.8, off: 0.8 };   // duração da cena e o instante em que o fogo muda (s)
+const CampFire = {
+  update() {
+    const c = G.camp; if (!c) return;
+    const want = wantFire(); c.lit ??= want;
+    if (c.lv > 0 || c.lit === want) { c.due = null; return; }
+    c.due ??= Clock.abs;
+    if (Clock.abs - c.due > 60) { c.lit = want; return; }
+    if (G.pigs.some(p => !p.dead && p.job && p.job.type === 'fire')) return;
+    const livre = G.pigs.filter(p => !p.dead && !p.onTower && !(p.stayT > 0) && p.hp >= p.maxHp * 0.35 && !(p.job && (p.job.type === 'flee' || p.job.type === 'order')));
+    const p = livre.sort((a, b) => dist(a.x, a.y, c.cx, c.cy) - dist(b.x, b.y, c.cx, c.cy))[0];
+    if (p) p.goFire(want);
+  },
+};
 class Pig {
   constructor(def, tx, ty) {
     this.id = NEXT_ID++; this.kind = 'pig'; this.def = def; this.name = def.name; this.home = null;   // casa vem quando for construída
@@ -2764,6 +2785,32 @@ class Pig {
     if (j.target && j.target.reservedBy === this) j.target.reservedBy = null;
     if (j.type === 'defend' && j.target && j.target.operator === this && this.slot !== j.target) j.target.operator = null;
   }
+  goFire(want) {
+    if (this.inHouse) this.leaveHouse();
+    this.abortJob();
+    const c = G.camp;
+    for (const [x, y] of [[c.tx - 1, c.ty + 1], [c.tx + c.w, c.ty + 1], [c.tx, c.ty + c.h], [c.tx + 1, c.ty - 1]]) {
+      if (World.inb(x, y) && pigCost(x, y) <= 1 && this.pathTo({ tx: x, ty: y })) { this.job = { type: 'fire', step: 'go', want, t: 0, fx: 0 }; return; }
+    }
+  }
+  jobFire(dt, j) {
+    const c = G.camp; if (c.lv > 0 || wantFire() !== j.want) return this.finishJob();
+    if (!this.walk(dt, j)) return;
+    this.state = 'BUILDING'; this.face(c.cx);
+    const antes = j.t; j.t += dt; j.fx += dt;
+    const fx = this.x + this.dir * 16, fy = this.y - 6, na = (k, v) => G.particles.push(Object.assign({ x: fx, y: fy, vx: 0, vy: 0, life: 0.5, max: 0.5, c: k, s: 2, g: 0 }, v));
+    if (j.want && j.t < FIRE_HIT.on && j.fx > 0.22) { j.fx = 0; for (let i = 0; i < 4; i++) na('#ffd23f', { x: fx + rnd(-3, 3), vx: this.dir * rnd(10, 50), vy: rnd(-60, -10), g: 160, life: 0.35, max: 0.35 }); }
+    if (antes < FIRE_HIT[j.want ? 'on' : 'off'] && j.t >= FIRE_HIT[j.want ? 'on' : 'off']) {
+      c.lit = j.want;
+      if (j.want) for (let i = 0; i < 24; i++) na(i % 2 ? '#ff7a1a' : '#ffd23f', { x: c.cx + rnd(-10, 10), y: c.cy - 6, vx: rnd(-40, 40), vy: rnd(-90, -30), g: 90, life: 0.7, max: 0.7, s: 3 });
+      else {
+        if (UI.screen !== 'start') SFX.play('splash', c.cx, c.cy);
+        for (let i = 0; i < 30; i++) na(i % 3 ? '#7fc4ff' : '#e8f6ff', { y: fy - 8, vx: this.dir * rnd(50, 130), vy: rnd(-90, -10), g: 260, life: 0.55, max: 0.55, s: 4 });
+        for (let i = 0; i < 12; i++) na('#d9dde2', { x: c.cx + rnd(-14, 14), y: c.cy - rnd(2, 14), vx: rnd(-8, 8), vy: rnd(-36, -16), life: rnd(1.4, 2.6), max: 2.6, s: 6, smoke: true });
+      }
+    }
+    if (j.t >= FIRE_ACT) this.finishJob();
+  }
   finishJob() { this.release(); this.job = null; this.path = []; this.thinkT = 0.05; }
   abortJob() { this.release(); this.job = null; this.path = []; this.thinkT = 0.15; }
   runJob(dt) {
@@ -2778,6 +2825,7 @@ class Pig {
       case 'deliver': return this.jobDeliver(dt, j);
       case 'home': return this.jobHome(dt, j);
       case 'camp': return this.jobCamp(dt, j);
+      case 'fire': return this.jobFire(dt, j);
       case 'idle': case 'order': return this.jobWander(dt, j);
       case 'flee': return this.jobFlee(dt, j);
     }
@@ -4260,6 +4308,7 @@ const Game = {
     for (const b of G.buildings) b.update(dt);
     for (const n of G.nodes) if (n.shake > 0) n.shake -= dt;
     for (const p of G.pigs) p.update(dt);
+    CampFire.update();
     for (const w of G.wolves) w.update(dt);
     Fauna.update(dt);
     // separação entre lobos (não se empilham)
@@ -5099,7 +5148,8 @@ const R = {
     const g = this.g, x = c.cx, y = c.cy + 6;
     g.fillStyle = 'rgba(60,40,20,.35)'; if (c.lv) g.fillRect(c.tx * TILE + 2, c.bottom - 4, c.w * TILE - 4, 7); else { g.beginPath(); g.ellipse(c.cx, c.cy + 3, 31, 20, 0, 0, 7); g.fill(); }
     const big = Clock.darkness() > 0.35 ? 1 : 0, fr = Math.floor(this.t * 8) % 3, lv = c.lv || 0;
-    if (lv === 0) drawSpr(g, sprite(`fire|${fr}|${big}`, () => mk(artCampfire(fr, big), 16, 25, '#23171a')), x, c.cy);
+    const acesa = campLit();
+    if (lv === 0) drawSpr(g, acesa ? sprite(`fire|${fr}|${big}`, () => mk(artCampfire(fr, big), 16, 25, '#23171a')) : sprite('fire|out', () => mk(artCampfire(0, 0, true), 16, 25, '#23171a')), x, c.cy);
     else if (lv === 1 && imgReady('lamp')) {                     // v0.76: torre-lampião do agent-sprite-forge, com o vidro tremeluzindo
       drawSpr(g, sprite('lamp', () => ({ cv: PROP_IMG.lamp, ax: PROP_IMG.lamp.naturalWidth / 2, ay: PROP_IMG.lamp.naturalHeight - 1 })), x, c.bottom);
       g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,190,80,${0.1 + 0.08 * fr})`; g.beginPath(); g.ellipse(x, c.bottom - CAMP_TIERS[1].glow, 13, 10, 0, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';
@@ -5108,7 +5158,7 @@ const R = {
       g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,220,120,${0.1 + 0.08 * fr})`; g.beginPath(); g.ellipse(x, c.bottom - CAMP_TIERS[2].glow, 14, 12, 0, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';
     }
     if (c.upg) this.bar(c.cx, c.bottom - (lv ? CAMP_TIERS[lv].top || CAMP_TIERS[lv].hit : 52), 54, c.upg.progress / c.upg.def.work, '#9aa3ad');
-    if (lv === 0 && chance(0.15)) G.particles.push({ x: x + rnd(-4, 4), y: c.cy - (big ? 34 : 24), vx: rnd(-6, 6), vy: -30, life: 0.8, max: 0.8, c: '#ffb43f', s: 2, g: -5 });
+    if (lv === 0 && acesa && chance(0.15)) G.particles.push({ x: x + rnd(-4, 4), y: c.cy - (big ? 34 : 24), vx: rnd(-6, 6), vy: -30, life: 0.8, max: 0.8, c: '#ffb43f', s: 2, g: -5 });
   },
   drawTorch(t) {
     const g = this.g; if (t.house && t.house.ruined) return;
@@ -5126,7 +5176,9 @@ const R = {
       }
     }
     const j = p.job, act = seq => { const s = pigStep(seq, p.animT); for (const k in s) if (k !== 'ms') f[k] = s[k]; };
-    if (!moving) {
+    if (!moving && j && j.type === 'fire') {   // acendendo (agacha e levanta) ou jogando o balde
+      if (j.step === 'work') { const q = pigStep(j.want ? PIG_SWING : PIG_WATER, p.animT); f.sq = q.sq || 0; f.ears = q.ears || 0; }
+    } else if (!moving) {
       if (p.state === 'BUILDING' || p.state === 'REPAIRING') { f.tool = 'hammer'; act(PIG_SWING); }
       else if (p.state === 'GATHERING' && j) {
         if (j.type === 'wood') { f.tool = 'axe'; act(PIG_SWING); } else if (j.type === 'stone') { f.tool = 'pick'; act(PIG_SWING); }
@@ -5140,6 +5192,18 @@ const R = {
     } else if (j && j.type === 'guard') { f.tool = 'club'; f.tp = 1; }
     return f;
   },
+  // na mão de quem vai cuidar da fogueira: o graveto em brasa (acender) ou o balde d'água (apagar)
+  drawFireTool(p, x, y) {
+    const g = this.g, j = p.job; if (!j || j.type !== 'fire') return;
+    const d = p.dir < 0 ? -1 : 1, b = (px, py, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x + (d > 0 ? px : -px - w)), Math.round(y + py), w, h); };
+    if (j.want) {
+      b(8, -14, 4, 4, '#7a4a22'); b(12, -12, 4, 4, '#7a4a22'); b(16, -10, 4, 4, '#a8703a');
+      const f = Math.floor(this.t * 12) % 2; b(18, -16 - f * 2, 6, 6 + f * 2, '#ff7a1a'); b(20, -12, 2, 2, '#ffd23f');
+    } else {
+      const jogou = j.step === 'work' && j.t >= FIRE_HIT.off, px = jogou ? 14 : 8, py = jogou ? -22 : -16;
+      b(px, py, 12, 12, '#24151c'); b(px + 2, py + 2, 8, 8, '#a8703a'); b(px + 2, py + 4, 8, 2, '#808fa2'); if (!jogou) b(px + 2, py, 8, 2, '#7fc4ff');
+    }
+  },
   drawPig(p, x, y) {
     const g = this.g, f = this.pigFrame(p);
     // carrinho: na frente do porquinho conforme o rumo (para cima ele fica atrás no desenho, mais longe)
@@ -5148,6 +5212,7 @@ const R = {
     const hs = p.hurtT > 0 && !p.dead ? (() => { const el = 0.3 - p.hurtT; return el < 0.24 ? pigHitSprite(p.def.id, el < 0.08 ? 1 : 0, el < 0.04 ? 1 : 0) : null; })() : null;   // levando golpe: susto e depois gemido
     drawSpr(g, hs || pigSprite(p.def.id, f), x, y, p.dir < 0);
     if (p.cart && view !== 'up') cart();
+    this.drawFireTool(p, x, y);
     if (p.carry.amount > 0 && p.carry.type && !p.cart) {   // com carrinho de mão a carga vai na caçamba, não na cabeça
       g.save(); g.translate(0, f.load);
       const t = p.carry.type;
@@ -5376,7 +5441,7 @@ const R = {
       if (b.type === 'tower' && b.complete) out.push({ x: b.cx, y: b.cy, r: towerLightR(b) * 1.15, a: 0.9, warm: true, tower: true });
       if (b.type === 'house' && b.complete && !b.ruined) out.push({ x: b.cx, y: b.bottom - 30, r: b.occupants.length ? 150 : 120, a: 0.9, warm: true, chama: true, bx: b.cx, by: b.cy, casa: b, fonte: b, altura: 40, livre: Math.max(b.w, b.h) * TILE * 0.6 });
     }
-    if (G.camp) {
+    if (G.camp && campLit()) {
       const T = campTier();
       out.push({ x: G.camp.cx, y: G.camp.cy - 4, r: T.light, a: 0.95, warm: true, camp: true, fog: T.fog, k: T.k, f: G.camp.lv ? 0.4 : 1, chama: true, bx: G.camp.cx, by: G.camp.cy, altura: [32, 80, 110][G.camp.lv || 0], livre: 24, fonte: G.camp });
       if (T.glow) out.push({ x: G.camp.cx, y: G.camp.bottom - T.glow, r: 70, a: 0.9, warm: true });   // a própria lâmpada
@@ -6415,7 +6480,7 @@ const Save = {
       v: 1, seed: G.seed, endless: !!G.endless, diff: G.diff,
       clock: { abs: Clock.abs, day: Clock.day, phase: Clock.phase },
       g: this.data({ res: G.res, wstock: G.wstock, maxTier: G.maxTier, wave: G.wave, waveCleared: G.waveCleared, quiet: G.quiet, kills: G.kills, time: G.time, bites: G.bites || {}, graves: G.graves }),
-      camp: { lv: G.camp.lv, name: G.camp.name, upg: this.data(G.camp.upg) },
+      camp: { lv: G.camp.lv, name: G.camp.name, upg: this.data(G.camp.upg), lit: G.camp.lit },
       buildings: G.buildings.map(b => ({ ...this.pick(b, ['bt', 'occupants', 'owner', 'reservedBy']), posts: b.type === 'tower' ? b.posts.map(s => ({ crossbow: s.crossbow, weapon: s.weapon, wlv: s.wlv })) : undefined })),
       pigs: G.pigs.map(p => {
         const inside = p.inHouse || p.onTower;   // quem está dentro de casa ou na torre volta ao lado dela
@@ -6453,7 +6518,7 @@ const Save = {
       return p;
     });
     G.carts = d.carts.map(c => ({ id: c.id, storage: byId.get(c.storageId) || null, holder: null, res: null }));
-    Object.assign(G.camp, { lv: d.camp.lv, name: d.camp.name, upg: d.camp.upg });
+    Object.assign(G.camp, { lv: d.camp.lv, name: d.camp.name, upg: d.camp.upg, lit: d.camp.lit });
     let max = 0; for (const o of [...G.buildings, ...G.buildings.flatMap(b => b.posts), ...G.pigs, ...G.nodes, ...G.piles, ...G.carts]) max = Math.max(max, o.id);
     NEXT_ID = max + 1;
     for (const b of G.buildings) if (TIER_FP[b.type]) { const [w, h] = fpOf(b.type, b.lv); if (b.w !== w || b.h !== h) { const r = growRect(b, w, h); if (r) growHouse(b, r); } }
