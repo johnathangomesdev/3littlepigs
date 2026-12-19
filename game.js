@@ -33,6 +33,7 @@ const CHANGELOG = [
     'De dia o sol ilumina árvores e pedras pelo lado em que ele está',
     'As casas iluminam bem mais do lado de fora, e os lobos somem e aparecem aos poucos na névoa',
     'Ao amanhecer a luz do sol entra pela esquerda e avança pelo mapa',
+    'Robô (modo DEV): a muralha agora passa encostada nas torres',
   ] },
   { v: 'v1.56', d: '19/12/2026', items: [
     'Visual: a pixel art do jogo agora usa uma paleta única de 46 cores, a mesma dos porquinhos',
@@ -5912,7 +5913,7 @@ const Bot = {
         if (!this.free(x, y)) { ok = false; break; }
       }
       if (type === 'hstraw' && ok && !this.free(tx + 1, ty + 2)) ok = false;   // porta livre
-      if (ok && walled && !this.inWall(tx, ty, bt.w, bt.h)) ok = false;         // com muralha planejada: constrói do lado de dentro
+      if (ok && walled && !this.inWall(tx, ty, bt.w, bt.h, type === 'tower' ? 0 : 1)) ok = false;         // com muralha planejada: constrói do lado de dentro
       if (ok && type !== 'tower' && this.onTowerSpot(tx, ty, bt.w, bt.h)) ok = false;   // lugar reservado para uma torre de entrada
       if (ok) return { tx, ty };
     }
@@ -6041,10 +6042,11 @@ const Bot = {
   // fica como parte da muralha (quando alguém a cortar, a peça de cerca entra no lugar).
   planWall() {
     if (this.wall && this.wall.seed === G.seed && this.wall.t <= G.time) return this.wall;
-    const pts = [], m = 1, cx = CAMP.tx, cy = CAMP.ty;
-    const add = (x0, y0, w, h) => pts.push([x0 - m, y0 - m], [x0 + w + m, y0 - m], [x0 - m, y0 + h + m], [x0 + w + m, y0 + h + m]);
-    for (const b of G.buildings) if (!b.removed && b.type !== 'fence' && b.type !== 'gate' && b.type !== 'road') add(b.tx, b.ty, b.w, b.h);
-    for (let i = 0; i < 4; i++) { const [x, y] = this.towerSpot(i); add(x - 1, y - 1, 2, 2); }   // uma torre por entrada; as extras vão para dentro
+    const pts = [], cx = CAMP.tx, cy = CAMP.ty;
+    const add = (x0, y0, w, h, m = 1) => pts.push([x0 - m, y0 - m], [x0 + w + m, y0 - m], [x0 - m, y0 + h + m], [x0 + w + m, y0 + h + m]);
+    for (const b of G.buildings) if (!b.removed && b.type !== 'fence' && b.type !== 'gate' && b.type !== 'road') add(b.tx, b.ty, b.w, b.h, b.type === 'tower' ? 0 : 1);
+    // a cerca encosta nas torres (folga 0): uma por entrada, no lugar onde já está ou no reservado para ela
+    for (let i = 0; i < 4; i++) { const [x, y] = this.towerSpot(i), t = this.list('tower').find(o => Math.abs(o.tx - x) <= 3 && Math.abs(o.ty - y) <= 3); add(t ? t.tx : x, t ? t.ty : y, 2, 2, 0); }
     for (const [x, y] of [[cx + 5, cy + 3], [cx + 7, cy + 3], [cx + 5, cy + 6], [cx - 6, cy + 1]]) add(x, y, 2, 2);
     add(cx, cy, CAMP.w, CAMP.h);
     const P = pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
@@ -6072,8 +6074,8 @@ const Bot = {
     return this.wall;
   },
   isGateTile(p) { return this.wall.gates.some(q => q.tx === p.tx && q.ty === p.ty); },
-  // construção toda do lado de dentro, com 1 ladrilho de corredor até a muralha
-  inWall(tx, ty, w, h) { for (let y = ty - 1; y <= ty + h; y++) for (let x = tx - 1; x <= tx + w; x++) if (!World.inb(x, y) || !this.wall.inside[World.idx(x, y)]) return false; return true; },
+  // construção toda do lado de dentro, com 1 ladrilho de corredor até a muralha (torre: encostada, sem corredor)
+  inWall(tx, ty, w, h, folga = 1) { for (let y = ty - folga; y < ty + h + folga; y++) for (let x = tx - folga; x < tx + w + folga; x++) if (!World.inb(x, y) || !this.wall.inside[World.idx(x, y)]) return false; return true; },
   wallMissing() {
     const W = this.planWall(); let n = 0;
     for (const p of W.ring) {
