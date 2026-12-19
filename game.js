@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'DEMO v1.55 · 19/12/2026';
+const GAME_VERSION = 'DEMO v1.56 · 19/12/2026';
 const CHANGELOG = [
+  { v: 'v1.56', d: '19/12/2026', items: [
+    'Visual: a pixel art do jogo agora usa uma paleta única de 46 cores, a mesma dos porquinhos',
+  ] },
   { v: 'v1.55', d: '19/12/2026', items: [
     'Corrigido: ao carregar um jogo salvo enquanto um porquinho puxava o carrinho, o jogo dava erro a cada quadro',
   ] },
