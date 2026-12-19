@@ -155,3 +155,4 @@ A matilha tem um líder || The pack has a leader || La manada tiene un líder ||
 LOBO ALFA || ALPHA WOLF || LOBO ALFA || ALPHA-WOLF || 头狼 || アルファウルフ
 Contador de FPS: ligado || FPS counter: on || Contador de FPS: activado || FPS-Anzeige: an || 帧率显示：开 || FPS表示：オン
 Contador de FPS: desligado || FPS counter: off || Contador de FPS: desactivado || FPS-Anzeige: aus || 帧率显示：关 || FPS表示：オフ
+Sem nenhum armazém de pé, nada entra no estoque: construa outro. || With no storage standing, nothing goes into stock: build another one. || Sin ningún almacén en pie, nada entra en la reserva: construye otro. || Ohne Lager kommt nichts in den Vorrat: Baue ein neues. || 没有任何仓库时，资源无法入库：请再建一座。 || 倉庫が一つもないと何も蓄えられません。新しく建てましょう。

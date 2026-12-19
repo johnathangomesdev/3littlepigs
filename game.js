@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'DEMO v1.57 · 19/12/2026';
+const GAME_VERSION = 'DEMO v1.58 · 19/12/2026';
 const CHANGELOG = [
+  { v: 'v1.58', d: '19/12/2026', items: [
+    'A fogueira não guarda mais nenhum recurso: construa o armazém (o jogo começa com o que ele pede)',
+  ] },
   { v: 'v1.57', d: '19/12/2026', items: [
     'Os lagos agora cintilam e refletem o que está na margem',
     'À noite a luz de fogo é âmbar e tremula, diferente da luz do dia',
@@ -653,7 +656,7 @@ const WEAPONS = {
   cata: { name: 'Catapulta', plural: 'catapultas', cost: { wood: 30, stone: 20 }, ups: [null, { cost: { wood: 25, stone: 20 } }, { cost: { wood: 20, stone: 40 } }] },
 };
 function weaponEff(k, lv) { return k === 'cata' ? `pedra em área (dano ${CATA.dmg}, raio ${(CATA.radius[lv - 1] / TILE).toFixed(1)} quadros)` : `${lv} flecha${lv > 1 ? 's' : ''} por disparo (dano ${TOWER.dmg} cada)`; }
-const START_RES = { wood: 0, stone: 0, food: 20, straw: 25 };   // um fardo de palha para as primeiras obras (a horta só dá palha no 3º dia)   // começo humilde: só uma clareira na floresta
+const START_RES = { wood: 12, stone: 0, food: 20, straw: 25 };   // começa com o que o armazém de palha pede (a fogueira não guarda nada)
 // v1.53: dificuldades. A 1ª noite sempre tem 1 lobo (onda 1). Fácil: ataque a cada 2 noites (noites dos dias 1, 3, 5…), ondas feitas à mão (WAVE_MIX).
 // Normal: ataque TODA noite, lobos crescem em linha reta (1 + 4·(onda−1)). Difícil: toda noite, crescimento exponencial (1,58^(onda−1)).
 const DIFFS = {
@@ -756,8 +759,6 @@ function cartsOrdered() { return (G.carts || []).length + G.buildings.filter(b =
 function cartStorage() { return G.buildings.filter(b => b.type === 'storage' && b.complete && !b.removed && !b.ruined && (b.lv || 0) >= 1).sort((a, b) => (b.lv || 0) - (a.lv || 0))[0] || null; }
 function homeOfCart(c) { if (c.storage && !c.storage.removed) return c.storage; return (c.storage = G.buildings.find(b => b.type === 'storage' && b.complete && !b.removed) || null); }
 function roadAt(x, y) { const b = buildingAt(x, y); return b && b.type === 'road' && b.complete && !b.removed ? b : null; }
-// A fogueira não guarda nada: sem nenhum armazém de pé, sobra só um cantinho de emergência.
-const CAMP_CAP = { wood: 15, stone: 10, food: 15, straw: 25 };
 // capacidade por nível do armazém: palha, madeira, pedra
 const STORAGE_CAPS = [{ wood: 80, stone: 60, food: 40, straw: 40 }, { wood: 160, stone: 150, food: 90, straw: 80 }, { wood: 320, stone: 300, food: 170, straw: 150 }];
 // Melhorias das casas (palha → madeira → tijolos); custam recurso e trabalho de um porquinho com Construção.
@@ -3069,7 +3070,7 @@ class Pig {
     }
   }
   startDeliver() {
-    // leva ao ponto de entrega mais perto (fogueira ou armazém)
+    // leva ao armazém mais perto (sem armazém, continua carregando)
     const pts = dropPoints().sort((a, b) => dist(this.x, this.y, a.cx, a.cy) - dist(this.x, this.y, b.cx, b.cy));
     for (const d of pts) if (this.pathTo({ rect: d.rect })) { this.job = { type: 'deliver', step: 'go', target: d }; return; }
     this.job = null;
@@ -3077,7 +3078,8 @@ class Pig {
   jobDeliver(dt, j) {
     if (Clock.isNight()) return this.abortJob();
     if (!this.walk(dt, j)) return;
-    const t = this.carry.type, a = this.carry.amount, d = j.target && !j.target.removed ? j.target : G.camp;
+    const t = this.carry.type, a = this.carry.amount, d = j.target && !j.target.removed ? j.target : storagesOk()[0];
+    if (!d) return this.finishJob();   // o armazém sumiu no caminho: fica com a carga
     if (t && a) { const put = storeRes(t, a, d.cx, d.ty * TILE); this.stats.gathered += put; if (put) floatText(d.cx, d.ty * TILE - 4, `+${put} ${RES_NAMES[t]}`, '#d8ffb0', 12); SFX.play('store', d.cx, d.ty * TILE); }
     if (this.carry.straw) { const put = storeRes('straw', this.carry.straw, d.cx, d.ty * TILE - 14); if (put) floatText(d.cx, d.ty * TILE - 18, `+${put} palha`, '#f6dc86', 12); }
     this.carry = { type: null, amount: 0 }; this.finishJob();
@@ -3872,10 +3874,15 @@ function depleteNode(n) {
 function reindexNodes(list) { G.nodes = list; World.ngrid.fill(0); list.forEach((nd, i) => { World.ngrid[World.idx(nd.tx, nd.ty)] = i + 1; }); }
 function farmNeed(f) { if (!f.complete || f.removed) return null; if (f.stage === 'empty') return 'plant'; if (f.stage === 'growing' && f.dry && nearestWell(f.cx, f.cy)) return 'water'; if (f.stage === 'ripe') return 'harvest'; return null; }
 function towerRange(b) { return BLD_TIERS.tower[b.lv || 0].range; }
-// ---------- armazenamento (a fogueira não guarda nada; sem armazém sobra só o cantinho de emergência) ----------
+// ---------- armazenamento (só armazém guarda; sem nenhum, nada entra no estoque) ----------
 function storagesOk() { return G.buildings.filter(b => b.type === 'storage' && b.complete && !b.removed); }
-function capOf(k) { const st = storagesOk(); let c = st.length ? 0 : CAMP_CAP[k]; for (const s of st) c += STORAGE_CAPS[s.lv || 0][k]; return c; }
-function dropPoints() { const st = storagesOk(); return st.length ? st : [G.camp]; }
+function capOf(k) { let c = 0; for (const s of storagesOk()) c += STORAGE_CAPS[s.lv || 0][k]; return c; }
+// custo para construir. Sem armazém (nem obra de um) e sem como pagar, o de palha sai de graça: senão não haveria mais como coletar.
+function buildCost(type, k) {
+  const c = BLD_TIERS[type] ? tierCost(type, k) : BTYPES[type].cost;
+  return type === 'storage' && !k && !G.buildings.some(b => b.type === 'storage' && !b.removed && !b.ruined) && !Build.affordable(c) ? {} : c;
+}
+function dropPoints() { return storagesOk(); }
 // Guarda o que couber; devolve quanto entrou.
 function storeRes(k, a, x, y) {
   const room = Math.max(0, capOf(k) - G.res[k]), put = Math.min(room, a);
@@ -4432,7 +4439,7 @@ const Build = {
     }
     return true;
   },
-  unitCost() { const bt = BTYPES[this.type]; return BLD_TIERS[this.type] ? tierCost(this.type, this.tier || 0) : bt.cost; },
+  unitCost() { return buildCost(this.type, this.tier || 0); },
   cost() { const c = { wood: 0, stone: 0, food: 0 }, bt = BTYPES[this.type]; if (!bt) return c; const u = this.unitCost(); for (const k in u) c[k] = u[k] * this.pending.length; return c; },
   affordable(c) { return Object.keys(c).every(k => (G.res[k] || 0) >= c[k]); },
   pointerDown(wx, wy) {
@@ -4458,6 +4465,7 @@ const Build = {
     if (!this.pending.length) { UI.toast('Clique no mapa para marcar onde construir.', 'bad'); return; }
     const c = this.cost(); if (!this.affordable(c)) { UI.toast(`Recursos insuficientes: precisa de ${costText(Object.fromEntries(Object.entries(c).filter(([, v]) => v)))}.`, 'bad'); SFX.play('bad'); return; }
     let n = 0;
+    const uc = this.unitCost(), gratis = !Object.keys(uc).length;
     for (const p of this.pending) {
       if (!this.canPlace(this.type, p.tx, p.ty, true)) continue;
       const bt = BTYPES[this.type];
@@ -4465,7 +4473,7 @@ const Build = {
       const nb = bt.style ? new Building('house', p.tx, p.ty, { style: bt.style }) : bt.crop ? new Building('farm', p.tx, p.ty, { complete: false, crop: bt.crop }) : new Building(this.type, p.tx, p.ty, { complete: false });
       if (!bt.style && BLD_TIERS[this.type] && this.tier) setTier(nb, this.tier);   // nível já liberado: constrói direto
       placeBuilding(nb);
-      const uc = this.unitCost(); for (const k in uc) G.res[k] -= uc[k];
+      if (gratis) nb.cost = {}; for (const k in uc) G.res[k] -= uc[k];
       n++;
     }
     reindexNodes(G.nodes.filter(nd => !nd.removed));
@@ -5786,7 +5794,7 @@ case 'pause-back': this.el('pause-cfg').classList.add('hidden'); this.el('pause-
   render(id, html, key) { const el = this.el(id); if (!html) { el.classList.add('hidden'); this[key] = ''; return; } el.classList.remove('hidden'); if (html !== this[key]) { el.innerHTML = html; this[key] = html; } },
   updateTop() {
     const s = (id, v) => { const e = this.el(id); if (e.textContent !== String(v)) e.textContent = v; };
-    for (const k of ['wood', 'stone', 'food', 'straw']) { const c = capOf(k), v = Math.floor(G.res[k] || 0); s('r-' + k, `${v}/${c}`); this.el('r-' + k).classList.toggle('full', v >= c); }
+    for (const k of ['wood', 'stone', 'food', 'straw']) { const c = capOf(k), v = Math.floor(G.res[k] || 0); s('r-' + k, c ? `${v}/${c}` : `${v}`); this.el('r-' + k).classList.toggle('full', c > 0 && v >= c); }
     s('r-pigs', `${G.pigs.filter(p => !p.dead).length}/3`); const armas = k => G.wstock[k].length + G.buildings.reduce((n, b) => n + (b.type === 'tower' ? b.posts.filter(p => p.crossbow && (p.weapon || 'xbow') === k).length : 0), 0);
     s('r-xbow', armas('xbow')); s('r-cata', armas('cata'));
     s('c-time', fmtClock(Clock.min)); s('c-day', Clock.day);
@@ -5975,7 +5983,7 @@ case 'pause-back': this.el('pause-cfg').classList.add('hidden'); this.el('pause-
       return `<h2><img src="${ICON.storage}" width="26" height="26" alt="">${s.name} ${close}</h2>
         <div class="kv"><span>Nível</span><b>${s.lv + 1}/3</b></div>${upHtml}
         <div class="inset"><div class="kv"><span>Madeira</span><b>${G.res.wood}/${capOf('wood')}</b></div><div class="kv"><span>Pedra</span><b>${G.res.stone}/${capOf('stone')}</b></div><div class="kv"><span>Comida</span><b>${G.res.food}/${capOf('food')}</b></div><div class="kv"><span>Bestas / catapultas</span><b>${G.wstock.xbow.length} / ${G.wstock.cata.length}</b></div></div>
-        <p class="muted">A fogueira não guarda nada: os porquinhos entregam no <b>Armazém</b> mais perto (o de palha fica ao lado). Sem nenhum armazém de pé sobra só um cantinho de emergência (${CAMP_CAP.wood} madeira, ${CAMP_CAP.stone} pedra, ${CAMP_CAP.food} comida, ${CAMP_CAP.straw} palha). Quem não tem casa dorme ao relento perto do fogo — e fica exposto aos lobos.</p>`;
+        <p class="muted">A fogueira não guarda nada: os porquinhos entregam no <b>Armazém</b> mais perto (o de palha fica ao lado). Sem nenhum armazém de pé, nada entra no estoque: construa outro. Quem não tem casa dorme ao relento perto do fogo — e fica exposto aos lobos.</p>`;
     }
     return '';
   },
@@ -5997,7 +6005,7 @@ case 'pause-back': this.el('pause-cfg').classList.add('hidden'); this.el('pause-
     const T = DOCK_TABS[this.tab] || DOCK_TABS[0];
     const slot1 = (t, k) => {
       const bt = BTYPES[t], name = BLD_TIERS[t] ? BLD_TIERS[t][k].name : bt.name, key = BLD_TIERS[t] ? `${t}|${k}` : t;
-      return `<button class="slot ${Build.type === t && (Build.tier || 0) === k ? 'on' : ''} ${Build.affordable(BLD_TIERS[t] ? tierCost(t, k) : bt.cost) ? '' : 'off'}" data-act="build" data-type="${t}" data-tier="${k}" data-hover="${key}" title="${name}">${this.thumbHtml(t, k)}</button>`;
+      return `<button class="slot ${Build.type === t && (Build.tier || 0) === k ? 'on' : ''} ${Build.affordable(buildCost(t, k)) ? '' : 'off'}" data-act="build" data-type="${t}" data-tier="${k}" data-hover="${key}" title="${name}">${this.thumbHtml(t, k)}</button>`;
     };
     const slot = t => {
       if (t === 'cart') { const ok = cartsOrdered() < cartLimit() && Build.affordable(CART.cost) && cartStorage(); return `<button class="slot ${ok ? '' : 'off'}" data-act="cart" data-hover="cart" title="Carrinho de mão"><img src="${ICON.cart}" alt=""><i>${G.carts.length}/${cartLimit()}</i></button>`; }
@@ -6024,7 +6032,7 @@ case 'pause-back': this.el('pause-cfg').classList.add('hidden'); this.el('pause-
     const effect = t === 'road' ? `+${Math.round((ROAD_SPEED[k] - 1) * 100)}% de velocidade` : null;
     return `<div class="card-head"><span class="ch-ic">${this.thumbHtml(t, k)}</span><div><b>${T ? T.name : bt.name}</b><small>${kind}${T ? ` · nível ${k + 1} (${mats[k]})` : ''}</small></div></div>
       <p class="desc">${k && T.desc ? T.desc + ' ' : ''}${bt.desc}</p>
-      ${row('Custo', this.costHtml(T ? tierCost(t, k) : bt.cost))}${row(effect ? 'Efeito' : 'Vida', effect || (T ? T.hp : bt.hp))}${extra}
+      ${row('Custo', this.costHtml(buildCost(t, k)))}${row(effect ? 'Efeito' : 'Vida', effect || (T ? T.hp : bt.hp))}${extra}
       <p class="muted">${Build.type === t && (Build.tier || 0) === k ? (t === 'fence' || t === 'road' ? 'Arraste no mapa para fazer uma linha.' : 'Clique no mapa para marcar o local.') : 'Clique no quadrado para escolher o local.'}</p>`;
   },
   barHtml() {
@@ -6236,6 +6244,7 @@ const Bot = {
   goals() {
     const pigs = this.alive(), day = Clock.day, houses = this.list('house'), farms = this.list('farm'), towers = this.list('tower'), stor = this.list('storage');
     const cx = CAMP.tx, cy = CAMP.ty, G0 = [];
+    if (!stor.length) G0.push({ name: 'armazém', cost: buildCost('storage', 0), run: () => this.place('storage', cx + 4, cy - 3) });   // sem ele nada é guardado
     const nearCap = k => G.res[k] >= capOf(k) - 6;
     if (houses.length < pigs.length) G0.push({ name: 'casa de palha', cost: BTYPES.hstraw.cost, run: () => this.place('hstraw', cx - 1 + (houses.length % 3 - 1) * 4, cy + 4 + Math.floor(houses.length / 3) * 3) });
     const foodF = farms.filter(f => f.crop !== 'straw'), strawF = farms.filter(f => f.crop === 'straw');
@@ -6243,7 +6252,6 @@ const Bot = {
     if (!strawF.length) G0.push({ name: 'horta de palha', cost: BTYPES.strawfarm.cost, run: () => this.place('strawfarm', cx + 5, cy + 6) });
     if (farms.length && !this.list('well').length) G0.push({ name: 'poço', cost: BTYPES.well.cost, run: () => this.place('well', cx - 6, cy + 1) });
     if (!towers.length) G0.push({ name: 'torre 1', cost: BTYPES.tower.cost, run: () => this.placeTower() });
-    if (!stor.length && (day >= 2 || nearCap('wood') || nearCap('stone'))) G0.push({ name: 'armazém', cost: BTYPES.storage.cost, run: () => this.place('storage', cx + 4, cy - 3) });
     if (foodF.length < 2 && day >= 2) G0.push({ name: 'horta 2', cost: BTYPES.farm.cost, run: () => this.place('farm', cx + 7, cy + 3) });
     // torres no ritmo de antes (uma a cada 2 dias, até uma por entrada): elas seguram as mordidas enquanto a muralha sobe
     if (towers.length < Math.min(4, 1 + Math.floor(day / 2))) G0.push({ name: `torre ${towers.length + 1}`, cost: BTYPES.tower.cost, run: () => this.placeTower() });
@@ -6946,12 +6954,12 @@ function runAutotest(secs, shot) {
     const equipAll = () => { let ok = false; for (const t of G.buildings) if (t.type === 'tower' && t.complete && !t.crossbow) { Actions.equip(t); ok = true; } return ok; };
     const fenceRing = h => { const x0 = h.tx - 1, y0 = h.ty - 1, x1 = h.tx + h.w, y1 = h.ty + h.h + 1; let n = 0; if (Build.canPlace('gate', h.door.x, y1)) { Build.begin('gate'); Build.pending = [{ tx: h.door.x, ty: y1 }]; if (Build.affordable(Build.cost())) { Build.confirm(); n++; } Build.cancel(); } for (let x = x0; x <= x1; x++) for (const y of [y0, y1]) if (Build.canPlace('fence', x, y)) { Build.begin('fence'); Build.pending = [{ tx: x, ty: y }]; if (Build.affordable(Build.cost())) { Build.confirm(); n++; } Build.cancel(); } for (let y = y0 + 1; y < y1; y++) for (const x of [x0, x1]) if (Build.canPlace('fence', x, y)) { Build.begin('fence'); Build.pending = [{ tx: x, ty: y }]; if (Build.affordable(Build.cost())) { Build.confirm(); n++; } Build.cancel(); } return n > 0; };
     const plan = [
+      { at: 1,   f: () => place('storage', 35, 20) },   // primeiro: sem armazém nada é guardado
       { at: 5,   f: () => place('hstraw', 26, 17) },
       { at: 20,  f: () => place('farm', 27, 25) },
       { at: 45,  f: () => place('well', 24, 23) },
       { at: 40,  f: () => place('hwood', 36, 17) },
       { at: 60,  f: () => place('hstraw', 35, 25) },
-      { at: 90,  f: () => place('storage', 35, 20) },
       // torre e cerca começam de gravetos: primeiro para madeira, depois para pedra (como faria um jogador)
       { at: 300, f: () => { const t = G.buildings.find(b => b.type === 'tower' && b.complete && !b.lv && !b.upg); return t ? startUpgrade(t) : false; } },
       { at: 540, f: () => { let n = 0; for (const b of G.buildings) if (b.type === 'fence' && b.complete && !b.lv && !b.upg && startUpgrade(b)) n++; return n > 0; } },
