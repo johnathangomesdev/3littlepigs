@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'DEMO v1.56 · 19/12/2026';
+const GAME_VERSION = 'DEMO v1.57 · 19/12/2026';
 const CHANGELOG = [
+  { v: 'v1.57', d: '19/12/2026', items: [
+    'Os lagos agora cintilam e refletem o que está na margem',
+  ] },
   { v: 'v1.56', d: '19/12/2026', items: [
     'Visual: a pixel art do jogo agora usa uma paleta única de 46 cores, a mesma dos porquinhos',
   ] },
@@ -4625,6 +4628,7 @@ const R = {
     Ambient.critters(g, rdt, V, clamp(1 - Clock.darkness() / 0.3, 0, 1));
     for (const c of Ambient.q) L.push([c.y, 9, c]);
     L.sort((p, q) => p[0] - q[0]);
+    this.drawWater(L, V);
     this.drawCastShadows(L);
     for (const p of G.particles) if (p.ground) this.drawPuff(g, p, clamp(p.life / p.max, 0, 1));
     for (const [, k, e] of L) {
@@ -4671,6 +4675,52 @@ const R = {
     this.drawOverlays();
     Cam.x = cx0; Cam.y = cy0;
   },
+  // sprite, base (x, y) e lado de quem projeta sombra e reflexo; null para quem não projeta (cercas têm sombra própria)
+  casterSprite(k, e) {
+    let s = null, x = 0, y = 0, flip = false;
+    if (k === 0 && e.amount > 0) { const t = e.kind === 'tree'; s = t ? propSpr('tree' + e.variant) : propSpr('rock' + e.variant + (e.amount > e.max * 0.5 ? '' : 's')); x = e.cx; y = e.ty * TILE + TILE - (t ? 1 : 2); flip = !!e.flip; }
+    else if (k === 1 && e.complete && e.type !== 'fence' && e.type !== 'gate') { s = this.buildingSprite(e); x = e.cx; y = e.bottom; }
+    else if (k === 2) { s = pigSprite(e.def.id, this.pigFrame(e)); x = e.x; y = e.y + 10; flip = e.dir < 0; }
+    else if (k === 3 && !e.dead) { const W = WOLF_SHEET[e.def.look]; if (W && imgReady('wolf_' + e.def.look)) { s = wolfSheetSprite(e.def.look, wolfFrame(e, W), 0); x = e.x; y = e.y + 10; flip = e.dir < 0; } }
+    return s ? { s, x, y, flip } : null;
+  },
+  // área de água de cada lago (recorte dos reflexos) e pontos onde a água cintila; calculado uma vez por mapa
+  waterCache() {
+    if (this.wc && this.wc.ground === World.ground) return this.wc;
+    const clip = new Path2D(), glints = [], r = mulberry32(977);
+    for (const p of World.ponds) {
+      const x0 = p.tx * TILE, y0 = p.ty * TILE, x1 = x0 + p.rows[0].length * TILE, y1 = y0 + p.rows.length * TILE;
+      for (let y = y0; y < y1; y += 4) for (let x = x0, ini = null; x <= x1; x += 4) {
+        const w = x < x1 && Ambient.water(x + 2, y + 2);
+        if (w && ini === null) ini = x; else if (!w && ini !== null) { clip.rect(ini, y, x - ini, 4); ini = null; }
+      }
+      for (let n = 0, k = 0; n < 40 && k < 600; k++) {
+        const x = x0 + Math.floor(r() * (x1 - x0) / 2) * 2, y = y0 + Math.floor(r() * (y1 - y0) / 2) * 2;
+        if (Ambient.water(x - 6, y) && Ambient.water(x + 10, y) && Ambient.water(x, y - 6) && Ambient.water(x, y + 8)) { glints.push({ x, y, fase: r() * 6.28, vel: 1.2 + r() * 1.6 }); n++; }
+      }
+    }
+    return this.wc = { ground: World.ground, clip, glints };
+  },
+  // reflexo de quem está na margem (sprite de cabeça para baixo, só dentro da água) e cintilação
+  drawWater(L, V) {
+    const g = this.g, wc = this.waterCache();
+    g.save(); g.clip(wc.clip); g.globalAlpha = 0.28;
+    for (const [, k, e] of L) {
+      const o = this.casterSprite(k, e); if (!o) continue;
+      const { s, x, y, flip } = o, balanco = Math.round(Math.sin(this.t * 2 + x * 0.05)) * 2;
+      g.save(); g.translate(Math.round(x) + balanco, Math.round(y)); g.scale(flip ? -1 : 1, -1);
+      g.drawImage(s.cv, -s.ax * ART, -s.ay * ART, s.cv.width * ART, s.cv.height * ART); g.restore();
+    }
+    g.restore();
+    g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = '#f8fdfe';
+    const forca = 1 - Clock.darkness();
+    for (const p of wc.glints) {
+      if (p.x < V.x0 || p.x > V.x1 || p.y < V.y0 || p.y > V.y1) continue;
+      const a = Math.sin(this.t * p.vel + p.fase); if (a < 0.6) continue;
+      g.globalAlpha = (a - 0.6) / 0.4 * 0.8 * forca; g.fillRect(p.x, p.y, a > 0.9 ? 6 : 4, 2);
+    }
+    g.restore();
+  },
   // Sombras projetadas no chão (luz vinda da direita): a silhueta do próprio sprite, achatada e inclinada para a esquerda.
   // Todas vão numa camada só, desenhada antes dos objetos, para sombras sobrepostas não escurecerem em dobro.
   // sol nasce à esquerda (manhã: sombra para a direita, comprida), passa pelo alto ao meio-dia e se põe à direita
@@ -4708,13 +4758,9 @@ const R = {
     const S = this.shCv.getContext('2d'); S.setTransform(1, 0, 0, 1, 0, 0); S.clearRect(0, 0, cv.width, cv.height); S.setTransform(g.getTransform()); S.imageSmoothingEnabled = false;
     let any = false;
     for (const [, k, e] of L) {
-      let s = null, x = 0, y = 0, flip = false;
       if (k === 1 && e.complete && (e.type === 'fence' || e.type === 'gate')) { wallShadow(S, e, sol); any = true; continue; }
-      if (k === 0 && e.amount > 0) { const t = e.kind === 'tree'; s = t ? propSpr('tree' + e.variant) : propSpr('rock' + e.variant + (e.amount > e.max * 0.5 ? '' : 's')); x = e.cx; y = e.ty * TILE + TILE - (t ? 1 : 2); flip = !!e.flip; }
-      else if (k === 1 && e.complete) { s = this.buildingSprite(e); x = e.cx; y = e.bottom; }
-      else if (k === 2) { s = pigSprite(e.def.id, this.pigFrame(e)); x = e.x; y = e.y + 10; flip = e.dir < 0; }
-      else if (k === 3 && !e.dead) { const W = WOLF_SHEET[e.def.look]; if (W && imgReady('wolf_' + e.def.look)) { s = wolfSheetSprite(e.def.look, wolfFrame(e, W), 0); x = e.x; y = e.y + 10; flip = e.dir < 0; } }
-      if (!s) continue;
+      const o = this.casterSprite(k, e); if (!o) continue;
+      const { s, x, y, flip } = o;
       if (!s.sil) { const c = document.createElement('canvas'); c.width = s.cv.width; c.height = s.cv.height; const q = c.getContext('2d'); q.drawImage(s.cv, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#000'; q.fillRect(0, 0, c.width, c.height); s.sil = c; }
       S.save(); S.translate(Math.round(x), Math.round(y)); S.transform(1, 0, sol.c, sol.d, 0, 0); if (flip) S.scale(-1, 1);
       S.drawImage(s.sil, -s.ax * ART, -s.ay * ART, s.cv.width * ART, s.cv.height * ART); S.restore(); any = true;
