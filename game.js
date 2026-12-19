@@ -32,6 +32,8 @@ const CHANGELOG = [
     'A luz das tochas e da fogueira é bloqueada por árvores, pedras, construções e bichos, que fazem sombra',
     'De dia o sol ilumina árvores e pedras pelo lado em que ele está',
     'As casas iluminam bem mais do lado de fora, e os lobos somem e aparecem aos poucos na névoa',
+    'Ao amanhecer a luz do sol entra pela esquerda e avança pelo mapa',
+    'Robô (modo DEV): a muralha agora passa encostada nas torres',
   ] },
   { v: 'v1.56', d: '19/12/2026', items: [
     'Visual: a pixel art do jogo agora usa uma paleta única de 46 cores, a mesma dos porquinhos',
@@ -3909,6 +3911,7 @@ function wolfSeen(w) {
 }
 // Mapa da névoa: quanto se enxerga em cada ladrilho (0 = névoa fechada, 1 = limpo). Dentro da área em que wolfSeen vale é sempre 1;
 // a borda cai aos poucos, para o lobo não surgir nem sumir de uma vez.
+const DAWN_BAND = 400;   // meia largura da transição do amanhecer, em px do mapa
 const Fog = {
   map: null,
   build() {
@@ -4791,8 +4794,9 @@ const R = {
     // iluminação noturna
     const d = Clock.darkness();
     Ambient.drawSky(g, rdt, V, clamp(1 - d / 0.3, 0, 1));
-    if (d > 0.01) this.drawLighting(d);
-    this.drawSunLight();
+    const frente = this.dawnX();
+    if (frente !== null) { this.drawSunLight(); this.drawLighting(0.62, frente); }   // amanhecendo: a escuridão cobre também a cor do sol no lado ainda escuro
+    else { if (d > 0.01) this.drawLighting(d); this.drawSunLight(); }
     this.worldXf();
     if (d > 0.2) for (const p of G.particles) if (p.fly) { const al = Math.sin(clamp(p.life / p.max, 0, 1) * Math.PI) * (d / 0.62); g.globalAlpha = al * 0.35; g.fillStyle = '#dfff7a'; g.fillRect(p.x - 3, p.y - 3, 6, 6); g.globalAlpha = al; g.fillRect(p.x - 1, p.y - 1, 2, 2); }
     g.globalAlpha = 1;
@@ -5224,7 +5228,23 @@ const R = {
       ctx.imageSmoothingEnabled = false; ctx.drawImage(g.canvas, sx - S.R * z, sy - S.R * z, S.R * 2 * z, S.R * 2 * z);
     }
   },
-  drawLighting(d) {
+  // amanhecer (5h-7h): posição, no mapa, da linha em que o sol está chegando (entra pela esquerda); null fora desse horário
+  dawnX() {
+    const h = Clock.min / 60;
+    return h >= 5 && h < 7 ? lerp(-DAWN_BAND, WORLD_W + DAWN_BAND, (h - 5) / 2) : null;
+  },
+  // degradê horizontal (em pixels da tela) centrado na linha do amanhecer
+  dawnGradient(ctx, frente, stops) {
+    const x = wx => this.w2s(wx, 0).x * this.dpr, gr = ctx.createLinearGradient(x(frente - DAWN_BAND), 0, x(frente + DAWN_BAND), 0);
+    for (const [p, c] of stops) gr.addColorStop(p, c);
+    return gr;
+  },
+  // apaga de um contexto o que já amanheceu
+  clearLit(ctx, frente) {
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = this.dawnGradient(ctx, frente, [[0, 'rgba(0,0,0,1)'], [1, 'rgba(0,0,0,0)']]); ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.restore();
+  },
+  drawLighting(d, frente = null) {
     const lg = this.lg, L = this.light, z = Cam.z * this.dpr;
     lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, L.width, L.height);
     lg.fillStyle = `rgba(8,12,40,${d})`; lg.fillRect(0, 0, L.width, L.height);
@@ -5258,6 +5278,7 @@ const R = {
       for (const l of lights) { if (!l.warm) continue; abrir(l, l.r, 1); if (l.camp) abrir(l, l.fog, l.k); }
       lg.globalCompositeOperation = 'source-over'; lg.drawImage(F, 0, 0);
     }
+    if (frente !== null) this.clearLit(lg, frente);   // tira escuridão e névoa de onde já é dia
     const g = this.g; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(L, 0, 0);
     // luz de fogo: âmbar, diferente da luz do dia. Primeiro tinge (numa camada só, para luzes juntas não saturarem), depois o miolo brilha
     const W = this.warmLayer || (this.warmLayer = document.createElement('canvas')), wg = W.getContext('2d');
@@ -5269,8 +5290,10 @@ const R = {
       const s = this.w2s(l.x, l.y), sx = s.x * this.dpr, sy = s.y * this.dpr, p = pisca(l), r = l.r * z * p;
       if (sx < -r || sy < -r || sx > L.width + r || sy > L.height + r) continue;
       this.glow(wg, l, sx, sy, r, [[0, 'rgba(255,184,92,.9)'], [0.55, 'rgba(255,128,48,.6)'], [1, 'rgba(200,70,40,0)']]);
-      brilhos.push([l, sx, sy, r * 0.62, 0.48 * k * p * p]);
+      const noite = frente === null ? 1 : clamp((l.x - frente + DAWN_BAND) / (2 * DAWN_BAND), 0, 1);
+      brilhos.push([l, sx, sy, r * 0.62, 0.48 * k * p * p * noite]);
     }
+    if (frente !== null) this.clearLit(wg, frente);
     g.globalCompositeOperation = 'multiply'; g.globalAlpha = k; g.drawImage(W, 0, 0); g.globalAlpha = 1;
     g.globalCompositeOperation = 'lighter';
     for (const [l, sx, sy, r, a] of brilhos) this.glow(g, l, sx, sy, r, [[0, `rgba(255,160,50,${a})`], [1, 'rgba(255,120,30,0)']]);
@@ -5279,6 +5302,10 @@ const R = {
       const gr = g.createRadialGradient(sx, sy, 0, sx, sy, len); gr.addColorStop(0, `rgba(255,236,160,${0.34 * d / 0.62})`); gr.addColorStop(1, 'rgba(255,236,160,0)');
       g.fillStyle = gr;
       for (const a of [a0, a0 + Math.PI]) { g.beginPath(); g.moveTo(sx, sy); g.arc(sx, sy, len, a - 0.16, a + 0.16); g.closePath(); g.fill(); }
+    }
+    if (frente !== null) {   // faixa dourada em cima da linha: é o sol chegando
+      g.globalCompositeOperation = 'lighter'; g.fillStyle = this.dawnGradient(g, frente, [[0, 'rgba(255,190,110,0)'], [0.5, 'rgba(255,190,110,0.22)'], [1, 'rgba(255,190,110,0)']]);
+      g.fillRect(0, 0, g.canvas.width, g.canvas.height);
     }
     g.globalCompositeOperation = 'source-over';
   },
@@ -5976,7 +6003,7 @@ const Bot = {
         if (!this.free(x, y)) { ok = false; break; }
       }
       if (type === 'hstraw' && ok && !this.free(tx + 1, ty + 2)) ok = false;   // porta livre
-      if (ok && walled && !this.inWall(tx, ty, bt.w, bt.h)) ok = false;         // com muralha planejada: constrói do lado de dentro
+      if (ok && walled && !this.inWall(tx, ty, bt.w, bt.h, type === 'tower' ? 0 : 1)) ok = false;         // com muralha planejada: constrói do lado de dentro
       if (ok && type !== 'tower' && this.onTowerSpot(tx, ty, bt.w, bt.h)) ok = false;   // lugar reservado para uma torre de entrada
       if (ok) return { tx, ty };
     }
@@ -6105,10 +6132,11 @@ const Bot = {
   // fica como parte da muralha (quando alguém a cortar, a peça de cerca entra no lugar).
   planWall() {
     if (this.wall && this.wall.seed === G.seed && this.wall.t <= G.time) return this.wall;
-    const pts = [], m = 1, cx = CAMP.tx, cy = CAMP.ty;
-    const add = (x0, y0, w, h) => pts.push([x0 - m, y0 - m], [x0 + w + m, y0 - m], [x0 - m, y0 + h + m], [x0 + w + m, y0 + h + m]);
-    for (const b of G.buildings) if (!b.removed && b.type !== 'fence' && b.type !== 'gate' && b.type !== 'road') add(b.tx, b.ty, b.w, b.h);
-    for (let i = 0; i < 4; i++) { const [x, y] = this.towerSpot(i); add(x - 1, y - 1, 2, 2); }   // uma torre por entrada; as extras vão para dentro
+    const pts = [], cx = CAMP.tx, cy = CAMP.ty;
+    const add = (x0, y0, w, h, m = 1) => pts.push([x0 - m, y0 - m], [x0 + w + m, y0 - m], [x0 - m, y0 + h + m], [x0 + w + m, y0 + h + m]);
+    for (const b of G.buildings) if (!b.removed && b.type !== 'fence' && b.type !== 'gate' && b.type !== 'road') add(b.tx, b.ty, b.w, b.h, b.type === 'tower' ? 0 : 1);
+    // a cerca encosta nas torres (folga 0): uma por entrada, no lugar onde já está ou no reservado para ela
+    for (let i = 0; i < 4; i++) { const [x, y] = this.towerSpot(i), t = this.list('tower').find(o => Math.abs(o.tx - x) <= 3 && Math.abs(o.ty - y) <= 3); add(t ? t.tx : x, t ? t.ty : y, 2, 2, 0); }
     for (const [x, y] of [[cx + 5, cy + 3], [cx + 7, cy + 3], [cx + 5, cy + 6], [cx - 6, cy + 1]]) add(x, y, 2, 2);
     add(cx, cy, CAMP.w, CAMP.h);
     const P = pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
@@ -6136,8 +6164,8 @@ const Bot = {
     return this.wall;
   },
   isGateTile(p) { return this.wall.gates.some(q => q.tx === p.tx && q.ty === p.ty); },
-  // construção toda do lado de dentro, com 1 ladrilho de corredor até a muralha
-  inWall(tx, ty, w, h) { for (let y = ty - 1; y <= ty + h; y++) for (let x = tx - 1; x <= tx + w; x++) if (!World.inb(x, y) || !this.wall.inside[World.idx(x, y)]) return false; return true; },
+  // construção toda do lado de dentro, com 1 ladrilho de corredor até a muralha (torre: encostada, sem corredor)
+  inWall(tx, ty, w, h, folga = 1) { for (let y = ty - folga; y < ty + h + folga; y++) for (let x = tx - folga; x < tx + w + folga; x++) if (!World.inb(x, y) || !this.wall.inside[World.idx(x, y)]) return false; return true; },
   wallMissing() {
     const W = this.planWall(); let n = 0;
     for (const p of W.ring) {
