@@ -36,6 +36,9 @@ const CHANGELOG = [
     'Robô (modo DEV): a muralha agora passa encostada nas torres',
     'À noite a fogueira, as tochas e as casas fazem sombra a partir de um mapa de alturas',
     'Um porquinho acende a fogueira ao anoitecer e a apaga com um balde ao amanhecer',
+    'A névoa agora entra por um lado do mapa e vai se espalhando',
+    'A noite só acelera depois que os porquinhos entram em casa e dormem',
+    'A música de ataque entra aos poucos, assim que o aviso de ataque aparece',
   ] },
   { v: 'v1.56', d: '19/12/2026', items: [
     'Visual: a pixel art do jogo agora usa uma paleta única de 46 cores, a mesma dos porquinhos',
@@ -1878,6 +1881,7 @@ function portraitOf(id) {
 // Cordas acusticas: violao/alaude em arpejo suave continuo (2 padroes que se alternam) + harpa; flauta de madeira pastoral: apojaturas, crescendo nas notas longas, respiros.
 // Forma: A (1-8) motivo, B (9-16) frase mais alta, A' (17-24) variacao, C (25-32) ponte baixa e fluida, D (33-40) oitava acima, E (41-48) descida final.
 // Emenda do loop: o compasso 48 e E maior (G# sensivel, flauta segura 5 colcheias) e o 1 comeca em La; o agendador nunca reinicia o relogio e a reverb/caudas atravessam a emenda.
+const FADE_MUS = 1.5;   // constante de tempo (s) da troca entre a música calma e a de ataque
 const MUS = {
   SLOT: 60 / 64 / 3, N: 288, vol: (() => { try { const v = parseFloat(localStorage.getItem('tlp_music')); return v >= 0 && v <= 1 ? v : 0.6; } catch (e) { return 0.6; } })(),
   CH: ['Am', 'Am', 'G', 'G', 'C', 'C', 'Em', 'Em', 'Am', 'Am', 'D', 'D', 'G', 'G', 'Em', 'Em', 'Am', 'Am', 'G', 'G', 'C', 'D', 'Em', 'Em',
@@ -1963,10 +1967,19 @@ const MUS = {
   K: 0.7, wet: 0.42, hold: 0,
   // liga/desliga esta faixa com fade (calma e combate alternam); ao ligar, comeca do compasso 1
   run(c, on) {
-    if (!on) { if (this.running) { this.running = false; if (this.bus0 && c) this.bus0.gain.setTargetAtTime(0, c.currentTime, 0.5); } return; }
+    // troca gradual: a faixa que sai continua tocando enquanto o volume cai (uns 5 s)
+    if (!on) {
+      if (!this.running || !this.bus0 || !c) return;
+      this.offAt ??= c.currentTime + FADE_MUS * 3.5;
+      if (c.currentTime > this.offAt) { this.running = false; this.bus0.gain.value = 0; return; }
+      this.bus0.gain.setTargetAtTime(0, c.currentTime, FADE_MUS);
+      while (this.nextT < c.currentTime + 0.3) { this.play(c, this.bus0, this.slot, this.nextT); this.slot = (this.slot + 1) % this.N; this.nextT += this.SLOT; }
+      return;
+    }
+    this.offAt = null;
     if (!this.bus0 || this.bus0.context !== c) { this.bus0 = this.bus(c, SFX.master, this.wet); this.bus0.gain.value = 0; this.running = false; }   // a música passa só pelo volume geral (não pelo dos efeitos)
     if (!this.running) { this.running = true; this.slot = 0; this.nextT = c.currentTime + 0.15; }
-    this.bus0.gain.setTargetAtTime(MUS.vol * this.K, c.currentTime, 0.5);
+    this.bus0.gain.setTargetAtTime(MUS.vol * this.K, c.currentTime, FADE_MUS);
     while (this.nextT < c.currentTime + 0.3) { this.play(c, this.bus0, this.slot, this.nextT); this.slot = (this.slot + 1) % this.N; this.nextT += this.SLOT; }
   },
   tick() {   // chamado a cada 50 ms: combate enquanto houver lobo vivo (+5 s), senao a trilha calma
@@ -1974,7 +1987,9 @@ const MUS = {
     if (!ok) { MUS.run(c, false); MUSB.run(c, false); return; }
     const menu = UI.screen === 'start';
     if (Waves.alive() > 0 && !menu) MUS.hold = 5; else MUS.hold = Math.max(0, MUS.hold - 0.05);
-    const bat = !menu && MUS.hold > 0; MUS.run(c, !bat); MUSB.run(c, bat);
+    // combate desde o selo 'Ataque' da barra, antes de o primeiro lobo aparecer
+    const aviso = G.started && !G.over && Clock.phase === 'attack' && !G.quiet && !G.waveCleared;
+    const bat = !menu && (aviso || MUS.hold > 0); MUS.run(c, !bat); MUSB.run(c, bat);
   },  setVol(v) {
     this.vol = clamp(v, 0, 1); try { localStorage.setItem('tlp_music', String(this.vol)); } catch (e) { /* sem armazenamento */ }
     for (const s of document.querySelectorAll('.mus-slider')) s.value = Math.round(this.vol * 100);
@@ -3960,6 +3975,7 @@ function wolfSeen(w) {
 }
 // Mapa da névoa: quanto se enxerga em cada ladrilho (0 = névoa fechada, 1 = limpo). Dentro da área em que wolfSeen vale é sempre 1;
 // a borda cai aos poucos, para o lobo não surgir nem sumir de uma vez.
+const FOG_SWEEP = 12;    // segundos para a névoa atravessar o mapa ao anoitecer
 const DAWN_BAND = 400;   // meia largura da transição do amanhecer, em px do mapa
 const Fog = {
   map: null,
@@ -4088,19 +4104,21 @@ const Tasks = {
 
 /* ============================== 8. RELÓGIO + ONDAS ============================= */
 const Clock = {
-  abs: 7 * 60, day: 1, phase: 'day', ff: false,
+  abs: 7 * 60, day: 1, phase: 'day', ff: false, dormir: false,   // dormir: pode acelerar assim que todos estiverem dormindo
   holdT: 0,
-  reset() { this.abs = 7 * 60; this.day = 1; this.phase = 'day'; this.ff = false; this.holdT = 0; },
+  reset() { this.abs = 7 * 60; this.day = 1; this.phase = 'day'; this.ff = false; this.dormir = false; this.holdT = 0; },
   get min() { return ((this.abs % 1440) + 1440) % 1440; },
   phaseOf(m) { if (m >= DAY_START && m < PREP_START) return 'day'; if (m >= PREP_START && m < ATTACK_START) return 'prep'; return 'attack'; },
   update(dt) {
     const m = this.min;
+    // a noite só acelera depois que cada porquinho entrou em casa (ou, sem casa, deitou na fogueira)
+    if (this.dormir && !this.ff && G.pigs.every(p => p.dead || p.inHouse || (p.job && p.job.type === 'camp' && p.job.step === 'work'))) this.ff = true;
     const hold = this.phase === 'attack' && Waves.active && !this.ff && m >= NIGHT_HOLD && m < DAY_START;
     this.dmin = hold ? 0 : (this.ff ? FF_MIN_PER_SEC : MIN_PER_SEC) * dt;   // minutos de jogo que passaram neste passo (horta usa)
     this.abs += this.dmin;
     if (hold) { this.holdT += dt; if (this.holdT > HOLD_LIMIT) { this.holdT = 0; Waves.retreat(); } }
     const np = this.phaseOf(this.min);
-    if (np !== this.phase) { const old = this.phase; this.phase = np; if (np === 'day') this.ff = false; Game.onPhase(old, np); }
+    if (np !== this.phase) { const old = this.phase; this.phase = np; if (np === 'day') this.ff = this.dormir = false; Game.onPhase(old, np); }
   },
   isNight() { return this.phase !== 'day'; },
   period() { const m = this.min; if (m >= DAY_START && m < NOON) return 'Manhã'; if (m >= NOON && m < PREP_START) return 'Tarde'; return 'Noite'; },
@@ -4342,7 +4360,7 @@ const Game = {
       }
     } else if (np === 'attack' && !attackDay(Clock.day)) {
       // noite tranquila: sem lobos; todo mundo vai dormir e a noite passa rápido
-      G.quiet = true; Clock.ff = true;
+      G.quiet = true; Clock.dormir = true;
       for (const p of G.pigs) { if (p.dead) continue; p.forcedTower = null; if (p.onTower) p.dismount(); if (!p.inHouse) { dropCarry(p); p.abortJob(); p.goHome(false); } }
       UI.banner('Noite tranquila — os lobos atacam amanhã à noite', 'blue');
     } else if (np === 'attack') {
@@ -4368,7 +4386,7 @@ const Game = {
     }
   },
   onWaveCleared(n) {
-    G.waveCleared = true; Clock.ff = true;
+    G.waveCleared = true; Clock.dormir = true;
     // onda vencida: todo mundo desce das torres e vai dormir até amanhecer
     for (const p of G.pigs) {
       if (p.dead) continue; p.forcedTower = null;
@@ -4895,6 +4913,9 @@ const R = {
     // iluminação noturna
     const d = Clock.darkness();
     Ambient.drawSky(g, rdt, V, clamp(1 - d / 0.3, 0, 1));
+    // névoa do anoitecer: avança em tempo real (não pula quando o relógio acelera); abrir o jogo já de noite começa com ela inteira
+    const noiteFechada = Clock.min >= 18 * 60 || Clock.min < 5 * 60;
+    this.fogP = !noiteFechada ? 0 : this.fogP === undefined ? 1 : Math.min(1, this.fogP + rdt / FOG_SWEEP);
     const frente = this.dawnX();
     if (frente !== null) { this.drawSunLight(); this.drawLighting(0.62, frente); }   // amanhecendo: a escuridão cobre também a cor do sol no lado ainda escuro
     else { if (d > 0.01) this.drawLighting(d); this.drawSunLight(); }
@@ -5384,7 +5405,7 @@ const R = {
       }
       this.glow(lg, l, sx, sy, r, [[0, `rgba(0,0,0,${l.a})`], [0.55, `rgba(0,0,0,${l.a * 0.55})`], [1, 'rgba(0,0,0,0)']]);
     }
-    const fog = clamp((d - 0.25) / 0.3, 0, 1);
+    const fog = frente !== null || this.fogP > 0 ? 1 : 0;
     if (fog > 0) {
       // névoa: textura de nuvens presa ao mundo, andando devagar; só a luz das torres abre buraco nela
       const F = this.fogLayer || (this.fogLayer = document.createElement('canvas')), fg = F.getContext('2d');
@@ -5401,6 +5422,10 @@ const R = {
       };
       // toda luz de fogo tira a névoa (sem recorte de sombra: névoa na sombra pareceria um facho claro); a clareira ainda deixa a névoa mais rala num anel maior
       for (const l of lights) { if (!l.warm) continue; abrir(l, l.r, 1); if (l.camp) abrir(l, l.fog, l.k); }
+      if (frente === null && this.fogP < 1) {   // ainda chegando: apaga o que está à direita da frente
+        fg.setTransform(1, 0, 0, 1, 0, 0); fg.globalCompositeOperation = 'destination-out';
+        fg.fillStyle = this.dawnGradient(fg, lerp(-DAWN_BAND, WORLD_W + DAWN_BAND, this.fogP), [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,1)']]); fg.fillRect(0, 0, F.width, F.height);
+      }
       lg.globalCompositeOperation = 'source-over'; lg.drawImage(F, 0, 0);
     }
     if (frente !== null) this.clearLit(lg, frente);   // tira escuridão e névoa de onde já é dia
