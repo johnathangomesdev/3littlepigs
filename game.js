@@ -30,7 +30,7 @@ const CHANGELOG = [
     'À noite a luz de fogo é âmbar e tremula, diferente da luz do dia',
     'Fogueira, tochas e casas agora tiram a névoa e mostram os lobos que entram na luz',
     'A luz das tochas e da fogueira é bloqueada por árvores, pedras, construções e bichos, que fazem sombra',
-    'De dia o sol ilumina árvores, pedras, porquinhos e lobos pelo lado em que ele está',
+    'De dia o sol ilumina árvores e pedras pelo lado em que ele está',
   ] },
   { v: 'v1.56', d: '19/12/2026', items: [
     'Visual: a pixel art do jogo agora usa uma paleta única de 46 cores, a mesma dos porquinhos',
@@ -4969,7 +4969,7 @@ const R = {
     const view = p.view || 'side', cart = () => this.drawCart(x + (view === 'side' ? (p.dir < 0 ? -26 : 26) : 0), y + (view === 'up' ? -22 : view === 'down' ? 16 : 0), p.dir < 0 ? -1 : 1, p.carry.amount > 0 ? p.carry.type : null, p.movingT > 0 ? p.walkT : 0, view);
     if (p.cart && view === 'up') cart();
     const hs = p.hurtT > 0 && !p.dead ? (() => { const el = 0.3 - p.hurtT; return el < 0.24 ? pigHitSprite(p.def.id, el < 0.08 ? 1 : 0, el < 0.04 ? 1 : 0) : null; })() : null;   // levando golpe: susto e depois gemido
-    const corpo = hs || pigSprite(p.def.id, f); drawSpr(g, corpo, x, y, p.dir < 0); this.sunOn(corpo, x, y, p.dir < 0);
+    drawSpr(g, hs || pigSprite(p.def.id, f), x, y, p.dir < 0);
     if (p.cart && view !== 'up') cart();
     if (p.carry.amount > 0 && p.carry.type && !p.cart) {   // com carrinho de mão a carga vai na caçamba, não na cabeça
       g.save(); g.translate(0, f.load);
@@ -4989,7 +4989,7 @@ const R = {
     const sc = S ? ART : ART * (w.def.scale || 1);   // o Alfa em PNG já é maior na própria arte
     const spr = dead => S ? wolfSheetSprite(look, dead ? 0 : wolfFrame(w, S), dead ? 0 : f.flash) : wolfSprite(look, dead ? { leg: 0, atk: 0, flash: 0 } : f);
     if (w.dead) { g.save(); g.translate(w.x, w.y + 8); g.scale(1, -1); drawSpr(g, spr(true), 0, 10, w.dir < 0, sc); g.restore(); }
-    else { const corpo = spr(false); drawSpr(g, corpo, w.x, w.y + 10, w.dir < 0, sc); this.sunOn(corpo, w.x, w.y + 10, w.dir < 0, sc); }
+    else drawSpr(g, spr(false), w.x, w.y + 10, w.dir < 0, sc);
     g.globalAlpha = 1;
   },
   bar(x, y, w, frac, col) {
@@ -5029,7 +5029,7 @@ const R = {
     }
     q.putImageData(img, 0, 0); cache.set(key, c); return c;
   },
-  // sol no normal map (árvores, pedras, porquinhos e lobos; construções ficam de fora, o volume gerado as deixaria almofadadas).
+  // sol no normal map (árvores e pedras). Fora: construções (ficariam almofadadas) e porquinhos/lobos (o relevo borrava o rosto).
   // Desenhar logo depois do sprite: pixel virado para o sol ganha luz quente, o virado para o outro lado, sombra fria; o plano fica igual.
   sunOn(s, x, y, flip = false, scale = ART) {
     const sol = this.sun(); if (sol.alpha <= 0.01) return;
