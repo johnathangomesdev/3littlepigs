@@ -34,6 +34,7 @@ const CHANGELOG = [
     'As casas iluminam bem mais do lado de fora, e os lobos somem e aparecem aos poucos na névoa',
     'Ao amanhecer a luz do sol entra pela esquerda e avança pelo mapa',
     'Robô (modo DEV): a muralha agora passa encostada nas torres',
+    'À noite a fogueira, as tochas e as casas fazem sombra a partir de um mapa de alturas',
   ] },
   { v: 'v1.56', d: '19/12/2026', items: [
     'Visual: a pixel art do jogo agora usa uma paleta única de 46 cores, a mesma dos porquinhos',
@@ -4623,14 +4624,18 @@ function pickAt(wx, wy) {
    O shader anda no occ na direção do sol; se achar algo mais alto que o raio, o pixel está na sombra. */
 const Luz3D = {
   on: false, gl: null, falhou: false,
+  program(frag) {
+    const gl = this.gl, sh = (tipo, src) => { const o = gl.createShader(tipo); gl.shaderSource(o, src); gl.compileShader(o); return o; }, pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p; varying vec2 uv; void main() { uv = vec2(p.x, -p.y) * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }'));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, frag)); gl.bindAttribLocation(pr, 0, 'p'); gl.linkProgram(pr);
+    return gl.getProgramParameter(pr, gl.LINK_STATUS) ? pr : null;
+  },
   init() {
     if (this.gl || this.falhou) return !!this.gl;
-    const cv = document.createElement('canvas'), gl = cv.getContext('webgl');
+    const cv = document.createElement('canvas'), gl = cv.getContext('webgl');   // um contexto para o sol e para as luzes da noite
     if (!gl) { this.falhou = true; return false; }
-    const sh = (tipo, src) => { const o = gl.createShader(tipo); gl.shaderSource(o, src); gl.compileShader(o); return o; };
-    const pr = gl.createProgram();
-    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p; varying vec2 uv; void main() { uv = vec2(p.x, -p.y) * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }'));
-    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `
+    this.gl = gl;
+    const pr = this.program(`
       precision mediump float; varying vec2 uv; uniform sampler2D alt, occ; uniform vec2 tam, sol; uniform float forca;
       void main() {
         vec4 a = texture2D(alt, uv); if (a.b > 0.5) discard;
@@ -4642,9 +4647,9 @@ const Luz3D = {
           if (texture2D(occ, q / tam).r * 255.0 >= h) { gl_FragColor = vec4(vec3(0.03, 0.07, 0.2) * forca, forca); return; }
         }
         discard;
-      }`));
-    gl.linkProgram(pr);
-    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { this.falhou = true; return false; }
+      }`);
+    if (!pr) { this.gl = null; this.falhou = true; return false; }
+    this.solPr = pr;
     gl.useProgram(pr);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const p = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(p); gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
@@ -4659,13 +4664,13 @@ const Luz3D = {
     return true;
   },
   // sprite pintado com a própria elevação (guardado no sprite); null quando o navegador não deixa ler os pixels
-  elevacao(s, recebe) {
-    const chave = recebe ? 'elev' : 'chapado';
+  elevacao(s, modo) {
+    const chave = 'mapa_' + modo, recebe = modo !== 'chapado';
     if (s[chave] !== undefined) return s[chave];
     const W = s.cv.width, H = s.cv.height, c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d'); g.drawImage(s.cv, 0, 0);
     let img; try { img = g.getImageData(0, 0, W, H); } catch (e) { return s[chave] = null; }
-    const d = img.data, meia = Math.min(255, Math.round(W * ART * 0.35));
+    const d = img.data, meia = modo === 'obra' ? 2 : Math.min(255, Math.round(W * ART * 0.35));
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = (y * W + x) * 4;
       if (d[i + 3] < 128) { d[i + 3] = 0; continue; }
@@ -4673,31 +4678,78 @@ const Luz3D = {
     }
     g.putImageData(img, 0, 0); return s[chave] = c;
   },
+  // ---------- noite: sombras de fogueira, tochas e casas pelo mesmo heightmap ----------
+  // mapas uma vez por quadro; devolve false sem WebGL ou via file:// (ficam as sombras geométricas)
+  nightMaps() {
+    if (!this.init()) return false;
+    if (!this.luzPr) {
+      const gl = this.gl;
+      this.luzPr = this.program(`
+        precision mediump float; varying vec2 uv; uniform sampler2D alt, occ; uniform vec2 tam, luz; uniform float altura, livre;
+        void main() {
+          vec4 a = texture2D(alt, uv); float z = a.r * 255.0, meia = a.g * 255.0;
+          vec2 p0 = uv * tam + vec2(0.0, z);
+          for (int i = 1; i <= 40; i++) {
+            float f = float(i) / 40.0; vec2 q = mix(p0, luz, f);
+            if (distance(q, luz) <= livre) break;
+            if (distance(q, p0) <= meia * 2.0) continue;
+            if (texture2D(occ, q / tam).r * 255.0 >= mix(z, altura, f)) { gl_FragColor = vec4(0.0, 0.0, 0.0, 0.85); return; }
+          }
+          discard;
+        }`);
+      if (!this.luzPr) return false;
+      this.lu = {}; for (const n of ['alt', 'occ', 'tam', 'luz', 'altura', 'livre']) this.lu[n] = gl.getUniformLocation(this.luzPr, n);
+    }
+    const L = [], a = R.s2w(0, 0), b = R.s2w(R.W, R.H), perto = (x, y) => x > a.x - 200 && x < b.x + 200 && y > a.y - 200 && y < b.y + 260;
+    for (const n of G.nodes) if (n.amount > 0 && perto(n.cx, n.cy)) L.push([n.ty * TILE + TILE - 2, 0, n]);
+    for (const e of G.buildings) if (e.complete && !e.ruined && e.type !== 'road' && e.type !== 'farm' && perto(e.cx, e.cy)) L.push([e.bottom - 1, 1, e]);
+    for (const p of G.pigs) if (!p.dead && !p.inHouse && !p.onTower) L.push([p.y + 8, 2, p]);
+    for (const w of G.wolves) if (!w.dead && w.vis > 0.02) L.push([w.y + 8, 3, w]);
+    L.sort((p, q) => p[0] - q[0]);
+    return this.maps(L, true);
+  },
+  // máscara de sombra de uma luz, no formato de R.shadowOf: cv de lado l_R, 1 pixel = 2 px do mundo, centrada na chama
+  lightMask(l, cv, lado) {
+    const gl = this.gl, A = this.area, sx = Math.floor((l.x - lado - A.x) / 2), sy = Math.floor((l.y - lado - A.y) / 2), w = A.w / 2, h = A.h / 2;
+    gl.useProgram(this.luzPr); gl.viewport(0, 0, w, h);
+    gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.max(0, sx), Math.max(0, h - sy - lado), Math.max(0, Math.min(w, sx + lado) - Math.max(0, sx)), Math.max(0, Math.min(h, sy + lado) - Math.max(0, sy)));
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform1i(this.lu.alt, 0); gl.uniform1i(this.lu.occ, 1); gl.uniform2f(this.lu.tam, A.w, A.h);
+    gl.uniform2f(this.lu.luz, l.bx - A.x, l.by - A.y); gl.uniform1f(this.lu.altura, l.altura); gl.uniform1f(this.lu.livre, l.livre);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
+    cv.getContext('2d').drawImage(this.cv, sx, sy, lado, lado, 0, 0, lado, lado);
+  },
   // L = objetos visíveis já em ordem de profundidade. Devolve false se não deu para desenhar (aí ficam as sombras antigas).
   draw(L) {
-    const sol = R.sun(); if (!this.on || sol.alpha <= 0.01 || !this.init()) return false;
+    const sol = R.sun(); if (!this.on || sol.alpha <= 0.01 || !this.init() || !this.maps(L, false)) return false;
+    const gl = this.gl, A = this.area;
+    gl.useProgram(this.solPr); gl.viewport(0, 0, A.w / 2, A.h / 2); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform2f(this.u.tam, A.w, A.h); gl.uniform2f(this.u.sol, sol.c, sol.d); gl.uniform1f(this.u.forca, sol.alpha * 1.4);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return true;
+  },
+  // desenha os dois mapas e manda para a placa de vídeo. De noite as construções também fazem e recebem sombra.
+  maps(L, noite) {
     const gl = this.gl, M = 160, a = R.s2w(0, 0), b = R.s2w(R.W, R.H);
     const x0 = Math.floor((a.x - M) / 2) * 2, y0 = Math.floor((a.y - M) / 2) * 2, w = Math.ceil((b.x - x0 + M) / 2), h = Math.ceil((b.y - y0 + M) / 2);
-    for (const c of [this.alt, this.occ]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    for (const c of [this.alt, this.occ, this.cv]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     const A = this.alt.getContext('2d'), O = this.occ.getContext('2d');
     for (const [c, g] of [[this.alt, A], [this.occ, O]]) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.setTransform(0.5, 0, 0, 0.5, -x0 / 2, -y0 / 2); g.imageSmoothingEnabled = false; }
     O.globalCompositeOperation = 'lighten';
     for (const [, k, e] of L) {
-      let o = R.casterSprite(k, e); const recebe = k !== 1;
-      if (k === 1 && e.type !== 'fence' && e.type !== 'gate') o = { s: R.buildingSprite(e), x: e.cx, y: e.bottom, flip: false };
+      const muro = k === 1 && (e.type === 'fence' || e.type === 'gate'), obra = k === 1 && !muro;
+      const o = obra ? { s: R.buildingSprite(e), x: e.cx, y: e.bottom, flip: false } : R.casterSprite(k, e);
+      if (muro && noite) { O.fillStyle = 'rgb(22,0,0)'; O.fillRect(e.tx * TILE + 9, e.ty * TILE + 9, e.w * TILE - 18, e.h * TILE - 18); }
       if (!o || !o.s) continue;
-      const img = this.elevacao(o.s, recebe); if (!img) return false;
+      const img = this.elevacao(o.s, obra ? (noite ? 'obra' : 'chapado') : 'vivo'); if (!img) return false;
       A.save(); A.translate(Math.round(o.x), Math.round(o.y)); if (o.flip) A.scale(-1, 1);
       A.drawImage(img, -o.s.ax * ART, -o.s.ay * ART, img.width * ART, img.height * ART); A.restore();
-      if (!recebe) continue;   // construções ainda não fazem parte do protótipo
-      const rx = o.s.cv.width * ART * 0.3, ry = rx * 0.5, alt = Math.min(255, Math.round(o.s.ay * ART * 0.8));
-      O.fillStyle = `rgb(${alt},0,0)`; O.beginPath(); O.ellipse(o.x, o.y - ry * 0.6, rx, ry, 0, 0, 7); O.fill();
+      const alt = Math.min(255, Math.round(o.s.ay * ART * 0.8));
+      O.fillStyle = `rgb(${alt},0,0)`;
+      if (obra) { if (noite) O.fillRect(e.tx * TILE + 4, e.ty * TILE + 4, e.w * TILE - 8, e.h * TILE - 8); continue; }
+      const rx = o.s.cv.width * ART * 0.3, ry = rx * 0.5; O.beginPath(); O.ellipse(o.x, o.y - ry * 0.6, rx, ry, 0, 0, 7); O.fill();
     }
-    if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; }
-    gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     [this.alt, this.occ].forEach((c, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, this.tex[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); });
-    gl.uniform2f(this.u.tam, w * 2, h * 2); gl.uniform2f(this.u.sol, sol.c, sol.d); gl.uniform1f(this.u.forca, sol.alpha * 1.4);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.area = { x: x0, y: y0, w: w * 2, h: h * 2 };
     return true;
   },
@@ -5190,6 +5242,7 @@ const R = {
     }
     for (const p of G.pigs) if (!p.dead && !p.inHouse && !p.onTower) add(2, p, p.x, p.y + 7, 7, 4);
     for (const w of G.wolves) if (!w.dead) add(3, w, w.x, w.y + 7, 11, 4);
+    S.setTransform(1, 0, 0, 1, 0, 0); if (this.gpu) Luz3D.lightMask(l, cv, R);   // sombra pelo heightmap; abaixo, o normal map de cada sprite
     S.setTransform(0.5, 0, 0, 0.5, R / 2 - l.x * 0.5, R / 2 - l.y * 0.5); S.imageSmoothingEnabled = false; S.fillStyle = '#000';
     // do mais longe para o mais perto: quem está atrás da chama (mais acima) mostra o lado aceso; quem está na frente, o lado escuro
     for (const o of obst.sort((p, q) => q.d - p.d)) {
@@ -5199,10 +5252,11 @@ const R = {
         const sombreado = this.shaded(spr.s, lx / m, ly / m, lz / m) || (o.y > by + 8 ? this.silhouette(spr.s) : null);
         const desenhar = cv => S.drawImage(cv, -spr.s.ax * ART, -spr.s.ay * ART, spr.s.cv.width * ART, spr.s.cv.height * ART);
         S.save(); S.translate(Math.round(spr.x), Math.round(spr.y)); if (spr.flip) S.scale(-1, 1);
-        S.globalCompositeOperation = 'destination-out'; desenhar(spr.s.cv); S.globalCompositeOperation = 'source-over';
+        if (!this.gpu) { S.globalCompositeOperation = 'destination-out'; desenhar(spr.s.cv); S.globalCompositeOperation = 'source-over'; }
         if (sombreado) desenhar(sombreado);
         S.restore();
       }
+      if (this.gpu) continue;   // a sombra no chão já veio do heightmap
       const c = [[o.x - o.hw, o.y - o.hh], [o.x + o.hw, o.y - o.hh], [o.x + o.hw, o.y + o.hh], [o.x - o.hw, o.y + o.hh]], f = 3 * R / Math.max(8, o.d);
       for (let i = 0; i < 4; i++) {
         const [ax, ay] = c[i], [cx, cy] = c[(i + 1) % 4], nx = cy - ay, ny = ax - cx;
@@ -5252,11 +5306,17 @@ const R = {
     const lights = this.lights();
     // tremular do fogo: f = quanto a luz oscila (1 = chama aberta, menor = lampião ou janela)
     const pisca = l => 1 + (l.warm ? l.f || 0.4 : 0.2) * (0.07 * Math.sin(this.t * 11 + l.x) + 0.05 * Math.sin(this.t * 23 + l.y));
-    const pool = this.shadowPool || (this.shadowPool = []); let n = 0;
+    // sombras custam caro: os mapas e cada máscara são refeitos a cada 4 quadros, em rodízio
+    const cache = this.shadowCache || (this.shadowCache = new WeakMap()), quadro = this.quadro = (this.quadro || 0) + 1; let n = 0;
+    if (quadro % 4 === 0 || !this.gpu) this.gpu = Luz3D.nightMaps();
     for (const l of lights) {
       const s = this.w2s(l.x, l.y), sx = s.x * this.dpr, sy = s.y * this.dpr, r = l.r * z * pisca(l), alcance = Math.max(r, (l.fog || 0) * z);
       if (sx < -alcance || sy < -alcance || sx > L.width + alcance || sy > L.height + alcance) continue;
-      if (l.chama) { l.sombra = this.shadowOf(l, pool[n] || (pool[n] = document.createElement('canvas'))); n++; }
+      if (l.chama) {
+        let cv = cache.get(l.fonte); const nova = !cv; if (nova) cache.set(l.fonte, cv = document.createElement('canvas'));
+        if (nova || (quadro + n) % 4 === 0) this.shadowOf(l, cv);
+        l.sombra = cv; n++;
+      }
       this.glow(lg, l, sx, sy, r, [[0, `rgba(0,0,0,${l.a})`], [0.55, `rgba(0,0,0,${l.a * 0.55})`], [1, 'rgba(0,0,0,0)']]);
     }
     const fog = clamp((d - 0.25) / 0.3, 0, 1);
@@ -5311,14 +5371,14 @@ const R = {
   },
   lights() {
     const out = [];
-    for (const t of G.torches) if (!(t.house && t.house.ruined)) out.push({ x: t.x, y: t.y - 32, r: 125, a: 0.95, warm: true, f: 1, chama: true, bx: t.x, by: t.y, casa: t.house });
+    for (const t of G.torches) if (!(t.house && t.house.ruined)) out.push({ x: t.x, y: t.y - 32, r: 125, a: 0.95, warm: true, f: 1, chama: true, bx: t.x, by: t.y, casa: t.house, altura: 40, livre: 6, fonte: t });
     for (const b of G.buildings) {
       if (b.type === 'tower' && b.complete) out.push({ x: b.cx, y: b.cy, r: towerLightR(b) * 1.15, a: 0.9, warm: true, tower: true });
-      if (b.type === 'house' && b.complete && !b.ruined) out.push({ x: b.cx, y: b.bottom - 30, r: b.occupants.length ? 150 : 120, a: 0.9, warm: true });
+      if (b.type === 'house' && b.complete && !b.ruined) out.push({ x: b.cx, y: b.bottom - 30, r: b.occupants.length ? 150 : 120, a: 0.9, warm: true, chama: true, bx: b.cx, by: b.cy, casa: b, fonte: b, altura: 40, livre: Math.max(b.w, b.h) * TILE * 0.6 });
     }
     if (G.camp) {
       const T = campTier();
-      out.push({ x: G.camp.cx, y: G.camp.cy - 4, r: T.light, a: 0.95, warm: true, camp: true, fog: T.fog, k: T.k, f: G.camp.lv ? 0.4 : 1, chama: !G.camp.lv, bx: G.camp.cx, by: G.camp.cy });
+      out.push({ x: G.camp.cx, y: G.camp.cy - 4, r: T.light, a: 0.95, warm: true, camp: true, fog: T.fog, k: T.k, f: G.camp.lv ? 0.4 : 1, chama: true, bx: G.camp.cx, by: G.camp.cy, altura: [32, 80, 110][G.camp.lv || 0], livre: 24, fonte: G.camp });
       if (T.glow) out.push({ x: G.camp.cx, y: G.camp.bottom - T.glow, r: 70, a: 0.9, warm: true });   // a própria lâmpada
     }
     for (const p of G.projectiles) out.push({ x: p.x, y: p.y, r: 30, a: 0.7 });
