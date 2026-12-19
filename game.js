@@ -31,6 +31,7 @@ const CHANGELOG = [
     'Fogueira, tochas e casas agora tiram a névoa e mostram os lobos que entram na luz',
     'A luz das tochas e da fogueira é bloqueada por árvores, pedras, construções e bichos, que fazem sombra',
     'De dia o sol ilumina árvores e pedras pelo lado em que ele está',
+    'As casas iluminam bem mais do lado de fora, e os lobos somem e aparecem aos poucos na névoa',
   ] },
   { v: 'v1.56', d: '19/12/2026', items: [
     'Visual: a pixel art do jogo agora usa uma paleta única de 46 cores, a mesma dos porquinhos',
@@ -3906,6 +3907,35 @@ function wolfSeen(w) {
   for (const b of G.buildings) if (b.type === 'tower' && b.complete && dist(b.cx, b.cy, w.x, w.y) <= towerLightR(b)) return true;
   return R.lights().some(l => l.warm && dist(l.x, l.y, w.x, w.y) <= l.r * 0.7);   // onde a névoa abriu, o lobo aparece
 }
+// Mapa da névoa: quanto se enxerga em cada ladrilho (0 = névoa fechada, 1 = limpo). Dentro da área em que wolfSeen vale é sempre 1;
+// a borda cai aos poucos, para o lobo não surgir nem sumir de uma vez.
+const Fog = {
+  map: null,
+  build() {
+    const M = this.map || (this.map = new Float32Array(MAP_W * MAP_H)); M.fill(0);
+    const fonte = (x, y, cheio, fim) => {
+      for (let j = Math.max(0, Math.floor((y - fim) / TILE)); j <= Math.min(MAP_H - 1, Math.floor((y + fim) / TILE)); j++)
+        for (let i = Math.max(0, Math.floor((x - fim) / TILE)); i <= Math.min(MAP_W - 1, Math.floor((x + fim) / TILE)); i++) {
+          const v = clamp((fim - dist(x, y, tc(i), tc(j))) / (fim - cheio), 0, 1), k = j * MAP_W + i; if (v > M[k]) M[k] = v;
+        }
+    };
+    for (const l of R.lights()) if (l.warm) fonte(l.x, l.y, l.r * 0.7, l.r * 1.1);
+    for (const b of G.buildings) if (b.type === 'tower' && b.complete) fonte(b.cx, b.cy, towerLightR(b), towerLightR(b) * 1.2);
+    const T = campTier(); if (G.camp && T.see) fonte(G.camp.cx, G.camp.cy, T.see, T.see + 64);
+  },
+  // valor no ponto (x, y) do mundo, interpolado entre os centros dos ladrilhos
+  at(x, y) {
+    const fx = clamp(x / TILE - 0.5, 0, MAP_W - 1.001), fy = clamp(y / TILE - 0.5, 0, MAP_H - 1.001), i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, M = this.map, k = j * MAP_W + i;
+    return (M[k] * (1 - u) + M[k + 1] * u) * (1 - v) + (M[k + MAP_W] * (1 - u) + M[k + MAP_W + 1] * u) * v;
+  },
+  // w.vis persegue o valor do mapa: leva ~1 s para sumir ou aparecer por inteiro
+  update(dt) {
+    if (!fogOn()) { for (const w of G.wolves) w.vis = 1; return; }
+    if (!G.wolves.length) return;
+    this.build();
+    for (const w of G.wolves) { const alvo = wolfSeen(w) ? 1 : this.at(w.x, w.y); w.vis = w.vis === undefined ? alvo : w.vis + clamp(alvo - w.vis, -dt, dt); }
+  },
+};
 // Textura da névoa (512x512, emenda nas bordas): nuvens claras sobre um véu azulado.
 let FOG_TEX = null;
 function fogTexture() {
@@ -4624,7 +4654,8 @@ const R = {
     for (const p of G.piles) if (inV(p.cx, p.cy)) L.push([p.ty * TILE + 20, 7, p]);
     for (const bd of G.buildings) if (bd.type !== 'farm' && bd.type !== 'road' && inV(bd.cx, bd.cy)) L.push([bd.bottom - 1, 1, bd]);
     for (const p of G.pigs) if (!p.dead && !p.inHouse && !p.onTower) L.push([p.y + 8, 2, p]);
-    for (const w of G.wolves) if (wolfSeen(w)) L.push([w.y + 8, 3, w]);
+    Fog.update(rdt);
+    for (const w of G.wolves) if (w.vis > 0.02) L.push([w.y + 8, 3, w]);
     for (const gr of G.graves) L.push([gr.y + 6, 4, gr]);
     for (const t of G.torches) L.push([t.y, 5, t]);
     if (G.camp) L.push([G.camp.bottom - 6, 6, G.camp]);
@@ -4984,7 +5015,7 @@ const R = {
   drawWolf(w) {
     const g = this.g, moving = w.movingT > 0;
     const f = { leg: moving ? Math.floor(w.walkT * 10) % 4 : 0, atk: w.atkAnim > 0 ? 1 : 0, flash: w.hurtT > 0 ? 1 : 0 };
-    if (w.dead) g.globalAlpha = clamp(1 - w.deadT / 1.6, 0, 1);
+    g.globalAlpha = (w.dead ? clamp(1 - w.deadT / 1.6, 0, 1) : 1) * (w.vis ?? 1);
     const look = w.def.look, S = imgReady('wolf_' + look) && WOLF_SHEET[look];
     const sc = S ? ART : ART * (w.def.scale || 1);   // o Alfa em PNG já é maior na própria arte
     const spr = dead => S ? wolfSheetSprite(look, dead ? 0 : wolfFrame(w, S), dead ? 0 : f.flash) : wolfSprite(look, dead ? { leg: 0, atk: 0, flash: 0 } : f);
@@ -5166,7 +5197,7 @@ const R = {
     for (const t of G.torches) if (!(t.house && t.house.ruined)) out.push({ x: t.x, y: t.y - 32, r: 125, a: 0.95, warm: true, f: 1, chama: true, bx: t.x, by: t.y, casa: t.house });
     for (const b of G.buildings) {
       if (b.type === 'tower' && b.complete) out.push({ x: b.cx, y: b.cy, r: towerLightR(b) * 1.15, a: 0.9, warm: true, tower: true });
-      if (b.type === 'house' && b.complete && !b.ruined) out.push({ x: b.cx, y: b.bottom - 30, r: b.occupants.length ? 85 : 60, a: 0.75, warm: true });
+      if (b.type === 'house' && b.complete && !b.ruined) out.push({ x: b.cx, y: b.bottom - 30, r: b.occupants.length ? 150 : 120, a: 0.9, warm: true });
     }
     if (G.camp) {
       const T = campTier();
