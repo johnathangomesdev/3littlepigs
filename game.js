@@ -29,6 +29,7 @@ const CHANGELOG = [
     'Os lagos agora cintilam e refletem o que está na margem',
     'À noite a luz de fogo é âmbar e tremula, diferente da luz do dia',
     'Fogueira, tochas e casas agora tiram a névoa e mostram os lobos que entram na luz',
+    'A luz das tochas e da fogueira é bloqueada por árvores, pedras, construções e bichos, que fazem sombra',
   ] },
   { v: 'v1.56', d: '19/12/2026', items: [
     'Visual: a pixel art do jogo agora usa uma paleta única de 46 cores, a mesma dos porquinhos',
@@ -4677,6 +4678,10 @@ const R = {
     this.drawOverlays();
     Cam.x = cx0; Cam.y = cy0;
   },
+  silhouette(s) {
+    if (!s.sil) { const c = document.createElement('canvas'); c.width = s.cv.width; c.height = s.cv.height; const q = c.getContext('2d'); q.drawImage(s.cv, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#000'; q.fillRect(0, 0, c.width, c.height); s.sil = c; }
+    return s.sil;
+  },
   // sprite, base (x, y) e lado de quem projeta sombra e reflexo; null para quem não projeta (cercas têm sombra própria)
   casterSprite(k, e) {
     let s = null, x = 0, y = 0, flip = false;
@@ -4763,9 +4768,8 @@ const R = {
       if (k === 1 && e.complete && (e.type === 'fence' || e.type === 'gate')) { wallShadow(S, e, sol); any = true; continue; }
       const o = this.casterSprite(k, e); if (!o) continue;
       const { s, x, y, flip } = o;
-      if (!s.sil) { const c = document.createElement('canvas'); c.width = s.cv.width; c.height = s.cv.height; const q = c.getContext('2d'); q.drawImage(s.cv, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#000'; q.fillRect(0, 0, c.width, c.height); s.sil = c; }
       S.save(); S.translate(Math.round(x), Math.round(y)); S.transform(1, 0, sol.c, sol.d, 0, 0); if (flip) S.scale(-1, 1);
-      S.drawImage(s.sil, -s.ax * ART, -s.ay * ART, s.cv.width * ART, s.cv.height * ART); S.restore(); any = true;
+      S.drawImage(this.silhouette(s), -s.ax * ART, -s.ay * ART, s.cv.width * ART, s.cv.height * ART); S.restore(); any = true;
     }
     if (!any) return;
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = sol.alpha; g.drawImage(this.shCv, 0, 0); g.restore();
@@ -4992,6 +4996,59 @@ const R = {
     g.fillStyle = '#4a2a2a'; g.fillRect(Math.round(x - w / 2), Math.round(y), w, 4);
     g.fillStyle = col || (frac > 0.6 ? '#6fcf4a' : frac > 0.3 ? '#e7c13a' : '#e0473a'); g.fillRect(Math.round(x - w / 2), Math.round(y), Math.round(w * clamp(frac, 0, 1)), 4);
   },
+  // Sombra de uma chama aberta, em coordenadas do mundo (meia resolução, borda em pixel art). A luz sai do pé da chama (bx, by):
+  // cada obstáculo apaga o que está atrás dele; o lado virado para a chama continua aceso.
+  shadowOf(l, cv) {
+    const R = Math.ceil(Math.max(l.r, l.fog || 0) * 1.15), bx = l.bx, by = l.by, S = cv.getContext('2d'), obst = [];
+    if (cv.width !== R) { cv.width = cv.height = R; } else S.clearRect(0, 0, R, R);
+    cv.R = R;
+    const add = (k, e, x, y, hw, hh) => {   // (x, y) = centro da base; hw, hh = meia largura e meia altura
+      const d = dist(bx, by, x, y);
+      if (d < R && !(Math.abs(bx - x) <= hw + 4 && Math.abs(by - y) <= hh + 4)) obst.push({ d, k, e, x, y, hw, hh });
+    };
+    for (const n of G.nodes) if (n.amount > 0) add(0, n, n.cx, n.ty * TILE + TILE - 7, n.kind === 'tree' ? 9 : 12, 5);
+    for (const b of G.buildings) if (b.complete && !b.ruined && b.type !== 'road' && b.type !== 'farm' && b !== l.casa) {
+      const fino = b.type === 'fence' || b.type === 'gate' ? 9 : 2;
+      add(1, b, b.cx, b.cy, b.w * TILE / 2 - fino, b.h * TILE / 2 - fino);
+    }
+    for (const p of G.pigs) if (!p.dead && !p.inHouse && !p.onTower) add(2, p, p.x, p.y + 7, 7, 4);
+    for (const w of G.wolves) if (!w.dead) add(3, w, w.x, w.y + 7, 11, 4);
+    S.setTransform(0.5, 0, 0, 0.5, R / 2 - l.x * 0.5, R / 2 - l.y * 0.5); S.imageSmoothingEnabled = false; S.fillStyle = '#000';
+    // do mais longe para o mais perto: quem está atrás da chama (mais acima) mostra o lado aceso; quem está na frente, o lado escuro
+    for (const o of obst.sort((p, q) => q.d - p.d)) {
+      const spr = this.casterSprite(o.k, o.e);
+      if (spr) {
+        const frente = o.y > by + 8;
+        if (frente) { S.globalAlpha = 0.75; } else S.globalCompositeOperation = 'destination-out';
+        S.save(); S.translate(Math.round(spr.x), Math.round(spr.y)); if (spr.flip) S.scale(-1, 1);
+        S.drawImage(frente ? this.silhouette(spr.s) : spr.s.cv, -spr.s.ax * ART, -spr.s.ay * ART, spr.s.cv.width * ART, spr.s.cv.height * ART);
+        S.restore(); S.globalAlpha = 1; S.globalCompositeOperation = 'source-over';
+      }
+      const c = [[o.x - o.hw, o.y - o.hh], [o.x + o.hw, o.y - o.hh], [o.x + o.hw, o.y + o.hh], [o.x - o.hw, o.y + o.hh]], f = 3 * R / Math.max(8, o.d);
+      for (let i = 0; i < 4; i++) {
+        const [ax, ay] = c[i], [cx, cy] = c[(i + 1) % 4], nx = cy - ay, ny = ax - cx;
+        if (nx * ((ax + cx) / 2 - bx) + ny * ((ay + cy) / 2 - by) <= 0) continue;   // só as arestas de costas para a chama
+        S.beginPath(); S.moveTo(ax, ay); S.lineTo(cx, cy); S.lineTo(cx + (cx - bx) * f, cy + (cy - by) * f); S.lineTo(ax + (ax - bx) * f, ay + (ay - by) * f); S.fill();
+      }
+    }
+    return cv;
+  },
+  // mancha de luz redonda de raio r (pixels da tela) no contexto ctx; chama aberta (l.sombra) sai recortada pelas sombras
+  glow(ctx, l, sx, sy, r, stops) {
+    const z = Cam.z * this.dpr, S = l.sombra;
+    let g = ctx, x = sx, y = sy, raio = r;
+    if (S) {
+      const T = this.glowTmp || (this.glowTmp = document.createElement('canvas'));
+      if (T.width !== S.width) { T.width = T.height = S.width; }
+      g = T.getContext('2d'); g.clearRect(0, 0, T.width, T.height); x = y = T.width / 2; raio = r / z / 2;
+    }
+    const gr = g.createRadialGradient(x, y, 0, x, y, raio); for (const [p, c] of stops) gr.addColorStop(p, c);
+    g.fillStyle = gr; g.fillRect(x - raio, y - raio, raio * 2, raio * 2);
+    if (S) {
+      g.globalCompositeOperation = 'destination-out'; g.drawImage(S, 0, 0); g.globalCompositeOperation = 'source-over';
+      ctx.imageSmoothingEnabled = false; ctx.drawImage(g.canvas, sx - S.R * z, sy - S.R * z, S.R * 2 * z, S.R * 2 * z);
+    }
+  },
   drawLighting(d) {
     const lg = this.lg, L = this.light, z = Cam.z * this.dpr;
     lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, L.width, L.height);
@@ -5000,11 +5057,12 @@ const R = {
     const lights = this.lights();
     // tremular do fogo: f = quanto a luz oscila (1 = chama aberta, menor = lampião ou janela)
     const pisca = l => 1 + (l.warm ? l.f || 0.4 : 0.2) * (0.07 * Math.sin(this.t * 11 + l.x) + 0.05 * Math.sin(this.t * 23 + l.y));
+    const pool = this.shadowPool || (this.shadowPool = []); let n = 0;
     for (const l of lights) {
-      const s = this.w2s(l.x, l.y), sx = s.x * this.dpr, sy = s.y * this.dpr, r = l.r * z * pisca(l);
-      if (sx < -r || sy < -r || sx > L.width + r || sy > L.height + r) continue;
-      const gr = lg.createRadialGradient(sx, sy, 0, sx, sy, r); gr.addColorStop(0, `rgba(0,0,0,${l.a})`); gr.addColorStop(0.55, `rgba(0,0,0,${l.a * 0.55})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      lg.fillStyle = gr; lg.fillRect(sx - r, sy - r, r * 2, r * 2);
+      const s = this.w2s(l.x, l.y), sx = s.x * this.dpr, sy = s.y * this.dpr, r = l.r * z * pisca(l), alcance = Math.max(r, (l.fog || 0) * z);
+      if (sx < -alcance || sy < -alcance || sx > L.width + alcance || sy > L.height + alcance) continue;
+      if (l.chama) { l.sombra = this.shadowOf(l, pool[n] || (pool[n] = document.createElement('canvas'))); n++; }
+      this.glow(lg, l, sx, sy, r, [[0, `rgba(0,0,0,${l.a})`], [0.55, `rgba(0,0,0,${l.a * 0.55})`], [1, 'rgba(0,0,0,0)']]);
     }
     const fog = clamp((d - 0.25) / 0.3, 0, 1);
     if (fog > 0) {
@@ -5019,10 +5077,9 @@ const R = {
       fg.globalAlpha = 1; fg.setTransform(1, 0, 0, 1, 0, 0); fg.globalCompositeOperation = 'destination-out';
       const abrir = (l, raio, k) => {
         const s = this.w2s(l.x, l.y), sx = s.x * this.dpr, sy = s.y * this.dpr, r = raio * z;
-        const gr = fg.createRadialGradient(sx, sy, 0, sx, sy, r); gr.addColorStop(0, `rgba(0,0,0,${k})`); gr.addColorStop(0.7, `rgba(0,0,0,${0.92 * k})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
-        fg.fillStyle = gr; fg.fillRect(sx - r, sy - r, r * 2, r * 2);
+        this.glow(fg, { ...l, sombra: null }, sx, sy, r, [[0, `rgba(0,0,0,${k})`], [0.7, `rgba(0,0,0,${0.92 * k})`], [1, 'rgba(0,0,0,0)']]);
       };
-      // toda luz de fogo tira a névoa; a clareira ainda deixa a névoa mais rala num anel maior
+      // toda luz de fogo tira a névoa (sem recorte de sombra: névoa na sombra pareceria um facho claro); a clareira ainda deixa a névoa mais rala num anel maior
       for (const l of lights) { if (!l.warm) continue; abrir(l, l.r, 1); if (l.camp) abrir(l, l.fog, l.k); }
       lg.globalCompositeOperation = 'source-over'; lg.drawImage(F, 0, 0);
     }
@@ -5036,16 +5093,12 @@ const R = {
       if (!l.warm) continue;
       const s = this.w2s(l.x, l.y), sx = s.x * this.dpr, sy = s.y * this.dpr, p = pisca(l), r = l.r * z * p;
       if (sx < -r || sy < -r || sx > L.width + r || sy > L.height + r) continue;
-      const gr = wg.createRadialGradient(sx, sy, 0, sx, sy, r); gr.addColorStop(0, 'rgba(255,184,92,.9)'); gr.addColorStop(0.55, 'rgba(255,128,48,.6)'); gr.addColorStop(1, 'rgba(200,70,40,0)');
-      wg.fillStyle = gr; wg.fillRect(sx - r, sy - r, r * 2, r * 2);
-      brilhos.push([sx, sy, r * 0.62, 0.48 * k * p * p]);
+      this.glow(wg, l, sx, sy, r, [[0, 'rgba(255,184,92,.9)'], [0.55, 'rgba(255,128,48,.6)'], [1, 'rgba(200,70,40,0)']]);
+      brilhos.push([l, sx, sy, r * 0.62, 0.48 * k * p * p]);
     }
     g.globalCompositeOperation = 'multiply'; g.globalAlpha = k; g.drawImage(W, 0, 0); g.globalAlpha = 1;
     g.globalCompositeOperation = 'lighter';
-    for (const [sx, sy, r, a] of brilhos) {
-      const gr = g.createRadialGradient(sx, sy, 0, sx, sy, r); gr.addColorStop(0, `rgba(255,160,50,${a})`); gr.addColorStop(1, 'rgba(255,120,30,0)');
-      g.fillStyle = gr; g.fillRect(sx - r, sy - r, r * 2, r * 2);
-    }
+    for (const [l, sx, sy, r, a] of brilhos) this.glow(g, l, sx, sy, r, [[0, `rgba(255,160,50,${a})`], [1, 'rgba(255,120,30,0)']]);
     if (G.camp && G.camp.lv === 2 && d > 0.15) {
       const s = this.w2s(G.camp.cx, G.camp.bottom - CAMP_TIERS[2].glow), sx = s.x * this.dpr, sy = s.y * this.dpr, len = 300 * z, a0 = this.t * 0.9;
       const gr = g.createRadialGradient(sx, sy, 0, sx, sy, len); gr.addColorStop(0, `rgba(255,236,160,${0.34 * d / 0.62})`); gr.addColorStop(1, 'rgba(255,236,160,0)');
@@ -5056,18 +5109,20 @@ const R = {
   },
   lights() {
     const out = [];
-    for (const t of G.torches) if (!(t.house && t.house.ruined)) out.push({ x: t.x, y: t.y - 32, r: 125, a: 0.95, warm: true, f: 1 });
+    for (const t of G.torches) if (!(t.house && t.house.ruined)) out.push({ x: t.x, y: t.y - 32, r: 125, a: 0.95, warm: true, f: 1, chama: true, bx: t.x, by: t.y, casa: t.house });
     for (const b of G.buildings) {
       if (b.type === 'tower' && b.complete) out.push({ x: b.cx, y: b.cy, r: towerLightR(b) * 1.15, a: 0.9, warm: true, tower: true });
       if (b.type === 'house' && b.complete && !b.ruined) out.push({ x: b.cx, y: b.bottom - 30, r: b.occupants.length ? 85 : 60, a: 0.75, warm: true });
     }
     if (G.camp) {
       const T = campTier();
-      out.push({ x: G.camp.cx, y: G.camp.cy - 4, r: T.light, a: 0.95, warm: true, camp: true, fog: T.fog, k: T.k, f: G.camp.lv ? 0.4 : 1 });
+      out.push({ x: G.camp.cx, y: G.camp.cy - 4, r: T.light, a: 0.95, warm: true, camp: true, fog: T.fog, k: T.k, f: G.camp.lv ? 0.4 : 1, chama: !G.camp.lv, bx: G.camp.cx, by: G.camp.cy });
       if (T.glow) out.push({ x: G.camp.cx, y: G.camp.bottom - T.glow, r: 70, a: 0.9, warm: true });   // a própria lâmpada
     }
     for (const p of G.projectiles) out.push({ x: p.x, y: p.y, r: 30, a: 0.7 });
-    for (const p of G.pigs) if (!p.dead && !p.inHouse && !p.onTower) out.push({ x: p.x, y: p.y - 10, r: 45, a: 0.45 });
+    // o brilho próprio do porquinho some perto de uma chama: senão apagaria a sombra que ele faz
+    const chamas = out.filter(l => l.chama);
+    for (const p of G.pigs) if (!p.dead && !p.inHouse && !p.onTower && !chamas.some(l => dist(l.bx, l.by, p.x, p.y) < l.r)) out.push({ x: p.x, y: p.y - 10, r: 45, a: 0.45 });
     return out;
   },
   drawOverlays() {
