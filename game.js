@@ -28,6 +28,7 @@ const CHANGELOG = [
   { v: 'v1.57', d: '19/12/2026', items: [
     'Os lagos agora cintilam e refletem o que está na margem',
     'À noite a luz de fogo é âmbar e tremula, diferente da luz do dia',
+    'Fogueira, tochas e casas agora tiram a névoa e mostram os lobos que entram na luz',
   ] },
   { v: 'v1.56', d: '19/12/2026', items: [
     'Visual: a pixel art do jogo agora usa uma paleta única de 46 cores, a mesma dos porquinhos',
@@ -3892,7 +3893,7 @@ function assignHome(b) {
 }
 function nearestWell(x, y) { let best = null, bd = Infinity; for (const b of G.buildings) if (b.type === 'well' && b.complete && !b.removed && !b.ruined) { const d = dist(x, y, b.cx, b.cy); if (d < bd) { bd = d; best = b; } } return best; }
 function nearestHouse(x, y) { let best = null, bd = Infinity; for (const b of G.buildings) if (houseOk(b)) { const d = dist(x, y, b.cx, b.cy); if (d < bd) { bd = d; best = b; } } return best; }
-// Névoa da noite: lobo só é visto (e só vira alvo de torre) dentro da luz de alguma torre pronta.
+// Névoa da noite: lobo só é visto dentro de alguma luz de fogo (torre, fogueira, tocha ou casa).
 function fogOn() { return Clock.darkness() > 0.3; }
 // v1.26: a nevoa cobre o mapa por inteiro quando darkness >= 0.55 (fog = (d - 0.25) / 0.3 chega a 1, ~19:13); os lobos da onda so comecam a aparecer a partir dai
 function fogCovered() { return Clock.darkness() >= 0.55; }
@@ -3901,7 +3902,7 @@ function wolfSeen(w) {
   if (!fogOn()) return true;
   const T = campTier(); if (G.camp && T.see && dist(G.camp.cx, G.camp.cy, w.x, w.y) <= T.see) return true;
   for (const b of G.buildings) if (b.type === 'tower' && b.complete && dist(b.cx, b.cy, w.x, w.y) <= towerLightR(b)) return true;
-  return false;
+  return R.lights().some(l => l.warm && dist(l.x, l.y, w.x, w.y) <= l.r * 0.7);   // onde a névoa abriu, o lobo aparece
 }
 // Textura da névoa (512x512, emenda nas bordas): nuvens claras sobre um véu azulado.
 let FOG_TEX = null;
@@ -5016,12 +5017,13 @@ const R = {
       fg.globalAlpha = 0.85 * fog; fg.fillStyle = fg.createPattern(fogTexture(), 'repeat');
       const a0 = this.s2w(0, 0), a1 = this.s2w(this.W, this.H); fg.fillRect(a0.x - drift % 512 - 520, a0.y - (drift * 0.4) % 512 - 520, a1.x - a0.x + 1100, a1.y - a0.y + 1100);
       fg.globalAlpha = 1; fg.setTransform(1, 0, 0, 1, 0, 0); fg.globalCompositeOperation = 'destination-out';
-      for (const l of lights) {
-        if (!l.tower && !l.camp) continue;
-        const s = this.w2s(l.x, l.y), sx = s.x * this.dpr, sy = s.y * this.dpr, r = (l.camp ? l.fog : l.r) * z, k = l.camp ? l.k : 1;   // clareira: névoa mais rala
+      const abrir = (l, raio, k) => {
+        const s = this.w2s(l.x, l.y), sx = s.x * this.dpr, sy = s.y * this.dpr, r = raio * z;
         const gr = fg.createRadialGradient(sx, sy, 0, sx, sy, r); gr.addColorStop(0, `rgba(0,0,0,${k})`); gr.addColorStop(0.7, `rgba(0,0,0,${0.92 * k})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
         fg.fillStyle = gr; fg.fillRect(sx - r, sy - r, r * 2, r * 2);
-      }
+      };
+      // toda luz de fogo tira a névoa; a clareira ainda deixa a névoa mais rala num anel maior
+      for (const l of lights) { if (!l.warm) continue; abrir(l, l.r, 1); if (l.camp) abrir(l, l.fog, l.k); }
       lg.globalCompositeOperation = 'source-over'; lg.drawImage(F, 0, 0);
     }
     const g = this.g; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(L, 0, 0);
