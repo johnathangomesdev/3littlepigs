@@ -4510,6 +4510,7 @@ const Input = {
       else if (k === 'm') UI.act('sound', {});
       else if (k === '1' || k === '2' || k === '3') UI.setSpeed(+k);
       else if (k === 'h') Cam.reset();
+      else if (k === 'l') { Luz3D.on = !Luz3D.on; UI.toast(Luz3D.on ? 'Luz 3D (protótipo) ligada' : 'Luz 3D desligada'); }
       else if (k === 'f2') { e.preventDefault(); DEV.act('dev'); }
     });
     addEventListener('keyup', e => { this.keys[e.key.toLowerCase()] = false; });
@@ -4582,6 +4583,92 @@ function pickAt(wx, wy) {
   return null;
 }
 
+/* PROTÓTIPO de luz 3D (tecla L, começa desligada): só o sol, sobre árvores, pedras, porquinhos e lobos.
+   Dois mapas em meia resolução do mundo, refeitos a cada quadro:
+   - alt: elevação de cada pixel VISÍVEL (R = altura em px do mundo, G = meia largura de quem é dono do pixel, B = 255 não recebe sombra);
+   - occ: altura máxima de quem ocupa cada ponto do CHÃO (elipse na base de cada sprite).
+   O shader anda no occ na direção do sol; se achar algo mais alto que o raio, o pixel está na sombra. */
+const Luz3D = {
+  on: false, gl: null, falhou: false,
+  init() {
+    if (this.gl || this.falhou) return !!this.gl;
+    const cv = document.createElement('canvas'), gl = cv.getContext('webgl');
+    if (!gl) { this.falhou = true; return false; }
+    const sh = (tipo, src) => { const o = gl.createShader(tipo); gl.shaderSource(o, src); gl.compileShader(o); return o; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p; varying vec2 uv; void main() { uv = vec2(p.x, -p.y) * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }'));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `
+      precision mediump float; varying vec2 uv; uniform sampler2D alt, occ; uniform vec2 tam, sol; uniform float forca;
+      void main() {
+        vec4 a = texture2D(alt, uv); if (a.b > 0.5) discard;
+        float z = a.r * 255.0, meia = a.g * 255.0;
+        vec2 p0 = uv * tam + vec2(0.0, z);                       // ponto do chão embaixo do pixel (px do mundo)
+        for (int i = 1; i <= 48; i++) {
+          float h = z + float(i) * 2.5; vec2 q = p0 + (h - z) * sol;
+          if (distance(q, p0) <= meia * 2.0) continue;           // não se sombreia com a própria base
+          if (texture2D(occ, q / tam).r * 255.0 >= h) { gl_FragColor = vec4(vec3(0.03, 0.07, 0.2) * forca, forca); return; }
+        }
+        discard;
+      }`));
+    gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { this.falhou = true; return false; }
+    gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const p = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(p); gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
+    this.u = {}; for (const n of ['alt', 'occ', 'tam', 'sol', 'forca']) this.u[n] = gl.getUniformLocation(pr, n);
+    gl.uniform1i(this.u.alt, 0); gl.uniform1i(this.u.occ, 1);
+    this.tex = [0, 1].map(i => {
+      const x = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      return x;
+    });
+    this.alt = document.createElement('canvas'); this.occ = document.createElement('canvas'); this.cv = cv; this.gl = gl;
+    return true;
+  },
+  // sprite pintado com a própria elevação (guardado no sprite); null quando o navegador não deixa ler os pixels
+  elevacao(s, recebe) {
+    const chave = recebe ? 'elev' : 'chapado';
+    if (s[chave] !== undefined) return s[chave];
+    const W = s.cv.width, H = s.cv.height, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'); g.drawImage(s.cv, 0, 0);
+    let img; try { img = g.getImageData(0, 0, W, H); } catch (e) { return s[chave] = null; }
+    const d = img.data, meia = Math.min(255, Math.round(W * ART * 0.35));
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      if (d[i + 3] < 128) { d[i + 3] = 0; continue; }
+      d[i] = recebe ? clamp((s.ay - y) * ART, 0, 255) : 0; d[i + 1] = recebe ? meia : 0; d[i + 2] = recebe ? 0 : 255; d[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0); return s[chave] = c;
+  },
+  // L = objetos visíveis já em ordem de profundidade. Devolve false se não deu para desenhar (aí ficam as sombras antigas).
+  draw(L) {
+    const sol = R.sun(); if (!this.on || sol.alpha <= 0.01 || !this.init()) return false;
+    const gl = this.gl, M = 160, a = R.s2w(0, 0), b = R.s2w(R.W, R.H);
+    const x0 = Math.floor((a.x - M) / 2) * 2, y0 = Math.floor((a.y - M) / 2) * 2, w = Math.ceil((b.x - x0 + M) / 2), h = Math.ceil((b.y - y0 + M) / 2);
+    for (const c of [this.alt, this.occ]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const A = this.alt.getContext('2d'), O = this.occ.getContext('2d');
+    for (const [c, g] of [[this.alt, A], [this.occ, O]]) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.setTransform(0.5, 0, 0, 0.5, -x0 / 2, -y0 / 2); g.imageSmoothingEnabled = false; }
+    O.globalCompositeOperation = 'lighten';
+    for (const [, k, e] of L) {
+      let o = R.casterSprite(k, e); const recebe = k !== 1;
+      if (k === 1 && e.type !== 'fence' && e.type !== 'gate') o = { s: R.buildingSprite(e), x: e.cx, y: e.bottom, flip: false };
+      if (!o || !o.s) continue;
+      const img = this.elevacao(o.s, recebe); if (!img) return false;
+      A.save(); A.translate(Math.round(o.x), Math.round(o.y)); if (o.flip) A.scale(-1, 1);
+      A.drawImage(img, -o.s.ax * ART, -o.s.ay * ART, img.width * ART, img.height * ART); A.restore();
+      if (!recebe) continue;   // construções ainda não fazem parte do protótipo
+      const rx = o.s.cv.width * ART * 0.3, ry = rx * 0.5, alt = Math.min(255, Math.round(o.s.ay * ART * 0.8));
+      O.fillStyle = `rgb(${alt},0,0)`; O.beginPath(); O.ellipse(o.x, o.y - ry * 0.6, rx, ry, 0, 0, 7); O.fill();
+    }
+    if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; }
+    gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    [this.alt, this.occ].forEach((c, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, this.tex[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); });
+    gl.uniform2f(this.u.tam, w * 2, h * 2); gl.uniform2f(this.u.sol, sol.c, sol.d); gl.uniform1f(this.u.forca, sol.alpha * 1.4);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.area = { x: x0, y: y0, w: w * 2, h: h * 2 };
+    return true;
+  },
+};
 /* ================================ 12. RENDERIZAÇÃO =============================== */
 const R = {
   cv: null, g: null, light: null, lg: null, dpr: 1, W: 800, H: 600, t: 0,
@@ -4633,7 +4720,8 @@ const R = {
     for (const c of Ambient.q) L.push([c.y, 9, c]);
     L.sort((p, q) => p[0] - q[0]);
     this.drawWater(L, V);
-    this.drawCastShadows(L);
+    const tresD = Luz3D.draw(L);
+    this.drawCastShadows(L, tresD);
     for (const p of G.particles) if (p.ground) this.drawPuff(g, p, clamp(p.life / p.max, 0, 1));
     for (const [, k, e] of L) {
       if (k === 0) this.drawNode(e); else if (k === 1) this.drawBuilding(e); else if (k === 2) this.drawPig(e, e.x, e.y + 10);
@@ -4644,6 +4732,7 @@ const R = {
       else if (k === 9) e.draw();
       else this.drawTorch(e);
     }
+    if (tresD) { const a = Luz3D.area; g.imageSmoothingEnabled = false; g.drawImage(Luz3D.cv, a.x, a.y, a.w, a.h); }
     // projéteis
     for (const pr of G.projectiles) {
       if (pr.rock) {   // pedra da catapulta: sombra no chão + pedra girando
@@ -4759,7 +4848,7 @@ const R = {
     }
     g.restore();
   },
-  drawCastShadows(L) {
+  drawCastShadows(L, soConstrucoes = false) {
     const g = this.g, cv = g.canvas, sol = this.sun();
     if (sol.alpha <= 0.01) return;
     if (!this.shCv || this.shCv.width !== cv.width || this.shCv.height !== cv.height) { this.shCv = document.createElement('canvas'); this.shCv.width = cv.width; this.shCv.height = cv.height; }
@@ -4767,6 +4856,7 @@ const R = {
     let any = false;
     for (const [, k, e] of L) {
       if (k === 1 && e.complete && (e.type === 'fence' || e.type === 'gate')) { wallShadow(S, e, sol); any = true; continue; }
+      if (soConstrucoes && k !== 1) continue;
       const o = this.casterSprite(k, e); if (!o) continue;
       const { s, x, y, flip } = o;
       S.save(); S.translate(Math.round(x), Math.round(y)); S.transform(1, 0, sol.c, sol.d, 0, 0); if (flip) S.scale(-1, 1);
