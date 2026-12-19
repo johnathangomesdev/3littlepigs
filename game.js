@@ -4996,6 +4996,38 @@ const R = {
     g.fillStyle = '#4a2a2a'; g.fillRect(Math.round(x - w / 2), Math.round(y), w, 4);
     g.fillStyle = col || (frac > 0.6 ? '#6fcf4a' : frac > 0.3 ? '#e7c13a' : '#e0473a'); g.fillRect(Math.round(x - w / 2), Math.round(y), Math.round(w * clamp(frac, 0, 1)), 4);
   },
+  // normal map gerado da própria arte: volume arredondado a partir do contorno + um relevo do claro-escuro. x à direita, y para cima, z para a câmera.
+  normalMap(s) {
+    if (s.nrm !== undefined) return s.nrm;
+    const W = s.cv.width, H = s.cv.height, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const q = c.getContext('2d'); q.drawImage(s.cv, 0, 0);
+    let px; try { px = q.getImageData(0, 0, W, H).data; } catch (e) { return s.nrm = null; }   // aberto via file:// o navegador não deixa ler os pixels
+    const d = new Float32Array(W * H), at = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? 0 : d[y * W + x];
+    for (let i = 0; i < W * H; i++) d[i] = px[i * 4 + 3] > 127 ? 99 : 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[y * W + x]) d[y * W + x] = Math.min(d[y * W + x], at(x - 1, y) + 1, at(x, y - 1) + 1, at(x - 1, y - 1) + 1.4, at(x + 1, y - 1) + 1.4);
+    for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) if (d[y * W + x]) d[y * W + x] = Math.min(d[y * W + x], at(x + 1, y) + 1, at(x, y + 1) + 1, at(x + 1, y + 1) + 1.4, at(x - 1, y + 1) + 1.4);
+    const alt = new Float32Array(W * H);
+    for (let i = 0; i < W * H; i++) if (d[i]) alt[i] = Math.sqrt(Math.min(d[i], 7) / 7) * 5 + (px[i * 4] * 0.3 + px[i * 4 + 1] * 0.6 + px[i * 4 + 2] * 0.1) / 255 * 1.5;
+    const h = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? 0 : alt[y * W + x], n = new Float32Array(W * H * 3);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const nx = (h(x - 1, y) - h(x + 1, y)) / 2, ny = (h(x, y + 1) - h(x, y - 1)) / 2, m = Math.hypot(nx, ny, 1), i = (y * W + x) * 3;
+      n[i] = nx / m; n[i + 1] = ny / m; n[i + 2] = 1 / m;
+    }
+    return s.nrm = { n, dentro: d };
+  },
+  // sombra do próprio sprite para uma luz vinda de (lx, ly, lz); direções arredondadas e guardadas em cache
+  shaded(s, lx, ly, lz) {
+    const N = this.normalMap(s); if (!N) return null;
+    const qx = Math.round(lx * 6), qy = Math.round(ly * 6), qz = Math.round(lz * 6), key = `${qx},${qy},${qz}`, cache = s.shade || (s.shade = new Map());
+    if (cache.has(key)) return cache.get(key);
+    const c = document.createElement('canvas'); c.width = s.cv.width; c.height = s.cv.height;
+    const q = c.getContext('2d'), img = q.createImageData(c.width, c.height), m = Math.hypot(qx, qy, qz) || 1;
+    for (let i = 0; i < N.dentro.length; i++) if (N.dentro[i]) {
+      const luz = (N.n[i * 3] * qx + N.n[i * 3 + 1] * qy + N.n[i * 3 + 2] * qz) / m;
+      img.data[i * 4 + 3] = 215 * (1 - clamp(luz * 1.6 + 0.2, 0, 1));
+    }
+    q.putImageData(img, 0, 0); cache.set(key, c); return c;
+  },
   // Sombra de uma chama aberta, em coordenadas do mundo (meia resolução, borda em pixel art). A luz sai do pé da chama (bx, by):
   // cada obstáculo apaga o que está atrás dele; o lado virado para a chama continua aceso.
   shadowOf(l, cv) {
@@ -5017,12 +5049,14 @@ const R = {
     // do mais longe para o mais perto: quem está atrás da chama (mais acima) mostra o lado aceso; quem está na frente, o lado escuro
     for (const o of obst.sort((p, q) => q.d - p.d)) {
       const spr = this.casterSprite(o.k, o.e);
-      if (spr) {
-        const frente = o.y > by + 8;
-        if (frente) { S.globalAlpha = 0.75; } else S.globalCompositeOperation = 'destination-out';
+      if (spr) {   // o sprite troca a sombra do chão pela própria: clara nos pixels virados para a chama (normal map), escura nos outros
+        const alto = spr.s.cv.height * ART, lx = (bx - spr.x) * (spr.flip ? -1 : 1), ly = 42 - alto / 2, lz = by - o.y + 24, m = Math.hypot(lx, ly, lz) || 1;
+        const sombreado = this.shaded(spr.s, lx / m, ly / m, lz / m) || (o.y > by + 8 ? this.silhouette(spr.s) : null);
+        const desenhar = cv => S.drawImage(cv, -spr.s.ax * ART, -spr.s.ay * ART, spr.s.cv.width * ART, spr.s.cv.height * ART);
         S.save(); S.translate(Math.round(spr.x), Math.round(spr.y)); if (spr.flip) S.scale(-1, 1);
-        S.drawImage(frente ? this.silhouette(spr.s) : spr.s.cv, -spr.s.ax * ART, -spr.s.ay * ART, spr.s.cv.width * ART, spr.s.cv.height * ART);
-        S.restore(); S.globalAlpha = 1; S.globalCompositeOperation = 'source-over';
+        S.globalCompositeOperation = 'destination-out'; desenhar(spr.s.cv); S.globalCompositeOperation = 'source-over';
+        if (sombreado) desenhar(sombreado);
+        S.restore();
       }
       const c = [[o.x - o.hw, o.y - o.hh], [o.x + o.hw, o.y - o.hh], [o.x + o.hw, o.y + o.hh], [o.x - o.hw, o.y + o.hh]], f = 3 * R / Math.max(8, o.d);
       for (let i = 0; i < 4; i++) {
