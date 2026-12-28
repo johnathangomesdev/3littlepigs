@@ -23,8 +23,11 @@
 
 /* =============================== 1. CONFIG / DADOS ============================ */
 // Versão visível no canto da tela. A cada atualização publicada: aumente a versão e ponha as mudanças no TOPO da lista.
-const GAME_VERSION = 'DEMO v1.58 · 19/12/2026';
+const GAME_VERSION = 'DEMO v1.59 · 28/12/2026';
 const CHANGELOG = [
+  { v: 'v1.59', d: '28/12/2026', items: [
+    'O jogo está no portal Steamboat Games, em um endereço novo',
+  ] },
   { v: 'v1.58', d: '19/12/2026', items: [
     'A fogueira não guarda mais nenhum recurso: construa o armazém (o jogo começa com o que ele pede)',
   ] },
@@ -7026,7 +7029,7 @@ function runWolfTest() {
    Mesmo Worker do Healer Heros: POST /api/t com game:'piglets'. Sem login, sem dados pessoais: id aleatorio do aparelho,
    tempo ativo, onda/dia, e onde clicou (0-1000). Desligado em file://, localhost e navegador automatizado. */
 const TELEM = (() => {
-  const URL_T = 'https://healerhero.nhojsilva.workers.dev/api/t';
+  const URL_T = 'https://steamboatgames.nhojsilva.workers.dev/api/t';
   const h = location.hostname, off = location.protocol === 'file:' || /^(localhost|127\.|0\.0\.0\.0)/.test(h) || navigator.webdriver;
   const rid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
   let vid = ''; try { vid = localStorage.getItem('pm_vid') || ''; if (!/^[a-z0-9]{8,40}$/.test(vid)) { vid = rid(); localStorage.setItem('pm_vid', vid); } } catch (e) { vid = rid(); }

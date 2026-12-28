@@ -677,7 +677,8 @@ const I18N = {
     "LOBO ALFA": "ALPHA WOLF",
     "Contador de FPS: ligado": "FPS counter: on",
     "Contador de FPS: desligado": "FPS counter: off",
-    "Sem nenhum armazém de pé, nada entra no estoque: construa outro.": "With no storage standing, nothing goes into stock: build another one."
+    "Sem nenhum armazém de pé, nada entra no estoque: construa outro.": "With no storage standing, nothing goes into stock: build another one.",
+    "O jogo está no portal Steamboat Games, em um endereço novo": "The game is now on the Steamboat Games portal, at a new address"
   },
   es: {
     "! Maior, mais forte e de armadura.": "¡Más grande, más fuerte y con armadura!",
@@ -1354,7 +1355,8 @@ const I18N = {
     "LOBO ALFA": "LOBO ALFA",
     "Contador de FPS: ligado": "Contador de FPS: activado",
     "Contador de FPS: desligado": "Contador de FPS: desactivado",
-    "Sem nenhum armazém de pé, nada entra no estoque: construa outro.": "Sin ningún almacén en pie, nada entra en la reserva: construye otro."
+    "Sem nenhum armazém de pé, nada entra no estoque: construa outro.": "Sin ningún almacén en pie, nada entra en la reserva: construye otro.",
+    "O jogo está no portal Steamboat Games, em um endereço novo": "El juego está en el portal Steamboat Games, en una nueva dirección"
   },
   de: {
     "! Maior, mais forte e de armadura.": "! Größer, stärker und gepanzert.",
@@ -2031,7 +2033,8 @@ const I18N = {
     "LOBO ALFA": "ALPHA-WOLF",
     "Contador de FPS: ligado": "FPS-Anzeige: an",
     "Contador de FPS: desligado": "FPS-Anzeige: aus",
-    "Sem nenhum armazém de pé, nada entra no estoque: construa outro.": "Ohne Lager kommt nichts in den Vorrat: Baue ein neues."
+    "Sem nenhum armazém de pé, nada entra no estoque: construa outro.": "Ohne Lager kommt nichts in den Vorrat: Baue ein neues.",
+    "O jogo está no portal Steamboat Games, em um endereço novo": "Das Spiel ist jetzt im Portal Steamboat Games unter einer neuen Adresse"
   },
   zh: {
     "! Maior, mais forte e de armadura.": "！更大、更强，还穿着盔甲。",
@@ -2708,7 +2711,8 @@ const I18N = {
     "LOBO ALFA": "头狼",
     "Contador de FPS: ligado": "帧率显示：开",
     "Contador de FPS: desligado": "帧率显示：关",
-    "Sem nenhum armazém de pé, nada entra no estoque: construa outro.": "没有任何仓库时，资源无法入库：请再建一座。"
+    "Sem nenhum armazém de pé, nada entra no estoque: construa outro.": "没有任何仓库时，资源无法入库：请再建一座。",
+    "O jogo está no portal Steamboat Games, em um endereço novo": "游戏已在 Steamboat Games 平台上线，使用新地址"
   },
   ja: {
     "! Maior, mais forte e de armadura.": "！より大きく、より強く、鎧をまとっている。",
@@ -3385,7 +3389,8 @@ const I18N = {
     "LOBO ALFA": "アルファウルフ",
     "Contador de FPS: ligado": "FPS表示：オン",
     "Contador de FPS: desligado": "FPS表示：オフ",
-    "Sem nenhum armazém de pé, nada entra no estoque: construa outro.": "倉庫が一つもないと何も蓄えられません。新しく建てましょう。"
+    "Sem nenhum armazém de pé, nada entra no estoque: construa outro.": "倉庫が一つもないと何も蓄えられません。新しく建てましょう。",
+    "O jogo está no portal Steamboat Games, em um endereço novo": "ゲームは Steamboat Games ポータルの新しいアドレスで公開中です"
   }
 };
 
